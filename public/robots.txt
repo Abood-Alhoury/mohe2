@@ -1,2 +1,6 @@
 User-agent: *
-Disallow:
+Disallow: /admin/
+Disallow: /university/
+Disallow: /login
+Disallow: /logout
+Disallow: /storage/

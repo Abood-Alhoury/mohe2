@@ -17,7 +17,7 @@
 }
 
 .report-toolbar-header {
-    background: linear-gradient(135deg, #0e1e38 0%, #162e54 100%);
+    background: var(--mohe-header-bg);
     color: #ffffff;
     padding: 14px 20px;
     border-radius: 8px 8px 0 0;
@@ -212,7 +212,7 @@
 
 #interview-report-sheet [contenteditable="true"]:focus {
     background-color: #fffef5;
-    outline: 1.5px solid #0e1e38;
+    outline: 1.5px solid var(--mohe-primary);
 }
 
 .editable-blank {
@@ -375,7 +375,7 @@
                 {{-- 2. اختيار وترتيب وإضافة المرشحين داخل التقرير --}}
                 <div class="border-top pt-3">
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                        <div class="small fw-bold" style="color: #0e1e38;">
+                        <div class="small fw-bold" style="color: var(--mohe-primary);">
                             <i class="fa-solid fa-users text-warning me-1"></i>
                             المرشحون المدرجون في التقرير (<span id="ctrl-active-count">0</span> مرشح)
                         </div>

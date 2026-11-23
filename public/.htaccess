@@ -1,9 +1,23 @@
-<IfModule mod_rewrite.c>
-    <IfModule mod_negotiation.c>
-        Options -MultiViews -Indexes
-    </IfModule>
+<IfModule mod_negotiation.c>
+    Options -MultiViews -Indexes
+</IfModule>
 
+<FilesMatch "(^\.|\.(env|bak|config|sql|sqlite|log|sh)$|^(composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml)$)">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
     RewriteEngine On
+
+    # Block HTTP TRACE/TRACK methods
+    RewriteCond %{REQUEST_METHOD} ^(TRACE|TRACK) [NC]
+    RewriteRule .* - [F,L]
+
+    # Block hidden files and directories (e.g. .env, .git)
+    RewriteCond %{REQUEST_URI} "!(^|/)\.well-known/([^./]+./?)+$" [NC]
+    RewriteCond %{SCRIPT_FILENAME} -d [OR]
+    RewriteCond %{SCRIPT_FILENAME} -f
+    RewriteRule "(^|/)\." - [F,L]
 
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .

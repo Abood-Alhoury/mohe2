@@ -40,6 +40,9 @@ class LoginController extends Controller
                 }
             }
 
+            // تجديد معرّف الجلسة بعد تسجيل الدخول لمنع ثغرة تثبيت الجلسة
+            $request->session()->regenerate();
+
             return $this->redirectUser($user);
         }
 

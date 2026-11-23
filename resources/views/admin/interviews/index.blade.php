@@ -5,58 +5,52 @@
 @push('styles')
 <style>
     :root {
-        --imperial-navy: #0e1e38;
-        --imperial-navy-dark: #081224;
-        --heritage-gold: #c59b27;
-        --heritage-gold-light: #f5d77f;
-        --heritage-gold-glow: rgba(197, 155, 39, 0.25);
-        --emerald: #10b981;
-        --emerald-bg: #ecfdf5;
-        --rose: #ef4444;
+        --emerald: var(--mohe-primary);
+        --emerald-bg: var(--mohe-tint-bg);
+        --rose: #991b1b;
         --rose-bg: #fef2f2;
-        --amber: #f59e0b;
-        --amber-bg: #fffbeb;
-        --bg-page: #f1f5f9;
+        --amber: #6e531b;
+        --amber-bg: #f7f3ea;
+        --bg-page: #f5f7fa;
         --surface-card: #ffffff;
         --border-subtle: #e2e8f0;
-        --text-dark: #0f172a;
+        --text-dark: #1e293b;
         --text-muted: #64748b;
     }
 
     /* Hero Header Card */
     .interviews-hero {
-        background: white;
-        border-radius: 14px;
-        padding: 22px 28px;
+        background: #ffffff;
+        border-radius: 12px;
+        padding: 16px 22px;
         border: 1px solid var(--border-subtle);
-        box-shadow: 0 4px 18px rgba(0,0,0,0.02);
-        border-right: 5px solid var(--heritage-gold);
+        box-shadow: 0 1px 3px rgba(15, 27, 45, 0.04);
+        border-right: 4px solid var(--imperial-navy);
         display: flex;
         align-items: center;
         justify-content: space-between;
-        margin-bottom: 20px;
+        margin-bottom: 16px;
         flex-wrap: wrap;
-        gap: 16px;
+        gap: 14px;
     }
 
     .hero-info-side {
         display: flex;
         align-items: center;
-        gap: 18px;
+        gap: 14px;
     }
 
     .hero-icon-box {
-        width: 58px;
-        height: 58px;
-        border-radius: 14px;
-        background: #eff6ff;
-        border: 1.5px solid #bfdbfe;
-        color: #1d4ed8;
+        width: 46px;
+        height: 46px;
+        border-radius: 10px;
+        background: #f1f5f9;
+        border: 1px solid #cbd5e1;
+        color: var(--imperial-navy);
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 26px;
-        box-shadow: 0 4px 12px rgba(29, 78, 216, 0.1);
+        font-size: 20px;
         flex-shrink: 0;
     }
 
@@ -125,15 +119,18 @@
         flex-shrink: 0;
     }
 
-    /* DYNAMIC SCHEDULING ACTION BAR (SMART SCHEDULER) */
+    /* شريط الجدولة الموحدة للمقابلات بتدرجات فاتحة وشفافة رسمية */
     .smart-scheduler-panel {
-        background: linear-gradient(135deg, var(--imperial-navy) 0%, #152c50 100%);
-        border-radius: 14px;
-        padding: 20px 24px;
-        color: white;
-        box-shadow: 0 8px 25px rgba(14, 30, 56, 0.12);
-        border: 1.5px solid rgba(197, 155, 39, 0.4);
-        margin-bottom: 22px;
+        background: var(--mohe-banner-bg);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border-radius: 12px;
+        padding: 18px 22px;
+        color: var(--mohe-primary);
+        box-shadow: 0 2px 10px rgba(15, 27, 45, 0.04);
+        border: 1px solid var(--mohe-tint-border);
+        border-top: 3px solid var(--heritage-gold);
+        margin-bottom: 20px;
         position: relative;
         overflow: hidden;
     }
@@ -143,22 +140,22 @@
         align-items: center;
         justify-content: space-between;
         margin-bottom: 14px;
-        border-bottom: 1px solid rgba(255,255,255,0.1);
+        border-bottom: 1px solid var(--mohe-tint-border);
         padding-bottom: 10px;
     }
 
     .scheduler-title {
         font-size: 0.95rem;
         font-weight: 800;
-        color: #ffffff;
+        color: var(--mohe-primary);
         display: flex;
         align-items: center;
         gap: 10px;
     }
 
     .selected-pill-counter {
-        background: rgba(197, 155, 39, 0.2);
-        color: var(--heritage-gold-light);
+        background: rgba(255, 255, 255, 0.85);
+        color: var(--mohe-primary);
         border: 1px solid var(--heritage-gold);
         padding: 4px 14px;
         border-radius: 20px;
@@ -183,26 +180,26 @@
         display: block;
         font-size: 0.8rem;
         font-weight: 700;
-        color: #cbd5e1;
+        color: #475569;
         margin-bottom: 6px;
     }
 
     .input-block input, .input-block select {
         width: 100%;
-        padding: 10px 14px;
+        padding: 9px 13px;
         border-radius: 8px;
-        border: 1px solid rgba(255,255,255,0.15);
-        background: rgba(255,255,255,0.08);
-        color: #ffffff;
+        border: 1px solid var(--mohe-tint-border);
+        background: rgba(255, 255, 255, 0.92);
+        color: #1e293b;
         font-size: 0.88rem;
         outline: none;
         transition: all 0.2s;
     }
 
     .input-block input:focus, .input-block select:focus {
-        background: rgba(255,255,255,0.16);
+        background: #ffffff;
         border-color: var(--heritage-gold);
-        box-shadow: 0 0 0 3px rgba(197, 155, 39, 0.2);
+        box-shadow: 0 0 0 3px var(--heritage-gold-glow);
     }
 
     .input-block input::placeholder {
@@ -210,27 +207,26 @@
     }
 
     .btn-confirm-schedule {
-        background: linear-gradient(135deg, var(--heritage-gold) 0%, #aa841d 100%);
-        color: #081224;
-        font-weight: 800;
-        font-size: 0.92rem;
-        padding: 11px 22px;
+        background: var(--mohe-primary);
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 0.88rem;
+        padding: 10px 18px;
         border-radius: 8px;
-        border: none;
+        border: 1px solid var(--mohe-primary);
         cursor: pointer;
-        display: flex;
+        display: inline-flex;
         align-items: center;
         gap: 8px;
-        box-shadow: 0 4px 14px var(--heritage-gold-glow);
-        transition: all 0.2s;
-        height: 42px;
+        transition: all 0.18s;
+        height: 40px;
         white-space: nowrap;
     }
 
     .btn-confirm-schedule:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 18px rgba(197, 155, 39, 0.4);
-        color: #081224;
+        background: var(--mohe-primary-dark);
+        border-color: var(--mohe-primary-dark);
+        color: #ffffff;
     }
 
     /* UNIFIED SEARCH & FILTER PANEL */
@@ -349,15 +345,16 @@
     }
 
     .cand-avatar-mini {
-        width: 38px;
-        height: 38px;
+        width: 34px;
+        height: 34px;
         border-radius: 8px;
-        background: #e0f2fe;
-        color: #0284c7;
+        background: #f1f5f9;
+        color: var(--mohe-primary);
+        border: 1px solid #cbd5e1;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 16px;
+        font-size: 14px;
         font-weight: 800;
         flex-shrink: 0;
     }
@@ -376,30 +373,30 @@
 
     /* Status Pills */
     .status-pill-pending {
-        background: #fffbeb;
-        color: #d97706;
-        border: 1px solid #fde68a;
-        padding: 4px 12px;
-        border-radius: 20px;
-        font-size: 0.78rem;
+        background: #f7f3ea;
+        color: #6e531b;
+        border: 1px solid #dfd1b1;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 0.75rem;
         font-weight: 700;
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        gap: 5px;
         white-space: nowrap;
     }
 
     .status-pill-scheduled {
-        background: #f0f9ff;
-        color: #0284c7;
-        border: 1px solid #bae6fd;
-        padding: 4px 12px;
-        border-radius: 20px;
-        font-size: 0.78rem;
-        font-weight: 800;
+        background: #edf1f7;
+        color: var(--mohe-primary);
+        border: 1px solid #cbd5e1;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 700;
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        gap: 5px;
         white-space: nowrap;
     }
 
@@ -426,25 +423,25 @@
     }
 
     .btn-pass {
-        background: #ecfdf5;
-        color: #059669;
-        border: 1px solid #a7f3d0;
+        background: var(--mohe-primary);
+        color: #ffffff;
+        border: 1px solid var(--mohe-primary);
     }
 
     .btn-pass:hover {
-        background: #059669;
-        color: white;
+        background: var(--mohe-primary-dark);
+        color: #ffffff;
     }
 
     .btn-fail {
-        background: #fef2f2;
-        color: #dc2626;
+        background: #fff5f5;
+        color: #991b1b;
         border: 1px solid #fecaca;
     }
 
     .btn-fail:hover {
-        background: #dc2626;
-        color: white;
+        background: #991b1b;
+        color: #ffffff;
     }
 
     .btn-edit-sched {
@@ -477,11 +474,11 @@
             </div>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
-            <button type="button" onclick="openInterviewReport(false)" class="btn fw-bold px-3 py-2" style="background: var(--imperial-navy); color: #ffffff; border-radius: 10px; font-size: 0.84rem; display: inline-flex; align-items: center; gap: 7px; border: 1px solid rgba(197,155,39,0.5);">
-                <i class="fa-solid fa-print" style="color: var(--heritage-gold-light);"></i> تقرير المقابلات (للطباعة)
+            <button type="button" onclick="openInterviewReport(false)" class="mohe-icon-btn mohe-icon-navy" title="طباعة تقرير المقابلات" aria-label="طباعة تقرير المقابلات">
+                <i class="fa-solid fa-print"></i>
             </button>
-            <span class="badge" style="background: rgba(14,30,56,0.06); color: var(--imperial-navy); border: 1px solid var(--border-subtle); padding: 8px 14px; border-radius: 30px; font-weight: 700; font-size: 0.82rem;">
-                <i class="fa-solid fa-calendar-check text-warning me-1"></i> دورة مقابلات {{ date('Y') }}
+            <span class="badge" style="background: #f8fafc; color: #475569; border: 1px solid #cbd5e1; padding: 6px 12px; border-radius: 999px; font-weight: 700; font-size: 0.76rem;">
+                دورة {{ date('Y') }}
             </span>
         </div>
     </section>
@@ -491,9 +488,9 @@
         <div class="kpi-card">
             <div class="kpi-data">
                 <span>إجمالي بانتظار المقابلة</span>
-                <strong style="color: #0284c7;">{{ $totalAwaitingCount }}</strong>
+                <strong style="color: var(--imperial-navy);">{{ $totalAwaitingCount }}</strong>
             </div>
-            <div class="kpi-icon" style="background: #e0f2fe; color: #0284c7;">
+            <div class="kpi-icon" style="background: #f1f5f9; color: var(--imperial-navy); border: 1px solid #e2e8f0;">
                 <i class="fa-solid fa-user-clock"></i>
             </div>
         </div>
@@ -503,7 +500,7 @@
                 <span>تم تحديد الموعد لهم</span>
                 <strong style="color: var(--amber);">{{ $scheduledCount }}</strong>
             </div>
-            <div class="kpi-icon" style="background: var(--amber-bg); color: var(--amber);">
+            <div class="kpi-icon" style="background: var(--amber-bg); color: var(--amber); border: 1px solid #dfd1b1;">
                 <i class="fa-solid fa-calendar-check"></i>
             </div>
         </div>
@@ -511,9 +508,9 @@
         <div class="kpi-card">
             <div class="kpi-data">
                 <span>اجتازوا المقابلة (مؤهلون)</span>
-                <strong style="color: var(--emerald);">{{ $passedCount ?? 0 }}</strong>
+                <strong style="color: var(--imperial-navy);">{{ $passedCount ?? 0 }}</strong>
             </div>
-            <div class="kpi-icon" style="background: var(--emerald-bg); color: var(--emerald);">
+            <div class="kpi-icon" style="background: #f1f5f9; color: var(--imperial-navy); border: 1px solid #e2e8f0;">
                 <i class="fa-solid fa-user-check"></i>
             </div>
         </div>
@@ -523,7 +520,7 @@
                 <span>لم يجتازوا المقابلة</span>
                 <strong style="color: var(--rose);">{{ $failedCount ?? 0 }}</strong>
             </div>
-            <div class="kpi-icon" style="background: var(--rose-bg); color: var(--rose);">
+            <div class="kpi-icon" style="background: var(--rose-bg); color: var(--rose); border: 1px solid #fecaca;">
                 <i class="fa-solid fa-user-xmark"></i>
             </div>
         </div>
@@ -535,7 +532,7 @@
         <section class="smart-scheduler-panel">
             <div class="scheduler-top-meta">
                 <div class="scheduler-title">
-                    <i class="fa-solid fa-clock" style="color: var(--heritage-gold-light);"></i>
+                    <i class="fa-solid fa-clock" style="color: var(--heritage-gold);"></i>
                     تحديد موعد وساعة المقابلة الموحدة للمرشحين المحددين
                 </div>
                 <span class="selected-pill-counter" id="selectedCounter">
@@ -557,11 +554,11 @@
                     <input type="text" name="interview_notes" value="مبنى وزارة التعليم العالي والبحث العلمي - القاعة الرئيسية">
                 </div>
                 <div class="d-flex align-items-center gap-2">
-                    <button type="submit" class="btn-confirm-schedule">
-                        <i class="fa-solid fa-floppy-disk"></i> تثبيت وحفظ الموعد
+                    <button type="submit" class="btn-confirm-schedule" title="تثبيت وحفظ الموعد">
+                        <i class="fa-solid fa-floppy-disk"></i> تثبيت الموعد
                     </button>
-                    <button type="button" onclick="openInterviewReport(true)" class="btn fw-bold px-3" style="height: 42px; background: rgba(255,255,255,0.12); color: #ffffff; border: 1px solid rgba(197,155,39,0.55); border-radius: 8px; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px;" title="فتح تقرير المقابلات للمرشحين المحددين جاهزاً للطباعة">
-                        <i class="fa-solid fa-print" style="color: var(--heritage-gold-light);"></i> طباعة التقرير للمحددين
+                    <button type="button" onclick="openInterviewReport(true)" class="mohe-icon-btn mohe-icon-gold" style="width: 40px !important; height: 40px !important;" title="طباعة التقرير للمحددين" aria-label="طباعة التقرير للمحددين">
+                        <i class="fa-solid fa-print"></i>
                     </button>
                 </div>
             </div>
@@ -611,7 +608,7 @@
                         </td>
                         <td>
                             <strong style="font-family: monospace; color: #475569;">{{ $app->application_no }}</strong>
-                            <span style="display: block; font-size: 0.72rem; color: #0284c7; font-weight: 700;">{{ $app->request_type ?? 'تعادل جديد' }}</span>
+                            <span style="display: block; font-size: 0.72rem; color: #64748b; font-weight: 700;">{{ $app->request_type ?? 'تعادل جديد' }}</span>
                         </td>
                         <td>
                             <div class="cand-info-box">
@@ -627,7 +624,7 @@
                             <span style="display: block; font-size: 0.76rem; color: var(--text-muted);">{{ $app->work_faculty ?? 'إدارة جامعة' }}</span>
                         </td>
                         <td>
-                            <span style="font-weight: 700; color: #0284c7;"><i class="fa-solid fa-graduation-cap"></i> {{ $lastEd->level->name ?? 'إجازة' }}</span>
+                            <span style="font-weight: 700; color: var(--imperial-navy);"><i class="fa-solid fa-graduation-cap" style="color: #64748b;"></i> {{ $lastEd->level->name ?? 'إجازة' }}</span>
                             <span style="display: block; font-size: 0.76rem; color: var(--text-muted);">{{ $lastEd->exact_specialization ?? ($lastEd->general_specialization ?? 'تخصص عام') }}</span>
                         </td>
                         <td>
@@ -643,18 +640,13 @@
                         </td>
                         <td style="text-align: center;">
                             <div class="actions-cluster">
-                                <!-- Pass button (opens Eligibility Approval Modal) -->
-                                <button type="button" class="btn-eval btn-pass" data-bs-toggle="modal" data-bs-target="#passModal{{ $app->id }}" title="اعتماد اجتياز المقابلة وإدخال رقم قرار الأهلية">
-                                    <i class="fa-solid fa-circle-check"></i> موافقة (اجتياز)
+                                <button type="button" class="mohe-icon-btn mohe-icon-navy" data-bs-toggle="modal" data-bs-target="#passModal{{ $app->id }}" title="اعتماد اجتياز المقابلة وإدخال رقم قرار الأهلية" aria-label="اجتياز">
+                                    <i class="fa-solid fa-check"></i>
                                 </button>
-
-                                <!-- Fail button (opens modal) -->
-                                <button type="button" class="btn-eval btn-fail" data-bs-toggle="modal" data-bs-target="#rejectModal{{ $app->id }}" title="رصد عدم اجتياز المقابلة">
-                                    <i class="fa-solid fa-circle-xmark"></i> رفض (لم يجتز)
+                                <button type="button" class="mohe-icon-btn mohe-icon-danger" data-bs-toggle="modal" data-bs-target="#rejectModal{{ $app->id }}" title="رصد عدم اجتياز المقابلة" aria-label="لم يجتز">
+                                    <i class="fa-solid fa-xmark"></i>
                                 </button>
-
-                                <!-- Edit schedule button -->
-                                <button type="button" class="btn-eval btn-edit-sched" data-bs-toggle="modal" data-bs-target="#singleScheduleModal{{ $app->id }}" title="تعديل الموعد">
+                                <button type="button" class="mohe-icon-btn" data-bs-toggle="modal" data-bs-target="#singleScheduleModal{{ $app->id }}" title="تعديل الموعد" aria-label="تعديل الموعد">
                                     <i class="fa-solid fa-pen-to-square"></i>
                                 </button>
                             </div>

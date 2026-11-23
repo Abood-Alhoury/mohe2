@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-mohe-theme="{{ \App\Models\SiteSetting::themeMode() }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="النظام الإلكتروني الرسمي لإدارة ومعادلة الشهادات العلمية ولجان الإنتاج العلمي — مجلس التعليم العالي">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'نظام إدارة وقرارات معادلة الشهادات') - مجلس التعليم العالي</title>
     
@@ -10,22 +11,18 @@
     <link rel="icon" type="image/jpeg" href="{{ asset('assets/logo.jpg') }}">
     <link rel="shortcut icon" type="image/jpeg" href="{{ asset('assets/logo.jpg') }}">
     
-    <!-- Google Fonts: Traditional Arabic / Amiri / Noto Naskh Arabic Fallback -->
+    <!-- Google Fonts: IBM Plex Sans Arabic (UI) + Amiri / Noto Naskh Arabic (Reports) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <!-- Bootstrap 5 RTL CSS -->
+    <!-- Bootstrap 5 RTL CSS (Single unified UI framework) -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.rtl.min.css">
     <!-- FontAwesome 6 -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
-    
-    <!-- Vite CSS/JS (Tailwind CSS v4 & custom design tokens) -->
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <!-- Custom MoHE Theme -->
-    <link rel="stylesheet" href="{{ asset('assets/css/mohe.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/mohe.css') }}?v={{ filemtime(public_path('assets/css/mohe.css')) }}">
     
     <!-- Alpine.js -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
@@ -79,14 +76,13 @@
 
     @stack('styles')
 </head>
-<body class="bg-[#F9F9FF]" x-data="{ isExpanded: localStorage.getItem('sidebar_expanded') === 'true' }" x-init="$watch('isExpanded', val => localStorage.setItem('sidebar_expanded', val))">
+<body class="mohe-app-body" x-data="{ isExpanded: localStorage.getItem('sidebar_expanded') === 'true' }" x-init="$watch('isExpanded', val => localStorage.setItem('sidebar_expanded', val))">
 
-    <!-- 1. TOP HEADER (UNTOUCHED LOGO, TITLE, TOGGLE BUTTON & USER MENU) -->
+    <!-- الترويسة العلوية -->
     <header class="mohe-header">
         <div class="container-fluid px-4 d-flex align-items-center justify-content-between">
             <div class="d-flex align-items-center gap-3">
                 <a href="{{ route('admin.dashboard') }}" class="d-flex align-items-center gap-3 text-decoration-none">
-                    <!-- Circular Gold Ring Logo Emblem with Hover Glow -->
                     <div class="mohe-emblem-ring">
                         <img src="{{ asset('assets/logo.jpg') }}" 
                              alt="وزارة التعليم العالي" 
@@ -268,7 +264,7 @@
                 <a href="{{ route('admin.interviews.index') }}" 
                    class="sidebar-link {{ request()->routeIs('admin.interviews.index') ? 'active' : '' }}"
                    :title="!isExpanded ? 'بانتظار المقابلات' : ''">
-                    <div class="sidebar-icon-tile" style="background: #ecfeff; color: #0891b2; border: 1px solid #cff4fc;">
+                    <div class="sidebar-icon-tile">
                         <i class="fa-solid fa-calendar-check"></i>
                     </div>
                     <span class="sidebar-text-label">بانتظار المقابلات</span>
@@ -281,17 +277,8 @@
                             ->count();
                     @endphp
                     @if($awaitingInterviewsBadge > 0)
-                        <span class="badge rounded-pill ms-auto" style="font-size: 0.72rem; background-color: #0891b2 !important; color: #ffffff !important;">{{ $awaitingInterviewsBadge }}</span>
+                        <span class="badge rounded-pill ms-auto" style="font-size: 0.72rem; background-color: var(--mohe-primary) !important; color: #ffffff !important;">{{ $awaitingInterviewsBadge }}</span>
                     @endif
-                </a>
-
-                <a href="{{ route('admin.interviews.report') }}" 
-                   class="sidebar-link {{ request()->routeIs('admin.interviews.report') ? 'active' : '' }}"
-                   :title="!isExpanded ? 'تقرير المقابلات' : ''">
-                    <div class="sidebar-icon-tile" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">
-                        <i class="fa-solid fa-print"></i>
-                    </div>
-                    <span class="sidebar-text-label">تقرير المقابلات</span>
                 </a>
 
                 <a href="{{ route('admin.messages.index') }}" 
@@ -313,9 +300,9 @@
                 </a>
 
                 <a href="{{ route('admin.scientific_production.index') }}" 
-                   class="sidebar-link {{ request()->routeIs('admin.scientific_production*') ? 'active' : '' }}"
+                   class="sidebar-link {{ request()->routeIs('admin.scientific_production*') || request()->routeIs('admin.faculty_members*') ? 'active' : '' }}"
                    :title="!isExpanded ? 'لجنة الإنتاج العلمي' : ''">
-                    <div class="sidebar-icon-tile" style="background: #f3e8ff; color: #7e22ce; border: 1px solid #e9d5ff;">
+                    <div class="sidebar-icon-tile">
                         <i class="fa-solid fa-flask"></i>
                     </div>
                     <span class="sidebar-text-label">لجنة الإنتاج العلمي</span>
@@ -323,7 +310,7 @@
                         $awaitingSpBadge = \App\Models\Application::where('status', 'بانتظار لجنة إنتاج علمي')->count();
                     @endphp
                     @if($awaitingSpBadge > 0)
-                        <span class="badge rounded-pill ms-auto" style="font-size: 0.72rem; background-color: #7e22ce !important; color: #ffffff !important;">{{ $awaitingSpBadge }}</span>
+                        <span class="badge rounded-pill ms-auto" style="font-size: 0.72rem; background-color: var(--mohe-primary) !important; color: #ffffff !important;">{{ $awaitingSpBadge }}</span>
                     @endif
                 </a>
 
@@ -348,7 +335,7 @@
                 <a href="{{ route('admin.archive.index') }}" 
                    class="sidebar-link {{ request()->routeIs('admin.archive*') ? 'active' : '' }}"
                    :title="!isExpanded ? 'الأرشيف المركزي' : ''">
-                    <div class="sidebar-icon-tile" style="background: rgba(14,30,56,0.08); color: #0e1e38; border: 1px solid rgba(14,30,56,0.15);">
+                    <div class="sidebar-icon-tile">
                         <i class="fa-solid fa-box-archive"></i>
                     </div>
                     <span class="sidebar-text-label">الأرشيف المركزي</span>
@@ -358,7 +345,7 @@
         </aside>
 
         <!-- MAIN CANVAS -->
-        <main class="flex-grow-1 p-4">
+        <main class="flex-grow-1 p-4" style="min-width: 0;">
             <!-- Flash Alert Messages -->
             @if(session('success'))
                 <div class="alert alert-success alert-dismissible fade show shadow-sm border-0 mb-4" id="autoDismissAlertAdmin" role="alert" style="border-right: 4px solid #059669 !important;">
@@ -453,7 +440,7 @@
 
                     if (file.size > maxBytes) {
                         const fileSizeMB = (file.size / (1024 * 1024)).toFixed(2);
-                        alert('⚠️ عذراً! حجم الملف المرفق (' + fileSizeMB + ' ميغابايت) يتجاوز الحد الأقصى المسموح به (' + maxLimitMB + ' ميغابايت).\nيرجى اختيار ملف بحجم أصغر لضمان عدم امتلاء السيرفر.');
+                        alert('عذراً، حجم الملف المرفق (' + fileSizeMB + ' ميغابايت) يتجاوز الحد الأقصى المسموح به (' + maxLimitMB + ' ميغابايت).\nيرجى اختيار ملف بحجم أصغر لضمان استقرار النظام.');
                         e.target.value = '';
                     }
                 }
@@ -489,7 +476,14 @@
         document.addEventListener('DOMContentLoaded', function() {
             document.querySelectorAll('input[name="search"]').forEach(function(input) {
                 const form = input.closest('form');
-                if (!form || form.id === 'recent-apps-search-form' || form.id === 'admin-apps-search-form' || form.id === 'drafts-search-form') {
+                if (
+                    !form ||
+                    form.id === 'recent-apps-search-form' ||
+                    form.id === 'admin-apps-search-form' ||
+                    form.id === 'drafts-search-form' ||
+                    form.dataset.serverSearch === 'true' ||
+                    form.querySelector('select') !== null
+                ) {
                     return;
                 }
 
@@ -520,8 +514,22 @@
                                     const colCount = table.querySelectorAll('thead th').length || 7;
                                     emptyMsg = document.createElement('tr');
                                     emptyMsg.className = 'client-search-empty-row';
-                                    emptyMsg.innerHTML = `<td colspan="${colCount}" class="text-center py-4 text-muted fs-7">لم يتم العثور على أي نتائج مطابقة لعبارة البحث: <strong>"${term}"</strong>.</td>`;
+
+                                    const td = document.createElement('td');
+                                    td.colSpan = colCount;
+                                    td.className = 'text-center py-4 text-muted fs-7';
+                                    td.appendChild(document.createTextNode('لم يتم العثور على أي نتائج مطابقة لعبارة البحث: '));
+
+                                    const strong = document.createElement('strong');
+                                    strong.textContent = `"${term}"`;
+                                    td.appendChild(strong);
+                                    td.appendChild(document.createTextNode('.'));
+
+                                    emptyMsg.appendChild(td);
                                     tbody.appendChild(emptyMsg);
+                                } else {
+                                    const strong = emptyMsg.querySelector('strong');
+                                    if (strong) strong.textContent = `"${term}"`;
                                 }
                             } else if (emptyMsg) {
                                 emptyMsg.remove();

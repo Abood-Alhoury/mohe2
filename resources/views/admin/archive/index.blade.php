@@ -5,34 +5,36 @@
 @push('styles')
 <style>
     :root {
-        --imperial-navy: #0e1e38;
-        --imperial-navy-dark: #081224;
-        --imperial-navy-light: #162f56;
-        --heritage-gold: #c59b27;
-        --heritage-gold-light: #e6be53;
-        --heritage-gold-dark: #9a7617;
-        --bg-body: #f4f6fa;
+        --imperial-navy: var(--mohe-primary);
+        --imperial-navy-dark: var(--mohe-primary-dark);
+        --imperial-navy-light: var(--mohe-primary-light);
+        --heritage-gold: #b8964c;
+        --heritage-gold-light: #dfd1b1;
+        --heritage-gold-dark: #6e531b;
+        --bg-body: #f5f7fa;
         --surface-card: #ffffff;
         --border-color: #e2e8f0;
         --text-dark: #1e293b;
         --text-muted: #64748b;
-        --badge-phd: #7c3aed;
-        --badge-master-theo: #0284c7;
-        --badge-master-app: #0d9488;
-        --badge-faculty: #d97706;
-        --badge-rejected: #dc2626;
+        --badge-phd: var(--mohe-primary);
+        --badge-master-theo: #334155;
+        --badge-master-app: #475569;
+        --badge-faculty: #6e531b;
+        --badge-rejected: #991b1b;
     }
 
-    /* Government Executive Banner */
+    /* الشريط العلوي للأرشيف بتدرج رسمي شفاف */
     .gov-top-bar {
-        background: linear-gradient(135deg, var(--imperial-navy-dark) 0%, var(--imperial-navy) 100%);
-        color: white;
+        background: var(--mohe-banner-bg);
+        backdrop-filter: blur(8px);
+        color: #1e293b;
         padding: 14px 24px;
-        border-bottom: 3.5px solid var(--heritage-gold);
+        border: 1px solid var(--mohe-tint-border);
+        border-bottom: 3px solid var(--heritage-gold);
         display: flex;
         align-items: center;
         justify-content: space-between;
-        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.12);
+        box-shadow: 0 2px 10px rgba(24, 38, 61, 0.05);
         border-radius: 10px;
         margin-bottom: 22px;
     }
@@ -46,14 +48,14 @@
     .gov-logo-box {
         width: 46px;
         height: 46px;
-        background: rgba(255,255,255,0.08);
-        border: 1px solid var(--heritage-gold-light);
+        background: var(--mohe-tint-bg-strong);
+        border: 1px solid var(--heritage-gold);
         border-radius: 8px;
         display: flex;
         align-items: center;
         justify-content: center;
         font-size: 22px;
-        color: var(--heritage-gold-light);
+        color: var(--mohe-primary);
     }
 
     .gov-titles h1 {
@@ -61,12 +63,12 @@
         font-weight: 800;
         letter-spacing: -0.3px;
         margin: 0;
-        color: #ffffff;
+        color: var(--mohe-primary);
     }
 
     .gov-titles span {
         font-size: 0.8rem;
-        color: #cbd5e1;
+        color: #475569;
         display: block;
         margin-top: 2px;
     }
@@ -75,10 +77,11 @@
         display: flex;
         align-items: center;
         gap: 12px;
-        background: rgba(255,255,255,0.06);
+        background: rgba(255,255,255,0.88);
         padding: 6px 14px;
         border-radius: 30px;
-        border: 1px solid rgba(255,255,255,0.12);
+        border: 1px solid var(--mohe-tint-border);
+        color: #1e293b;
     }
 
     .gov-user-avatar {
@@ -134,7 +137,7 @@
     }
 
     .kpi-card.active {
-        background: #fafcff;
+        background: var(--mohe-tint-bg);
     }
 
     .kpi-data span {
@@ -211,7 +214,7 @@
     .search-input:focus {
         border-color: var(--imperial-navy);
         background: #fff;
-        box-shadow: 0 0 0 3px rgba(14, 30, 56, 0.08);
+        box-shadow: 0 0 0 3px var(--mohe-tint-bg-strong);
     }
 
     .select-filter {
@@ -392,11 +395,11 @@
         white-space: nowrap;
     }
 
-    .badge-phd { background: #f5f3ff; color: var(--badge-phd); border: 1px solid #ddd6fe; }
-    .badge-master-theo { background: #f0f9ff; color: var(--badge-master-theo); border: 1px solid #bae6fd; }
-    .badge-master-app { background: #f0fdfa; color: var(--badge-master-app); border: 1px solid #99f6e4; }
-    .badge-faculty { background: #fffbeb; color: var(--badge-faculty); border: 1px solid #fde68a; }
-    .badge-rejected { background: #fef2f2; color: var(--badge-rejected); border: 1px solid #fecaca; }
+    .badge-phd { background: var(--mohe-tint-bg); color: var(--mohe-primary); border: 1px solid var(--mohe-tint-border); }
+    .badge-master-theo { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+    .badge-master-app { background: #f8fafc; color: #475569; border: 1px solid #cbd5e1; }
+    .badge-faculty { background: #f7f3ea; color: #6e531b; border: 1px solid #dfd1b1; }
+    .badge-rejected { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
 
     /* Action Buttons */
     .action-group {
@@ -428,15 +431,15 @@
     }
 
     .btn-act-pdf {
-        color: #dc2626;
-        border-color: #fca5a5;
+        color: #991b1b;
+        border-color: #fecaca;
         background: #fff5f5;
     }
 
     .btn-act-pdf:hover {
-        background: #dc2626;
+        background: #991b1b;
         color: white;
-        border-color: #dc2626;
+        border-color: #991b1b;
     }
 
     /* Modal Preview Dialog (PDF Simulator) */
@@ -446,7 +449,7 @@
         left: 0;
         right: 0;
         bottom: 0;
-        background: rgba(14, 30, 56, 0.75);
+        background: rgba(0, 0, 0, 0.55);
         backdrop-filter: blur(4px);
         display: none;
         align-items: center;
@@ -594,17 +597,31 @@
             <select id="filter-year" class="select-filter" onchange="performSearch()">
                 <option value="">جميع الأعوام</option>
                 @foreach($years as $yr)
-                    <option value="{{ $yr }}" {{ $yr == date('Y') ? 'selected' : '' }}>عام {{ $yr }}</option>
+                    <option value="{{ $yr }}">عام {{ $yr }}</option>
                 @endforeach
             </select>
             <select id="filter-uni" class="select-filter" onchange="performSearch()">
                 <option value="">كل الجامعات الطالبة</option>
-                @foreach($universities as $u)
-                    <option value="{{ $u }}">{{ $u }}</option>
+                @foreach($universitiesGrouped as $groupLabel => $groupUnis)
+                    @if($groupUnis->isNotEmpty())
+                        <optgroup label="{{ $groupLabel }}">
+                            @foreach($groupUnis as $u)
+                                @php $uName = $u->official_label ?? $u->name; @endphp
+                                <option value="{{ $uName }}">{{ $uName }}</option>
+                            @endforeach
+                        </optgroup>
+                    @endif
                 @endforeach
+                @if(isset($extraArchiveUnis) && $extraArchiveUnis->isNotEmpty())
+                    <optgroup label="جامعات أخرى مضافة">
+                        @foreach($extraArchiveUnis as $extraName)
+                            <option value="{{ $extraName }}">{{ $extraName }}</option>
+                        @endforeach
+                    </optgroup>
+                @endif
             </select>
-            <button class="btn-export" onclick="exportData()">
-                <i class="fa-solid fa-file-excel"></i> تصدير الكشف (Excel)
+            <button type="button" class="mohe-icon-btn mohe-icon-gold" onclick="exportData()" title="تصدير الكشف إلى Excel" aria-label="تصدير Excel">
+                <i class="fa-solid fa-file-excel"></i>
             </button>
         </div>
 
@@ -696,7 +713,7 @@
                                 @if($item['isRejected'])
                                     <div style="color: var(--badge-rejected); font-weight: 800;">كتاب: {{ $dec->decision_no ?? '—' }}</div>
                                     @if($dec && $dec->file_path)
-                                        <a href="{{ route('admin.decisions.view-file', ['id' => $dec->id, 'type' => 'equivalence']) }}" target="_blank" class="btn-act btn-act-pdf" style="font-size: 0.72rem; padding: 2px 6px; margin-top: 3px; color: #dc2626;">
+                                        <a href="{{ route('admin.decisions.view-file', ['id' => $dec->id, 'type' => 'equivalence']) }}" target="_blank" class="btn-act btn-act-pdf" style="font-size: 0.72rem; padding: 2px 6px; margin-top: 3px; color: #991b1b;">
                                             <i class="fa-solid fa-file-pdf"></i> كتاب عدم الموافقة
                                         </a>
                                     @else
@@ -715,7 +732,7 @@
                             {{-- بيانات قرار الأهلية (مُدرجة في القرار الموحد للمسارات النظرية والدكتوراه) --}}
                             <td>
                                 @if($item['isRejected'])
-                                    <span style="color: #ef4444; font-size: 0.8rem; font-weight: bold;">— (غير مطلوب / عدم موافقة)</span>
+                                    <span style="color: #991b1b; font-size: 0.8rem; font-weight: bold;">— (غير مطلوب / عدم موافقة)</span>
                                 @elseif($track === 'master-app' || $track === 'faculty')
                                     <span style="color: #94a3b8; font-weight: bold;">— (غير مطلوب)</span>
                                 @else
@@ -733,8 +750,8 @@
                             <td class="text-muted">{{ $item['dateFormatted'] }}</td>
                             <td style="text-align: center;">
                                 <div class="action-group" style="justify-content: center;">
-                                    <a href="{{ route('admin.reports.download_consolidated_pdf', $app->id) }}" target="_blank" class="btn-act" style="background: #0e1e38; color: white; display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; font-size: 0.78rem; font-weight: 700; border-radius: 6px;" title="تحميل الإضبارة والمرفقات كاملة كملف مدمج (Bundle PDF)">
-                                        <i class="fa-solid fa-file-zipper" style="color: #c59b27;"></i> الإضبارة المدمجة
+                                    <a href="{{ route('admin.reports.download_consolidated_pdf', $app->id) }}" target="_blank" class="mohe-icon-btn mohe-icon-navy" title="تحميل الإضبارة والمرفقات كاملة كملف مدمج (Bundle PDF)" aria-label="تحميل الإضبارة المدمجة">
+                                        <i class="fa-solid fa-file-zipper"></i>
                                     </a>
                                 </div>
                             </td>
@@ -773,13 +790,14 @@
         </div>
         <div class="modal-body-cust">
             <div class="modal-a4-sheet">
+                @php $officials = $officials ?? \App\Models\SiteSetting::officials(); @endphp
                 <!-- Republic Header Table -->
                 <table class="doc-header-tbl">
                     <tr>
                         <td style="width: 40%; text-align: right; font-weight: bold; font-size: 13.5px; line-height: 1.5;">
-                            الجمهورية العربية السورية<br>
-                            مجلس التعليم العالي<br>
-                            لجنة التأهيل ومعادلة الدرجات العلمية<br>
+                            {{ $officials['country_header_ar'] }}<br>
+                            {{ $officials['council_header_ar'] }}<br>
+                            {{ $officials['committee_header_ar'] }}<br>
                             الرقم: <span id="m-dec-no" style="color: #b45309;">--</span><br>
                             التاريخ: <span id="m-dec-date">--</span>
                         </td>
@@ -787,8 +805,8 @@
                             <i class="fa-solid fa-shield-halved" style="font-size: 44px; color: var(--heritage-gold);"></i>
                         </td>
                         <td dir="ltr" style="width: 40%; text-align: left; font-weight: bold; font-size: 12.5px; line-height: 1.4;">
-                            Syrian Arab Republic<br>
-                            Council of Higher Education
+                            {{ $officials['country_header_en'] }}<br>
+                            {{ $officials['council_header_en'] }}
                         </td>
                     </tr>
                 </table>
@@ -809,12 +827,12 @@
                 <table style="width: 100%; text-align: center; font-size: 14.5px; font-weight: bold; margin-top: 45px;">
                     <tr>
                         <td style="width: 50%;">
-                            مدير التعادل والإنتاج العلمي<br><br>
-                            <strong>المهندس عمار هلال</strong>
+                            {{ $officials['director_title'] }}<br><br>
+                            <strong>{{ $officials['director_name'] }}</strong>
                         </td>
                         <td style="width: 50%;">
-                            أمين مجلس التعليم العالي<br><br>
-                            <strong>الدكتور علي الجاسم</strong>
+                            {{ $officials['secretary_title'] }}<br><br>
+                            <strong>{{ $officials['secretary_name'] }}</strong>
                         </td>
                     </tr>
                 </table>
@@ -832,7 +850,7 @@
         </div>
         <div style="padding: 24px; background: white;">
             <div style="display: flex; gap: 16px; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 16px; margin-bottom: 16px;">
-                <div style="width: 52px; height: 52px; border-radius: 50%; background: #e0f2fe; color: #0284c7; display: flex; align-items: center; justify-content: center; font-size: 22px;">
+                <div style="width: 52px; height: 52px; border-radius: 50%; background: var(--mohe-tint-bg-strong); color: var(--mohe-primary); display: flex; align-items: center; justify-content: center; font-size: 22px;">
                     <i class="fa-solid fa-user-graduate"></i>
                 </div>
                 <div>
@@ -998,6 +1016,8 @@
             return;
         }
 
+        const themeAccent = getComputedStyle(document.documentElement).getPropertyValue('--mohe-primary').trim() || '#18263d';
+        const themeGold = getComputedStyle(document.documentElement).getPropertyValue('--heritage-gold').trim() || '#b8964c';
         const excelXml = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">' +
         '<head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">' +
         '<!--[if gte mso 9]><xml>' +
@@ -1009,13 +1029,13 @@
         '<style>' +
         'body { font-family: "Segoe UI", Tahoma, Arial, sans-serif; direction: rtl; text-align: right; }' +
         'table { border-collapse: collapse; direction: rtl; width: 100%; }' +
-        'th { background-color: #0e1e38; color: #ffffff; font-weight: bold; border: 1px solid #c59b27; padding: 10px 14px; font-size: 13px; text-align: right; }' +
+        'th { background-color: ' + themeAccent + '; color: #ffffff; font-weight: bold; border: 1px solid ' + themeGold + '; padding: 10px 14px; font-size: 13px; text-align: right; }' +
         'td { border: 1px solid #cbd5e1; padding: 8px 12px; font-size: 12px; vertical-align: middle; text-align: right; }' +
         'tr:nth-child(even) { background-color: #f8fafc; }' +
         '</style></head>' +
         '<body dir="rtl">' +
-        '<h3 style="color:#0e1e38; font-family: Tahoma, sans-serif; margin-bottom: 4px;">الجمهورية العربية السورية - مجلس التعليم العالي</h3>' +
-        '<h4 style="color:#c59b27; margin-top: 0; margin-bottom: 8px;">الأرشيف المركزي وسجل القرارات الأكاديمية الصادرة والمعتمدة</h4>' +
+        '<h3 style="color:' + themeAccent + '; font-family: Tahoma, sans-serif; margin-bottom: 4px;">الجمهورية العربية السورية - مجلس التعليم العالي</h3>' +
+        '<h4 style="color:' + themeGold + '; margin-top: 0; margin-bottom: 8px;">الأرشيف المركزي وسجل القرارات الأكاديمية الصادرة والمعتمدة</h4>' +
         '<p style="color:#64748b; font-size:12px; margin-bottom: 14px;">تاريخ استخراج الكشف: ' + new Date().toLocaleDateString('ar-SY') + ' | إجمالي السجلات: ' + exportedCount + '</p>' +
         '<table border="1"><thead><tr>' +
         '<th style="text-align:center;">رقم المعاملة</th><th>اسم المرشح</th><th style="text-align:center;">الرقم الوطني</th>' +

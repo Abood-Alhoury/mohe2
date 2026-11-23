@@ -15,6 +15,9 @@ class WipeSystemDataSeeder extends Seeder
 
         // Truncate all application, decision, archive & candidate related tables
         $tables = [
+            'application_committee_members',
+            'scientific_production_evaluators',
+            'scientific_production_committees',
             'application_decision_drafts',
             'application_decisions',
             'application_experiences',
@@ -40,18 +43,25 @@ class WipeSystemDataSeeder extends Seeder
 
         Schema::enableForeignKeyConstraints();
 
-        // Clean storage directories for attachments, decisions, test_docs, and temp PDFs
+        // Clean storage directories for attachments, decisions, test_docs, temp, and scientific production files
         try {
             Storage::disk('public')->deleteDirectory('attachments');
             Storage::disk('public')->deleteDirectory('decisions');
             Storage::disk('public')->deleteDirectory('test_docs');
+            Storage::disk('public')->deleteDirectory('scientific_production');
 
             Storage::disk('public')->makeDirectory('attachments');
             Storage::disk('public')->makeDirectory('decisions');
+            Storage::disk('public')->makeDirectory('scientific_production');
 
-            // Remove any leftover temporary PDF files in storage/app
+            // Remove any leftover temporary PDFs or zip bundles in storage/app and storage/app/temp
             foreach (glob(storage_path('app/tmp_*.pdf')) ?: [] as $tmpFile) {
                 @unlink($tmpFile);
+            }
+            foreach (glob(storage_path('app/temp/*')) ?: [] as $tempBundle) {
+                if (is_file($tempBundle)) {
+                    @unlink($tempBundle);
+                }
             }
         } catch (\Throwable $e) {
             // Ignore file deletion warnings if any

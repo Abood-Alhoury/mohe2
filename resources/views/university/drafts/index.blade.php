@@ -5,64 +5,48 @@
 @push('styles')
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-    :root {
-        --primary-navy: #091322;
-        --secondary-navy: #0e1e38;
-        --accent-gold: #c59b27;
-        --accent-gold-light: #f5d77f;
-        --accent-gold-glow: rgba(197, 155, 39, 0.25);
-        --emerald-accent: #10b981;
-        --emerald-glow: rgba(16, 185, 129, 0.2);
-        --bg-page: #f1f5f9;
+    .drafts-page-wrapper {
+        --bg-page: #f5f7fa;
         --surface-card: #ffffff;
         --border-subtle: #e2e8f0;
         --text-main: #0f172a;
         --text-muted: #64748b;
-    }
-
-    .drafts-page-wrapper {
         font-family: 'Tajawal', sans-serif;
     }
 
-    /* 1. HERO BENTO BANNER */
+    /* شريط المسودات الرسمي بتدرج شفاف فاتح */
     .hero-bento-card {
-        background: linear-gradient(135deg, var(--secondary-navy) 0%, #13284c 100%);
-        border-radius: 16px;
-        padding: 24px 30px;
-        color: white;
+        background: var(--mohe-banner-bg);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border-radius: 14px;
+        padding: 22px 28px;
+        color: var(--mohe-primary);
         display: flex;
         align-items: center;
         justify-content: space-between;
         position: relative;
         overflow: hidden;
-        box-shadow: 0 8px 30px rgba(14, 30, 56, 0.12);
-        border: 1px solid rgba(255,255,255,0.08);
+        box-shadow: 0 2px 10px rgba(15, 27, 45, 0.04);
+        border: 1px solid var(--mohe-tint-border);
+        border-top: 3px solid var(--heritage-gold);
         margin-bottom: 22px;
-    }
-
-    .hero-bento-card::before {
-        content: '';
-        position: absolute;
-        top: -50px;
-        left: -50px;
-        width: 200px;
-        height: 200px;
-        background: radial-gradient(circle, rgba(197,155,39,0.15) 0%, transparent 70%);
-        border-radius: 50%;
+        flex-wrap: wrap;
+        gap: 14px;
     }
 
     .hero-welcome-text h2 {
-        font-size: 1.45rem;
+        font-size: 1.4rem;
         font-weight: 800;
         display: flex;
         align-items: center;
         gap: 12px;
         margin-bottom: 6px;
-        color: #ffffff;
+        color: var(--mohe-primary);
     }
 
     .hero-welcome-text p {
-        color: #94a3b8;
+        color: #475569;
         font-size: 0.9rem;
         margin-bottom: 0;
     }
@@ -71,24 +55,23 @@
         display: inline-flex;
         align-items: center;
         gap: 10px;
-        background: linear-gradient(135deg, var(--accent-gold) 0%, #aa841d 100%);
-        color: #0b1526 !important;
-        font-weight: 800;
-        font-size: 0.95rem;
-        padding: 12px 24px;
+        background: var(--mohe-primary);
+        color: #ffffff !important;
+        font-weight: 700;
+        font-size: 0.9rem;
+        padding: 10px 20px;
         border-radius: 10px;
-        border: none;
+        border: 1px solid var(--mohe-primary);
         cursor: pointer;
-        box-shadow: 0 4px 15px var(--accent-gold-glow);
-        transition: all 0.25s ease;
+        transition: all 0.2s ease;
         text-decoration: none !important;
         white-space: nowrap;
     }
 
     .hero-cta-btn:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 25px rgba(197, 155, 39, 0.4);
-        color: #0b1526 !important;
+        background: var(--mohe-primary-dark);
+        border-color: var(--mohe-primary-dark);
+        color: #ffffff !important;
     }
 
     /* 2. STATS & PILL SEARCH BAR */
@@ -113,16 +96,16 @@
     }
 
     .stats-icon-tile {
-        width: 44px;
-        height: 44px;
-        border-radius: 12px;
-        background: linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(245, 158, 11, 0.25) 100%);
-        color: #d97706;
-        border: 1px solid rgba(245, 158, 11, 0.25);
+        width: 42px;
+        height: 42px;
+        border-radius: 10px;
+        background: var(--mohe-tint-bg);
+        color: var(--mohe-primary);
+        border: 1px solid var(--mohe-tint-border);
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 1.25rem;
+        font-size: 1.15rem;
     }
 
     .stats-label-group .stats-title {
@@ -266,7 +249,7 @@
         width: 48px;
         height: 48px;
         border-radius: 14px;
-        background: linear-gradient(135deg, #0e1e38 0%, #1e3a68 100%);
+        background: var(--mohe-header-bg);
         color: #f5d77f;
         font-size: 1.25rem;
         font-weight: 800;
@@ -337,22 +320,17 @@
         white-space: nowrap;
     }
 
-    .pill-degree.pill-sky {
-        background: #f0f9ff;
-        color: #0284c7;
-        border-color: #bae6fd;
-    }
-
+    .pill-degree.pill-sky,
     .pill-degree.pill-emerald {
-        background: #f0fdfa;
-        color: #0d9488;
-        border-color: #99f6e4;
+        background: var(--mohe-tint-bg);
+        color: var(--mohe-primary);
+        border-color: var(--mohe-tint-border);
     }
 
     .pill-degree.pill-amber {
-        background: #fffbeb;
-        color: #d97706;
-        border-color: #fde68a;
+        background: #f7f3ea;
+        color: #6e531b;
+        border-color: #dfd1b1;
     }
 
     /* Progress Slab */
@@ -404,7 +382,7 @@
         align-items: center;
         justify-content: center;
         gap: 8px;
-        background: linear-gradient(135deg, var(--secondary-navy) 0%, #1e3a68 100%);
+        background: var(--mohe-primary);
         color: #ffffff !important;
         font-weight: 700;
         font-size: 0.88rem;
@@ -412,14 +390,14 @@
         border-radius: 10px;
         text-decoration: none !important;
         transition: all 0.22s ease;
-        box-shadow: 0 2px 8px rgba(14, 30, 56, 0.15);
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
     }
 
     .btn-resume-draft:hover {
-        background: #091322;
-        color: #f5d77f !important;
+        background: var(--mohe-primary-dark);
+        color: var(--heritage-gold-light) !important;
         transform: translateY(-2px);
-        box-shadow: 0 6px 18px rgba(14, 30, 56, 0.25);
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22);
     }
 
     .btn-delete-draft {

@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-mohe-theme="{{ \App\Models\SiteSetting::themeMode() }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="تسجيل الدخول — البوابة الإلكترونية لمعادلة الشهادات العلمية بوزارة التعليم العالي والبحث العلمي">
     <title>تسجيل الدخول - مجلس التعليم العالي - بوابة تعادل الشهادات العلمية</title>
     
     <!-- Site Icon / Favicon -->
@@ -22,17 +23,25 @@
     
     <style>
         :root {
-            --imperial-navy: #1A2A44;
-            --imperial-navy-dark: #04152E;
-            --imperial-navy-light: #24395c;
-            --heritage-gold: #C5A059;
-            --heritage-gold-dark: #a3813c;
-            --heritage-gold-light: #FED488;
-            --surface-bg: #F9F9FF;
-            --surface-card: #FFFFFF;
-            --outline-variant: #C5C6CE;
-            --on-surface: #111C2C;
-            --on-variant: #44474D;
+            --imperial-navy: #18263d;
+            --imperial-navy-dark: #0f1b2d;
+            --imperial-navy-light: #263b5e;
+            --heritage-gold: #b8964c;
+            --heritage-gold-dark: #6e531b;
+            --heritage-gold-light: #dfd1b1;
+            --surface-bg: #f5f7fa;
+            --surface-card: #ffffff;
+            --outline-variant: #cbd5e1;
+            --on-surface: #1e293b;
+            --on-variant: #475569;
+        }
+        :root[data-mohe-theme="green"] {
+            --imperial-navy: #094239;
+            --imperial-navy-dark: #002623;
+            --imperial-navy-light: #165b50;
+            --heritage-gold: #b9a779;
+            --heritage-gold-dark: #6c5b34;
+            --heritage-gold-light: #edebe0;
         }
 
         body {
@@ -345,9 +354,9 @@
 
         /* 4. Footer Styling */
         .mohe-footer {
-            background-color: var(--imperial-navy);
+            background: linear-gradient(135deg, var(--imperial-navy-dark) 0%, var(--imperial-navy) 100%);
             border-top: 2px solid var(--heritage-gold);
-            color: rgba(255, 255, 255, 0.8);
+            color: rgba(255, 255, 255, 0.85);
             padding: 1.25rem 2rem;
             font-size: 0.85rem;
             margin-top: auto;

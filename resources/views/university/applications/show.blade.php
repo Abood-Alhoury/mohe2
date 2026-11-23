@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-mohe-theme="{{ \App\Models\SiteSetting::themeMode() }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="إضبارة معاملة التعادل - البوابة الإلكترونية لمجلس التعليم العالي في الجمهورية العربية السورية">
     <title>إضبارة المعاملة رقم {{ $application->application_no ?? '#' . $application->id }} | مجلس التعليم العالي</title>
     <!-- خطوط عربية وأيقونات FontAwesome -->
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
@@ -10,11 +11,11 @@
 
     <style>
         :root {
-            --imperial-navy: #0e1e38;
-            --imperial-navy-dark: #081224;
-            --imperial-navy-light: #18335d;
-            --heritage-gold: #c59b27;
-            --heritage-gold-light: #f3d47f;
+            --imperial-navy: #18263d;
+            --imperial-navy-dark: #0f1b2d;
+            --imperial-navy-light: #243b5e;
+            --heritage-gold: #b8964c;
+            --heritage-gold-light: #dfd1b1;
             --bg-body: #f4f6fa;
             --surface-card: #ffffff;
             --border-color: #e2e8f0;
@@ -22,6 +23,14 @@
             --text-muted: #64748b;
             --emerald: #059669;
             --emerald-bg: #ecfdf5;
+        }
+
+        :root[data-mohe-theme="green"] {
+            --imperial-navy: #094239;
+            --imperial-navy-dark: #002623;
+            --imperial-navy-light: #165e52;
+            --heritage-gold: #b9a779;
+            --heritage-gold-light: #ede3cb;
         }
 
         * {
@@ -123,8 +132,8 @@
             width: 65px;
             height: 65px;
             border-radius: 12px;
-            background: #e0f2fe;
-            color: #0369a1;
+            background: rgba(184, 150, 76, 0.14);
+            color: var(--imperial-navy);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -442,7 +451,7 @@
         }
 
         .file-item-card:hover {
-            border-color: #0284c7;
+            border-color: var(--imperial-navy);
             background: #ffffff;
             box-shadow: 0 4px 12px rgba(2, 132, 199, 0.08);
         }
@@ -515,8 +524,8 @@
         }
 
         .btn-file-icon.preview:hover {
-            background: #0284c7;
-            border-color: #0284c7;
+            background: var(--imperial-navy);
+            border-color: var(--imperial-navy);
         }
     </style>
 </head>
@@ -692,7 +701,7 @@
                             <i class="fa-solid fa-circle-check"></i> مكتملة (تم الصدور)
                         </span>
                     @elseif($application->status === 'تحت التدقيق الأولي')
-                        <span class="badge" style="background: #eff6ff; color: #1d4ed8; padding: 3px 10px; border-radius: 4px; font-weight: 800; font-size: 0.78rem;">
+                        <span class="badge" style="background: rgba(184, 150, 76, 0.16); color: var(--imperial-navy); padding: 3px 10px; border-radius: 4px; font-weight: 800; font-size: 0.78rem;">
                             <i class="fa-solid fa-magnifying-glass"></i> تحت التدقيق الأولي
                         </span>
                     @elseif($application->status === 'مرفوض')
@@ -804,11 +813,11 @@
                 <!-- Master Degree -->
                 @if($masterEd)
                 <div class="degree-card {{ !$phdEd ? 'active-phd' : '' }}">
-                    <div class="degree-tag" {!! !$phdEd ? 'style="color: #7c3aed;"' : '' !!}>
+                    <div class="degree-tag" style="{{ !$phdEd ? 'color: #7c3aed;' : '' }}">
                         <span>3. درجة الماجستير {{ !$phdEd ? '(محل التكليف)' : '' }}</span>
                         <i class="fa-solid fa-book-open text-muted"></i>
                     </div>
-                    <div class="degree-title" {!! !$phdEd ? 'style="color: #6d28d9;"' : '' !!}>
+                    <div class="degree-title" style="{{ !$phdEd ? 'color: #6d28d9;' : '' }}">
                         {{ $masterEd->exact_specialization ?? $masterEd->general_specialization ?? 'ماجستير' }}
                     </div>
                     <div class="degree-meta-list">
@@ -858,8 +867,8 @@
                             <i class="fa-solid fa-circle-check me-1 text-warning"></i> ماجستير نظري (مستوفي شرط السنتين ≥ 730 يوماً)
                         </span>
                     @else
-                        <span class="badge px-3 py-2 fs-6 shadow-sm border border-primary" style="background-color: #1e3a5f; color: #ffffff;">
-                            <i class="fa-solid fa-chalkboard me-1 text-info"></i> ماجستير تطبيقي (هيئة فنية - خبرة أقل من سنتين)
+                        <span class="badge px-3 py-2 fs-6 shadow-sm" style="background-color: var(--imperial-navy); color: #ffffff; border: 1px solid var(--heritage-gold);">
+                            <i class="fa-solid fa-chalkboard me-1" style="color: var(--heritage-gold-light);"></i> ماجستير تطبيقي (هيئة فنية - خبرة أقل من سنتين)
                         </span>
                     @endif
                 </div>
@@ -886,7 +895,7 @@
                     </div>
                 </div>
                 <div class="col-md-3">
-                    <div class="p-3 border rounded text-center shadow-xs" style="background-color: {{ $isTheoretical ? '#f0fdf4' : '#eff6ff' }}; border-color: {{ $isTheoretical ? '#86efac' : '#bfdbfe' }} !important;">
+                    <div class="p-3 border rounded text-center shadow-xs" style="background-color: {{ $isTheoretical ? '#f0fdf4' : 'var(--mohe-tint-bg, #f8fafc)' }}; border-color: {{ $isTheoretical ? '#86efac' : 'var(--mohe-tint-border, #cbd5e1)' }} !important;">
                         <span class="text-muted d-block fs-8 mb-1">إجمالي الأيام</span>
                         <span class="fs-4 fw-bold {{ $isTheoretical ? 'text-success' : 'text-primary' }}">{{ $expDays }}</span> <span class="fs-8">يوماً</span>
                     </div>
@@ -955,7 +964,7 @@
         <section class="attachments-card" id="attachments-anchor">
             <div class="section-headline">
                 <span><i class="fa-solid fa-folder-closed" style="color: var(--heritage-gold);"></i> {{ ($application->experiences && $application->experiences->isNotEmpty()) ? '5' : '4' }}. الوثائق والمرفقات الرسمية المودعة مع المعاملة ({{ $allAttachments->count() }} مستنداً)</span>
-                <span style="font-size: 0.8rem; color: #0284c7; font-weight: bold;"><i class="fa-solid fa-shield-check"></i> جميع المرفقات مدققة ومطابقة للأصل</span>
+                <span style="font-size: 0.8rem; color: var(--imperial-navy); font-weight: bold;"><i class="fa-solid fa-shield-check"></i> جميع المرفقات مدققة ومطابقة للأصل</span>
             </div>
 
             <div class="files-grid">
@@ -979,7 +988,7 @@
                     @endphp
                     <div class="file-item-card">
                         <div class="file-item-info">
-                            <div class="pdf-symbol" {!! !$isPdf ? 'style="background: #e0f2fe; color: #0284c7;"' : '' !!}>
+                            <div class="pdf-symbol" style="{{ !$isPdf ? 'background: rgba(184, 150, 76, 0.14); color: var(--imperial-navy);' : '' }}">
                                 <i class="fa-solid {{ $isPdf ? 'fa-file-pdf' : 'fa-file-image' }}"></i>
                             </div>
                             <div class="file-names-box">

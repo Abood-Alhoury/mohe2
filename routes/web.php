@@ -16,6 +16,9 @@ use App\Http\Controllers\Admin\ArchiveController;
 use App\Http\Controllers\Admin\GeneratedDecisionController;
 use App\Http\Controllers\Admin\InterviewsController;
 use App\Http\Controllers\Admin\ScientificProductionController;
+use App\Http\Controllers\Admin\FacultyMemberController;
+use App\Http\Controllers\Admin\FacultyImportController;
+use App\Http\Controllers\Admin\ScientificProductionRewardsController;
 use App\Http\Controllers\University\DashboardController as UniDashboardController;
 use App\Http\Controllers\University\ApplicationWizardController;
 
@@ -34,7 +37,7 @@ Route::get('/', function () {
 
 // 2. Authentication Routes
 Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
-Route::post('/login', [LoginController::class, 'login']);
+Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:login');
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
 // 3. Admin Area (Protected by role:admin)
@@ -44,6 +47,8 @@ Route::prefix('admin')->middleware(['auth', 'role:admin'])->group(function () {
 
     // Settings
     Route::get('/settings', [SettingsController::class, 'index'])->name('admin.settings');
+    Route::post('/settings/theme', [SettingsController::class, 'updateTheme'])->name('admin.settings.update_theme');
+    Route::post('/settings/officials-decisions', [SettingsController::class, 'updateOfficialsAndDecisions'])->name('admin.settings.update_officials');
     Route::post('/settings/admin', [SettingsController::class, 'storeAdmin'])->name('admin.settings.store_admin');
     Route::post('/settings/university', [SettingsController::class, 'storeUniversity'])->name('admin.settings.store_university');
     Route::post('/settings/uni-account', [SettingsController::class, 'storeUniAccount'])->name('admin.settings.store_uni_account');
@@ -73,7 +78,50 @@ Route::get('/admin/attachments/{id}/view/{filename?}', [\App\Http\Controllers\Ad
 
     // Scientific Production Management ('بانتظار لجنة إنتاج علمي')
     Route::get('/scientific-production', [ScientificProductionController::class, 'index'])->name('admin.scientific_production.index');
+    Route::get('/scientific-production/applications/{id}', [ScientificProductionController::class, 'show'])->name('admin.scientific_production.show');
+    Route::post('/scientific-production/applications/{id}/committees', [ScientificProductionController::class, 'storeCommittee'])->name('admin.scientific_production.committees.store');
+    Route::post('/scientific-production/applications/{id}/ai-recommend', [ScientificProductionController::class, 'aiRecommend'])->name('admin.scientific_production.ai_recommend');
+    Route::post('/scientific-production/applications/{id}/reserve-members', [ScientificProductionController::class, 'addReserveMember'])->name('admin.scientific_production.reserve.store');
+    Route::delete('/scientific-production/reserve-members/{memberRowId}', [ScientificProductionController::class, 'removeReserveMember'])->name('admin.scientific_production.reserve.destroy');
+    Route::post('/scientific-production/evaluators/{evaluatorId}/promote-reserve/{reserveRowId}', [ScientificProductionController::class, 'promoteReserve'])->name('admin.scientific_production.evaluators.promote_reserve');
+    Route::post('/scientific-production/applications/{id}/final-reject', [ScientificProductionController::class, 'finalReject'])->name('admin.scientific_production.final_reject');
     Route::patch('/scientific-production/{id}/decide', [ScientificProductionController::class, 'decide'])->name('admin.scientific_production.decide');
+
+    Route::get('/scientific-production/committees/{committeeId}/decision-studio', [ScientificProductionController::class, 'decisionStudio'])->name('admin.scientific_production.committees.decision_studio');
+    Route::patch('/scientific-production/committees/{committeeId}/decision-meta', [ScientificProductionController::class, 'updateDecisionMeta'])->name('admin.scientific_production.committees.update_decision_meta');
+    Route::post('/scientific-production/committees/{committeeId}/stream-live-doc', [ScientificProductionController::class, 'streamLiveDoc'])->name('admin.scientific_production.committees.stream_live_doc');
+    Route::post('/scientific-production/committees/{committeeId}/stream-live-pdf', [ScientificProductionController::class, 'streamLivePdf'])->name('admin.scientific_production.committees.stream_live_pdf');
+    Route::get('/scientific-production/committees/{committeeId}/download-zip', [ScientificProductionController::class, 'downloadZip'])->name('admin.scientific_production.committees.download_zip');
+    Route::get('/scientific-production/committees/{committeeId}/download-main', [ScientificProductionController::class, 'downloadMainDoc'])->name('admin.scientific_production.committees.download_main');
+
+    Route::get('/scientific-production/evaluators/{evaluatorId}/download-doc', [ScientificProductionController::class, 'downloadEvaluatorDoc'])->name('admin.scientific_production.evaluators.download_doc');
+    Route::get('/scientific-production/evaluators/{evaluatorId}/download-pdf', [ScientificProductionController::class, 'downloadEvaluatorPdf'])->name('admin.scientific_production.evaluators.download_pdf');
+    Route::post('/scientific-production/evaluators/{evaluatorId}/evaluate', [ScientificProductionController::class, 'recordEvaluation'])->name('admin.scientific_production.evaluators.evaluate');
+    Route::patch('/scientific-production/evaluators/{evaluatorId}/sent-date', [ScientificProductionController::class, 'updateSentDate'])->name('admin.scientific_production.evaluators.update_sent_date');
+    Route::post('/scientific-production/evaluators/{evaluatorId}/replace', [ScientificProductionController::class, 'replaceEvaluator'])->name('admin.scientific_production.evaluators.replace');
+    Route::patch('/scientific-production/evaluators/{evaluatorId}/toggle-reward', [ScientificProductionController::class, 'toggleRewardEligibility'])->name('admin.scientific_production.evaluators.toggle_reward');
+    Route::get('/scientific-production/files/{type}/{id}', [ScientificProductionController::class, 'viewStoredFile'])->name('admin.scientific_production.view_file');
+
+    // Evaluators Directory (أعضاء الهيئة التدريسية - استيراد إكسل وإدارة يدوية وأرشفة)
+    Route::get('/faculty-members', [FacultyImportController::class, 'index'])->name('admin.faculty_members.index');
+    Route::post('/faculty-members/import', [FacultyImportController::class, 'import'])->name('admin.faculty_members.import');
+    Route::get('/scientific-production/faculty', [FacultyMemberController::class, 'index'])->name('admin.scientific_production.faculty.index');
+    Route::get('/scientific-production/faculty/sample-template', [FacultyMemberController::class, 'downloadSampleTemplate'])->name('admin.scientific_production.faculty.sample_template');
+    Route::post('/scientific-production/faculty', [FacultyMemberController::class, 'store'])->name('admin.scientific_production.faculty.store');
+    Route::put('/scientific-production/faculty/{id}', [FacultyMemberController::class, 'update'])->name('admin.scientific_production.faculty.update');
+    Route::patch('/scientific-production/faculty/{id}/toggle-archive', [FacultyMemberController::class, 'toggleArchive'])->name('admin.scientific_production.faculty.toggle_archive');
+    Route::delete('/scientific-production/faculty/{id}', [FacultyMemberController::class, 'destroy'])->name('admin.scientific_production.faculty.destroy');
+    Route::post('/scientific-production/faculty/import', [FacultyMemberController::class, 'importExcel'])->name('admin.scientific_production.faculty.import');
+
+    // Monthly Sham Cash Rewards & Details Ledgers (كشف المالية الشهري + كشف المتابعة والتفاصيل)
+    Route::get('/scientific-production/rewards', [ScientificProductionRewardsController::class, 'index'])->name('admin.scientific_production.rewards.index');
+    Route::post('/scientific-production/rewards/mark-paid', [ScientificProductionRewardsController::class, 'markDoctorPaid'])->name('admin.scientific_production.rewards.mark_paid');
+    Route::post('/scientific-production/rewards/{id}/mark-eval-paid', [ScientificProductionRewardsController::class, 'markEvaluationPaid'])->name('admin.scientific_production.rewards.mark_eval_paid');
+    Route::post('/scientific-production/rewards/bulk-pay', [ScientificProductionRewardsController::class, 'bulkPay'])->name('admin.scientific_production.rewards.bulk_pay');
+    Route::post('/scientific-production/rewards/{id}/mark-unpaid', [ScientificProductionRewardsController::class, 'markUnpaid'])->name('admin.scientific_production.rewards.mark_unpaid');
+    Route::get('/scientific-production/rewards/export-csv', [ScientificProductionRewardsController::class, 'exportCsv'])->name('admin.scientific_production.rewards.export_csv');
+    Route::get('/scientific-production/rewards/export-details-csv', [ScientificProductionRewardsController::class, 'exportDetailsCsv'])->name('admin.scientific_production.rewards.export_details_csv');
+    Route::post('/scientific-production/settings', [ScientificProductionRewardsController::class, 'updateSettings'])->name('admin.scientific_production.settings.update');
 
     // Advanced Search (Redirected to applications index)
     Route::get('/search', function() {
@@ -83,6 +131,7 @@ Route::get('/admin/attachments/{id}/view/{filename?}', [\App\Http\Controllers\Ad
     // Reports & Statistics
     Route::get('/reports', [ReportsController::class, 'index'])->name('admin.reports.index');
     Route::get('/reports/export-pdf', [ReportsController::class, 'exportPdf'])->name('admin.reports.pdf');
+    Route::get('/reports/export-excel', [ReportsController::class, 'exportExcel'])->name('admin.reports.excel');
     Route::get('/reports/{id}/mozhakkara', [PdfReportController::class, 'show'])->name('admin.reports.show');
     Route::get('/reports/{id}/pdf', [PdfReportController::class, 'downloadPdf'])->name('admin.reports.download_pdf');
     Route::get('/reports/{id}/consolidated', [PdfReportController::class, 'consolidatedView'])->name('admin.reports.consolidated');
@@ -157,6 +206,7 @@ Route::prefix('university')->middleware(['auth', 'role:university'])->group(func
     // Dashboard, Archive & Required Documents
     Route::get('/dashboard', [UniDashboardController::class, 'index'])->name('university.dashboard');
     Route::get('/archive', [UniDashboardController::class, 'archive'])->name('university.archive');
+    Route::get('/archive/export-excel', [UniDashboardController::class, 'exportArchiveExcel'])->name('university.archive.export_excel');
     Route::get('/drafts', [UniDashboardController::class, 'drafts'])->name('university.drafts.index');
     Route::get('/required-documents', [UniDashboardController::class, 'requiredDocuments'])->name('university.required_documents');
     

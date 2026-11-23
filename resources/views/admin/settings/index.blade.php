@@ -4,15 +4,38 @@
 
 @section('content')
 <div class="mohe-card">
-    <div class="mohe-card-header bg-white border-bottom">
-        <h5 class="mohe-card-title text-center w-100 fw-bold" style="color: var(--imperial-navy);">
-            <i class="fa-solid fa-sliders me-2" style="color: var(--heritage-gold);"></i> إضافات موقع التعادل وإدارة الحسابات
+    <div class="mohe-card-header bg-white border-bottom flex-wrap gap-3">
+        <h5 class="mohe-card-title fw-bold mb-0" style="color: var(--mohe-primary);">
+            <i class="fa-solid fa-sliders me-2" style="color: var(--heritage-gold);"></i> إعدادات المنصة وإدارة الحسابات
         </h5>
+
+        {{-- مبدّل النظام اللوني العام للموقع (الأزرق الملكي ⇄ الأخضر الحكومي مع الذهبي والأبيض) --}}
+        <form action="{{ route('admin.settings.update_theme') }}" method="POST" class="d-flex align-items-center gap-2 ms-auto">
+            @csrf
+            <span class="small fw-bold text-muted d-none d-md-inline">السمة اللونية المعتمدة للموقع:</span>
+            <div class="btn-group btn-group-sm" role="group" aria-label="اختيار السمة اللونية">
+                <button type="submit" name="site_color_theme" value="blue"
+                        class="btn px-3 py-1.5 fw-bold {{ $themeMode === 'blue' ? 'btn-solid-navy' : 'btn-outline-secondary bg-white' }}"
+                        style="min-height: 34px !important;">
+                    <span class="d-inline-block rounded-circle me-1" style="width: 10px; height: 10px; background: #18263d; border: 1px solid #b8964c;"></span>
+                    الأزرق الرسمي + الذهبي
+                </button>
+                <button type="submit" name="site_color_theme" value="green"
+                        class="btn px-3 py-1.5 fw-bold"
+                        style="min-height: 34px !important; {{ $themeMode === 'green' ? 'background: #094239; color: #ffffff; border-color: #094239;' : 'background: #ffffff; color: #094239; border: 1px solid #cbd5e1;' }}">
+                    <span class="d-inline-block rounded-circle me-1" style="width: 10px; height: 10px; background: #094239; border: 1px solid #b9a779;"></span>
+                    الأخضر الحكومي + الذهبي
+                </button>
+            </div>
+        </form>
     </div>
     <div class="card-body p-4">
 
         <!-- System Design Navigation Tabs Container -->
         <div class="legacy-tab-bar mb-4">
+            <a href="{{ route('admin.settings', ['tab' => 'officials']) }}" class="legacy-tab-btn {{ $activeTab == 'officials' ? 'active' : '' }}">
+                <i class="fa-solid fa-stamp me-1"></i> المسؤولون والخطوط والقرارات
+            </a>
             <a href="{{ route('admin.settings', ['tab' => 'add_admin']) }}" class="legacy-tab-btn {{ $activeTab == 'add_admin' ? 'active' : '' }}">
                 <i class="fa-solid fa-user-plus me-1"></i> إضافة مدير
             </a>
@@ -33,8 +56,225 @@
             </a>
         </div>
 
+        <!-- TAB CONTENT 0: OFFICIALS, FONTS & DECISIONS SETTINGS -->
+        @if($activeTab == 'officials')
+        @push('styles')
+            <link href="{{ \App\Models\SiteSetting::allDecisionGoogleFontsUrl() }}" rel="stylesheet">
+        @endpush
+        <div class="row justify-content-center">
+            <div class="col-xl-11">
+                <form action="{{ route('admin.settings.update_officials') }}" method="POST">
+                    @csrf
+
+                    <div class="card shadow-sm mb-4" style="border-top: 3px solid var(--heritage-gold) !important;">
+                        <div class="card-header text-white fw-bold d-flex justify-content-between align-items-center" style="background-color: var(--imperial-navy) !important;">
+                            <span><i class="fa-solid fa-user-tie me-2" style="color: var(--heritage-gold-light);"></i> أسماء وصفات المسؤولين في القرارات والأرشيف</span>
+                            <small class="fw-normal opacity-75">تنعكس التعديلات مباشرة في قرارات التعادل والإنتاج العلمي والأرشيف والكتب الصادرة</small>
+                        </div>
+                        <div class="card-body p-4">
+                            <div class="row g-3">
+                                {{-- 1. أمين مجلس التعليم العالي --}}
+                                <div class="col-md-6">
+                                    <div class="border rounded p-3 h-100 bg-light-subtle">
+                                        <div class="fw-bold mb-2 d-flex align-items-center gap-2" style="color: var(--imperial-navy);">
+                                            <i class="fa-solid fa-signature" style="color: var(--heritage-gold);"></i>
+                                            <span>أمين مجلس التعليم العالي</span>
+                                        </div>
+                                        <div class="mb-2">
+                                            <label class="form-label small fw-bold mb-1">الصفة الوظيفية</label>
+                                            <input type="text" name="higher_ed_secretary_title" class="form-control form-control-sm"
+                                                   value="{{ old('higher_ed_secretary_title', $officials['secretary_title']) }}" required>
+                                        </div>
+                                        <div>
+                                            <label class="form-label small fw-bold mb-1">الاسم الكامل مع اللقب</label>
+                                            <input type="text" name="higher_ed_secretary_name" class="form-control"
+                                                   value="{{ old('higher_ed_secretary_name', $officials['secretary_name']) }}" placeholder="مثال: الدكتور علي الجاسم" required>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- 2. رئيس / مدير التعادل في المجلس --}}
+                                <div class="col-md-6">
+                                    <div class="border rounded p-3 h-100 bg-light-subtle">
+                                        <div class="fw-bold mb-2 d-flex align-items-center gap-2" style="color: var(--imperial-navy);">
+                                            <i class="fa-solid fa-user-check" style="color: var(--heritage-gold);"></i>
+                                            <span>رئيس / مدير التعادل في المجلس</span>
+                                        </div>
+                                        <div class="mb-2">
+                                            <label class="form-label small fw-bold mb-1">الصفة الوظيفية (مثل: مدير التعادل أو رئيس التعادل)</label>
+                                            <input type="text" name="equivalence_director_title" class="form-control form-control-sm"
+                                                   value="{{ old('equivalence_director_title', $officials['director_title']) }}" required>
+                                        </div>
+                                        <div>
+                                            <label class="form-label small fw-bold mb-1">الاسم الكامل مع اللقب</label>
+                                            <input type="text" name="equivalence_director_name" class="form-control"
+                                                   value="{{ old('equivalence_director_name', $officials['director_name']) }}" placeholder="مثال: المهندس عمار هلال" required>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- 3. رئيس لجنة التعادل (لجنة التأهيل ومعادلة الدرجات العلمية) --}}
+                                <div class="col-md-6">
+                                    <div class="border rounded p-3 h-100 bg-light-subtle">
+                                        <div class="fw-bold mb-2 d-flex align-items-center gap-2" style="color: var(--imperial-navy);">
+                                            <i class="fa-solid fa-scale-balanced" style="color: var(--heritage-gold);"></i>
+                                            <span>رئيس لجنة التعادل</span>
+                                        </div>
+                                        <div class="mb-2">
+                                            <label class="form-label small fw-bold mb-1">الصفة الرئيسية (تظهر في الديباجة والتوقيع)</label>
+                                            <input type="text" name="equivalence_committee_chair_title" class="form-control form-control-sm"
+                                                   value="{{ old('equivalence_committee_chair_title', $officials['committee_chair_title']) }}" required>
+                                        </div>
+                                        <div class="mb-2">
+                                            <label class="form-label small fw-bold mb-1">الصفة المرافقة تحت الاسم الوظيفي (اختياري)</label>
+                                            <input type="text" name="equivalence_committee_chair_subtitle" class="form-control form-control-sm"
+                                                   value="{{ old('equivalence_committee_chair_subtitle', $officials['committee_chair_subtitle']) }}"
+                                                   placeholder="مثال: معاون وزير التعليم العالي والبحث العلمي">
+                                        </div>
+                                        <div>
+                                            <label class="form-label small fw-bold mb-1">الاسم الكامل مع اللقب</label>
+                                            <input type="text" name="equivalence_committee_chair_name" class="form-control"
+                                                   value="{{ old('equivalence_committee_chair_name', $officials['committee_chair_name']) }}" placeholder="مثال: الدكتور عبد الحميد الخالد" required>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- 4. وزير التعليم العالي والبحث العلمي --}}
+                                <div class="col-md-6">
+                                    <div class="border rounded p-3 h-100 bg-light-subtle">
+                                        <div class="fw-bold mb-2 d-flex align-items-center gap-2" style="color: var(--imperial-navy);">
+                                            <i class="fa-solid fa-landmark" style="color: var(--heritage-gold);"></i>
+                                            <span>وزير التعليم العالي والبحث العلمي</span>
+                                        </div>
+                                        <div class="mb-2">
+                                            <label class="form-label small fw-bold mb-1">الصفة الوظيفية</label>
+                                            <input type="text" name="higher_ed_minister_title" class="form-control form-control-sm"
+                                                   value="{{ old('higher_ed_minister_title', $officials['minister_title']) }}" required>
+                                        </div>
+                                        <div class="mb-2">
+                                            <label class="form-label small fw-bold mb-1">اسم وزير التعليم العالي (اختياري)</label>
+                                            <input type="text" name="higher_ed_minister_name" class="form-control"
+                                                   value="{{ old('higher_ed_minister_name', $officials['minister_name']) }}" placeholder="أدخل اسم الوزير لإتاحته في تواقيع القرارات">
+                                        </div>
+                                        <div class="form-check form-switch mt-2">
+                                            <input class="form-check-input" type="checkbox" name="decision_include_minister_signature" id="chkIncludeMinisterSig" value="1"
+                                                   {{ old('decision_include_minister_signature', $officials['show_minister_signature'] ? '1' : '0') == '1' ? 'checked' : '' }}>
+                                            <label class="form-check-label small fw-bold" for="chkIncludeMinisterSig">
+                                                إظهار خانة توقيع الوزير مفعّلة افتراضياً في قرارات التعادل (عند إدخال الاسم)
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-4 mb-4">
+                        {{-- قسم نوع الخط لتوليد القرارات --}}
+                        <div class="col-lg-6">
+                            <div class="card shadow-sm h-100" style="border-top: 3px solid var(--heritage-gold) !important;">
+                                <div class="card-header text-white fw-bold" style="background-color: var(--imperial-navy) !important;">
+                                    <i class="fa-solid fa-font me-2" style="color: var(--heritage-gold-light);"></i> نوع الخط لتوليد القرارات (Word / PDF / الطباعة)
+                                </div>
+                                <div class="card-body p-4">
+                                    <div class="mb-3">
+                                        <label class="form-label fw-bold" style="color: var(--imperial-navy);">اختر الخط الرسمي الافتراضي للقرارات:</label>
+                                        <select name="decision_font_family" id="decisionFontSelect" class="form-select fw-bold">
+                                            @foreach($decisionFonts as $fontKey => $fontCfg)
+                                                <option value="{{ $fontKey }}"
+                                                        data-css="{{ $fontCfg['css_stack'] }}"
+                                                        {{ old('decision_font_family', $selectedFontKey) === $fontKey ? 'selected' : '' }}>
+                                                    {{ $fontCfg['label'] }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+
+                                    <div class="border rounded p-3 bg-white" style="border-color: #cbd5e1 !important;">
+                                        <div class="small text-muted mb-2 border-bottom pb-1">
+                                            <i class="fa-solid fa-eye me-1"></i> معاينة حية لنص القرار بالخط المختار:
+                                        </div>
+                                        <div id="decisionFontPreviewBox" style="font-family: {!! $selectedFont['css_stack'] !!}; color: #000000; line-height: 1.75; text-align: right; font-size: 16px;">
+                                            <div class="fw-bold">الجمهورية العربية السورية — مجلس التعليم العالي</div>
+                                            <div class="fw-bold text-decoration-underline my-1">يقرر ما يأتي:</div>
+                                            <div>المادة ١- تُعدّ درجة الدكتوراه معادلة ومؤهلة للتعيين والتدريس في الجامعات السورية الخاصة.</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- قسم الترويسة والتفاصيل الإضافية --}}
+                        <div class="col-lg-6">
+                            <div class="card shadow-sm h-100" style="border-top: 3px solid var(--heritage-gold) !important;">
+                                <div class="card-header text-white fw-bold" style="background-color: var(--imperial-navy) !important;">
+                                    <i class="fa-solid fa-building-flag me-2" style="color: var(--heritage-gold-light);"></i> تفاصيل الترويسة الرسمية والمكافآت
+                                </div>
+                                <div class="card-body p-4">
+                                    <div class="row g-2 mb-3">
+                                        <div class="col-sm-6">
+                                            <label class="form-label small fw-bold mb-1">اسم الدولة (عربي)</label>
+                                            <input type="text" name="decision_country_header_ar" class="form-control form-control-sm"
+                                                   value="{{ old('decision_country_header_ar', $officials['country_header_ar']) }}" required>
+                                        </div>
+                                        <div class="col-sm-6">
+                                            <label class="form-label small fw-bold mb-1">اسم المجلس (عربي)</label>
+                                            <input type="text" name="decision_council_header_ar" class="form-control form-control-sm"
+                                                   value="{{ old('decision_council_header_ar', $officials['council_header_ar']) }}" required>
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label small fw-bold mb-1">تسمية اللجنة العليا</label>
+                                            <input type="text" name="decision_committee_header_ar" class="form-control form-control-sm"
+                                                   value="{{ old('decision_committee_header_ar', $officials['committee_header_ar']) }}" required>
+                                        </div>
+                                        <div class="col-sm-6">
+                                            <label class="form-label small fw-bold mb-1">Header (English Line 1)</label>
+                                            <input type="text" name="decision_country_header_en" dir="ltr" class="form-control form-control-sm"
+                                                   value="{{ old('decision_country_header_en', $officials['country_header_en']) }}" required>
+                                        </div>
+                                        <div class="col-sm-6">
+                                            <label class="form-label small fw-bold mb-1">Header (English Line 2)</label>
+                                            <input type="text" name="decision_council_header_en" dir="ltr" class="form-control form-control-sm"
+                                                   value="{{ old('decision_council_header_en', $officials['council_header_en']) }}" required>
+                                        </div>
+                                    </div>
+                                    <div class="pt-2 border-top">
+                                        <label class="form-label small fw-bold mb-1" style="color: var(--imperial-navy);">قيمة مكافأة فحص الإنتاج العلمي الافتراضية (ل.س)</label>
+                                        <input type="number" name="scientific_production_reward_amount" class="form-control" min="0" step="1000"
+                                               value="{{ old('scientific_production_reward_amount', $rewardAmount) }}" required>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="text-center">
+                        <button type="submit" class="btn btn-gold-cta px-5 py-2 fw-bold">
+                            <i class="fa-solid fa-floppy-disk me-2"></i> حفظ إعدادات المسؤولين والخطوط والقرارات
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const fontSelect = document.getElementById('decisionFontSelect');
+                const previewBox = document.getElementById('decisionFontPreviewBox');
+                if (fontSelect && previewBox) {
+                    const syncPreviewFont = () => {
+                        const opt = fontSelect.options[fontSelect.selectedIndex];
+                        if (opt && opt.dataset.css) {
+                            previewBox.style.fontFamily = opt.dataset.css;
+                        }
+                    };
+                    fontSelect.addEventListener('change', syncPreviewFont);
+                    syncPreviewFont();
+                }
+            });
+        </script>
+
         <!-- TAB CONTENT 1: ADD ADMIN -->
-        @if($activeTab == 'add_admin')
+        @elseif($activeTab == 'add_admin')
         <div class="row justify-content-center">
             <div class="col-md-9">
                 <div class="card shadow-sm mb-4" style="border-top: 3px solid var(--heritage-gold) !important;">
@@ -63,7 +303,7 @@
                                 </div>
                             </div>
                             <div class="text-center">
-                                <button type="submit" class="btn btn-gold-cta px-5 py-2"><i class="fa-solid fa-plus me-1"></i> Insert</button>
+                                <button type="submit" class="btn btn-solid-navy px-4 py-2"><i class="fa-solid fa-plus me-1"></i> حفظ وإضافة</button>
                             </div>
                         </form>
                     </div>
@@ -93,7 +333,7 @@
                                     <form action="{{ route('admin.settings.delete_user', $adm->id) }}" method="POST" onsubmit="return confirm('هل أنت تأكد من حذف حساب المدير هذا؟');" class="d-inline">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash me-1"></i> Delete</button>
+                                        <button type="submit" class="mohe-icon-btn mohe-icon-danger" title="حذف" aria-label="حذف"><i class="fa-solid fa-trash"></i></button>
                                     </form>
                                 </td>
                             </tr>
@@ -133,7 +373,7 @@
                                 </div>
                             </div>
                             <div class="text-center">
-                                <button type="submit" class="btn btn-gold-cta px-5 py-2"><i class="fa-solid fa-plus me-1"></i> Insert</button>
+                                <button type="submit" class="btn btn-solid-navy px-4 py-2"><i class="fa-solid fa-plus me-1"></i> حفظ وإضافة</button>
                             </div>
                         </form>
                     </div>
@@ -160,7 +400,7 @@
                                     <form action="{{ route('admin.settings.delete_university', $uni->id) }}" method="POST" onsubmit="return confirm('هل أنت تأكد من الحذف؟');" class="d-inline">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash me-1"></i> Delete</button>
+                                        <button type="submit" class="mohe-icon-btn mohe-icon-danger" title="حذف" aria-label="حذف"><i class="fa-solid fa-trash"></i></button>
                                     </form>
                                 </td>
                             </tr>
@@ -212,7 +452,7 @@
                                 </div>
                             </div>
                             <div class="text-center">
-                                <button type="submit" class="btn btn-gold-cta px-5 py-2"><i class="fa-solid fa-plus me-1"></i> Insert</button>
+                                <button type="submit" class="btn btn-solid-navy px-4 py-2"><i class="fa-solid fa-plus me-1"></i> حفظ وإضافة</button>
                             </div>
                         </form>
                     </div>
@@ -239,11 +479,11 @@
                                 <td style="color: var(--imperial-navy); font-weight: 600;">{{ $uAcc->email }}</td>
                                 <td>
                                     @if($uAcc->card_status == 'frozen')
-                                        <span class="badge bg-danger fs-7"><i class="fa-solid fa-snowflake me-1"></i> حساب مجمّد</span>
+                                        <span class="badge-status badge-rejected"><i class="fa-solid fa-snowflake me-1"></i> حساب مجمّد</span>
                                     @elseif($uAcc->card_status == 'yellow_card')
-                                        <span class="badge bg-warning text-dark fs-7"><i class="fa-solid fa-triangle-exclamation me-1"></i> بطاقة صفراء 🟨</span>
+                                        <span class="badge-status badge-paper"><i class="fa-solid fa-triangle-exclamation me-1"></i> بطاقة صفراء</span>
                                     @else
-                                        <span class="badge bg-success fs-7"><i class="fa-solid fa-circle-check me-1"></i> نشط مفعل</span>
+                                        <span class="badge-status badge-approved"><i class="fa-solid fa-circle-check me-1"></i> نشط مفعل</span>
                                     @endif
                                 </td>
                                 <td>
@@ -265,7 +505,7 @@
                                     <form action="{{ route('admin.settings.delete_user', $uAcc->id) }}" method="POST" onsubmit="return confirm('حذف حساب هذه الجامعة؟');">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash"></i></button>
+                                        <button type="submit" class="mohe-icon-btn mohe-icon-danger" title="حذف" aria-label="حذف"><i class="fa-solid fa-trash"></i></button>
                                     </form>
                                 </td>
                             </tr>
@@ -294,7 +534,7 @@
                                 </div>
                             </div>
                             <div class="text-center">
-                                <button type="submit" class="btn btn-gold-cta px-5 py-2"><i class="fa-solid fa-plus me-1"></i> Insert</button>
+                                <button type="submit" class="btn btn-solid-navy px-4 py-2"><i class="fa-solid fa-plus me-1"></i> حفظ وإضافة</button>
                             </div>
                         </form>
                     </div>
@@ -319,7 +559,7 @@
                                     <form action="{{ route('admin.settings.delete_country', $c->id) }}" method="POST" onsubmit="return confirm('هل أنت تأكد من الحذف؟');">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash me-1"></i> Delete</button>
+                                        <button type="submit" class="mohe-icon-btn mohe-icon-danger" title="حذف" aria-label="حذف"><i class="fa-solid fa-trash"></i></button>
                                     </form>
                                 </td>
                             </tr>
@@ -348,7 +588,7 @@
                                 </div>
                             </div>
                             <div class="text-center">
-                                <button type="submit" class="btn btn-gold-cta px-5 py-2"><i class="fa-solid fa-plus me-1"></i> Insert</button>
+                                <button type="submit" class="btn btn-solid-navy px-4 py-2"><i class="fa-solid fa-plus me-1"></i> حفظ وإضافة</button>
                             </div>
                         </form>
                     </div>
@@ -373,7 +613,7 @@
                                     <form action="{{ route('admin.settings.delete_level', $lvl->id) }}" method="POST" onsubmit="return confirm('حذف هذه المرتبة العلمية؟');">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash me-1"></i> Delete</button>
+                                        <button type="submit" class="mohe-icon-btn mohe-icon-danger" title="حذف" aria-label="حذف"><i class="fa-solid fa-trash"></i></button>
                                     </form>
                                 </td>
                             </tr>
@@ -395,10 +635,10 @@
                     <div class="card-body p-4">
                         <form action="{{ route('admin.settings.toggle_site_lock') }}" method="POST">
                             @csrf
-                            <div class="form-check form-switch mb-4 p-3.5 rounded border" style="background-color: #FEF2F2; border-color: #FCA5A5 !important;">
+                            <div class="form-check form-switch mb-4 p-3.5 rounded border" style="background-color: #f8fafc; border-color: #e2e8f0 !important; border-right: 4px solid #991b1b !important;">
                                 <input class="form-check-input ms-0 me-3" type="checkbox" name="site_locked" id="siteLockedCheck" value="1" {{ $siteLocked ? 'checked' : '' }} style="width: 3.2em; height: 1.6em; cursor: pointer;">
-                                <label class="form-check-label fw-bold text-danger fs-6 mb-0" for="siteLockedCheck" style="cursor: pointer;">
-                                    🔒 إغلاق تقديم الطلبات الجديدة أمام جميع الجامعات
+                                <label class="form-check-label fw-bold fs-6 mb-0" for="siteLockedCheck" style="cursor: pointer; color: #991b1b;">
+                                    <i class="fa-solid fa-lock me-1"></i> إغلاق تقديم الطلبات الجديدة أمام جميع الجامعات
                                 </label>
                                 <div class="mt-2 text-muted fs-7">
                                     عند تفعيل هذا الخيار: تستطيع الجامعات تسجيل الدخول بحرية وتصفح بيانات ومطبوعات مرشحيها وإرسال المراسلات، ولكن يمنع تقديم أي معاملة تعادل جديدة كلياً.
@@ -411,18 +651,18 @@
                             </div>
 
                             <div class="text-center">
-                                <button type="submit" class="btn btn-danger px-5 py-2 fw-bold"><i class="fa-solid fa-floppy-disk me-1"></i> حفظ إعدادات إغلاق التقديم</button>
+                                <button type="submit" class="btn btn-solid-navy px-5 py-2 fw-bold"><i class="fa-solid fa-floppy-disk me-1"></i> حفظ إعدادات إغلاق التقديم</button>
                             </div>
                         </form>
                     </div>
                 </div>
 
                 <div class="card p-3.5 shadow-sm border-0 bg-light mb-4">
-                    <h6 class="fw-bold text-primary mb-2"><i class="fa-solid fa-circle-info me-1"></i> توضيح الفروق بين حالات التحكم بالجامعات والموقع:</h6>
+                    <h6 class="fw-bold mb-2" style="color: var(--mohe-primary);"><i class="fa-solid fa-circle-info me-1" style="color: #b8964c;"></i> توضيح الفروق بين حالات التحكم بالجامعات والموقع:</h6>
                     <ul class="mb-0 fs-7 text-dark ps-3">
-                        <li class="mb-1.5"><strong>❄️ تجميد حساب جامعة (من تبويب حسابات الجامعات):</strong> يمنع هذه الجامعة من تسجيل الدخول إلى النظام نهائياً (لا يستطيع تسجيل الدخول بنوب).</li>
-                        <li class="mb-1.5"><strong>🟨 بطاقة صفراء (من تبويب حسابات الجامعات):</strong> إنذار وتنبيه تحذيري يظهر داخل لوحة تحكم الجامعة مع إتاحة الدخول والعمل.</li>
-                        <li class="mb-1.5"><strong>🔒 مغلق لجميع الجامعات (من هذا التبويب):</strong> يتيح لجميع الجامعات تسجيل الدخول وتصفح المعلومات والمطبوعات والمراسلة، لكن يمنع تقديم أي طلب تعادل جديد كلياً.</li>
+                        <li class="mb-1.5"><strong><i class="fa-solid fa-snowflake me-1" style="color: #991b1b;"></i> تجميد حساب جامعة (من تبويب حسابات الجامعات):</strong> يمنع هذه الجامعة من تسجيل الدخول إلى النظام نهائياً (لا يستطيع تسجيل الدخول بنوب).</li>
+                        <li class="mb-1.5"><strong><i class="fa-solid fa-triangle-exclamation me-1" style="color: #6e531b;"></i> بطاقة صفراء (من تبويب حسابات الجامعات):</strong> إنذار وتنبيه تحذيري يظهر داخل لوحة تحكم الجامعة مع إتاحة الدخول والعمل.</li>
+                        <li class="mb-1.5"><strong><i class="fa-solid fa-lock me-1" style="color: var(--mohe-primary);"></i> مغلق لجميع الجامعات (من هذا التبويب):</strong> يتيح لجميع الجامعات تسجيل الدخول وتصفح المعلومات والمطبوعات والمراسلة، لكن يمنع تقديم أي طلب تعادل جديد كلياً.</li>
                     </ul>
                 </div>
             </div>

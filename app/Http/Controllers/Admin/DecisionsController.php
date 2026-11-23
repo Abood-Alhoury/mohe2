@@ -272,7 +272,7 @@ class DecisionsController extends Controller
         ApplicationMessage::create([
             'application_id' => $app->id,
             'sender_id'      => Auth::id() ?? 1,
-            'message'        => "📜 [إشعار رسمي - صدور قرار تعادل ماجستير تطبيقي]: تم صدور قرار معادلة الماجستير التطبيقي رسمياً برقم ({$request->decision_no}) للطلب رقم (#{$app->application_no}) للمرشح ({$candidateFullName}). يمكنك الاطلاع على نسخة القرار وتحميلها أصولاً.",
+            'message'        => "[إشعار رسمي - صدور قرار تعادل ماجستير تطبيقي]: تم صدور قرار معادلة الماجستير التطبيقي رسمياً برقم ({$request->decision_no}) للطلب رقم (#{$app->application_no}) للمرشح ({$candidateFullName}). يمكنك الاطلاع على نسخة القرار وتحميلها أصولاً.",
             'is_read'        => false,
         ]);
 
@@ -336,7 +336,7 @@ class DecisionsController extends Controller
         ApplicationMessage::create([
             'application_id' => $app->id,
             'sender_id' => Auth::id() ?? 1,
-            'message' => "📜 [إشعار رسمي - صدور قرار التعادل والأهلية الموحد]: تم صدور القرار الرسمي الموحد للماجستير برقم ({$request->decision_no}) تاريخ ({$request->decision_date}){$eligibilityInfoText} للطلب رقم (#{$app->application_no}) للمرشح ({$candidateFullName}). يمكنك الاطلاع على نسخة القرار وتحميلها أصولاً.",
+            'message' => "[إشعار رسمي - صدور قرار التعادل والأهلية الموحد]: تم صدور القرار الرسمي الموحد للماجستير برقم ({$request->decision_no}) تاريخ ({$request->decision_date}){$eligibilityInfoText} للطلب رقم (#{$app->application_no}) للمرشح ({$candidateFullName}). يمكنك الاطلاع على نسخة القرار وتحميلها أصولاً.",
             'is_read' => false,
         ]);
 
@@ -400,7 +400,7 @@ class DecisionsController extends Controller
         ApplicationMessage::create([
             'application_id' => $app->id,
             'sender_id' => Auth::id() ?? 1,
-            'message' => "📜 [إشعار رسمي - صدور قرار التعادل والأهلية الموحد]: تم صدور القرار الرسمي الموحد للدكتوراه برقم ({$request->decision_no}) تاريخ ({$request->decision_date}){$eligibilityInfoText} للطلب رقم (#{$app->application_no}) للمرشح ({$candidateFullName}). يمكنك الاطلاع على نسخة القرار وتحميلها أصولاً.",
+            'message' => "[إشعار رسمي - صدور قرار التعادل والأهلية الموحد]: تم صدور القرار الرسمي الموحد للدكتوراه برقم ({$request->decision_no}) تاريخ ({$request->decision_date}){$eligibilityInfoText} للطلب رقم (#{$app->application_no}) للمرشح ({$candidateFullName}). يمكنك الاطلاع على نسخة القرار وتحميلها أصولاً.",
             'is_read' => false,
         ]);
 
@@ -459,7 +459,7 @@ class DecisionsController extends Controller
         ApplicationMessage::create([
             'application_id' => $app->id,
             'sender_id' => Auth::id() ?? 1,
-            'message' => "📜 [إشعار رسمي - صدور قرار السماح بالتدريس]: تم صدور قرار السماح بالتدريس رسمياً برقم ({$request->decision_no}) للطلب رقم (#{$app->application_no}) للمرشح ({$candidateFullName}). يمكنك الاطلاع على نسخة القرار وتحميلها أصولاً.",
+            'message' => "[إشعار رسمي - صدور قرار السماح بالتدريس]: تم صدور قرار السماح بالتدريس رسمياً برقم ({$request->decision_no}) للطلب رقم (#{$app->application_no}) للمرشح ({$candidateFullName}). يمكنك الاطلاع على نسخة القرار وتحميلها أصولاً.",
             'is_read' => false,
         ]);
 
@@ -561,7 +561,7 @@ class DecisionsController extends Controller
         ApplicationMessage::create([
             'application_id' => $app->id,
             'sender_id' => Auth::id() ?? 1,
-            'message' => "📜 [إشعار رسمي - صدور قرار تعادل ماجستير خارجي تطبيقي]: تم صدور قرار تعادل الماجستير الخارجي (المسار التطبيقي - تدريس الجوانب التطبيقية) رسمياً برقم ({$request->decision_no}) للطلب رقم (#{$app->application_no}) للمرشح ({$candidateFullName}). يمكنك الاطلاع على نسخة القرار وتحميلها أصولاً.",
+            'message' => "[إشعار رسمي - صدور قرار تعادل ماجستير خارجي تطبيقي]: تم صدور قرار تعادل الماجستير الخارجي (المسار التطبيقي - تدريس الجوانب التطبيقية) رسمياً برقم ({$request->decision_no}) للطلب رقم (#{$app->application_no}) للمرشح ({$candidateFullName}). يمكنك الاطلاع على نسخة القرار وتحميلها أصولاً.",
             'is_read' => false,
         ]);
 
@@ -673,7 +673,7 @@ class DecisionsController extends Controller
         ApplicationMessage::create([
             'application_id' => $app->id,
             'sender_id' => Auth::id() ?? 1,
-            'message' => "📜 [إشعار رسمي - صدور قرار التعادل والأهلية الموحد]: تم صدور القرار الرسمي الموحد للماجستير الخارجي (المسار النظري) برقم ({$request->decision_no}) تاريخ ({$request->decision_date}){$eligibilityInfoText} للطلب رقم (#{$app->application_no}) للمرشح ({$candidateFullName}). يمكنك الاطلاع على نسخة القرار وتحميلها أصولاً.",
+            'message' => "[إشعار رسمي - صدور قرار التعادل والأهلية الموحد]: تم صدور القرار الرسمي الموحد للماجستير الخارجي (المسار النظري) برقم ({$request->decision_no}) تاريخ ({$request->decision_date}){$eligibilityInfoText} للطلب رقم (#{$app->application_no}) للمرشح ({$candidateFullName}). يمكنك الاطلاع على نسخة القرار وتحميلها أصولاً.",
             'is_read' => false,
         ]);
 
@@ -785,7 +785,7 @@ class DecisionsController extends Controller
         ApplicationMessage::create([
             'application_id' => $app->id,
             'sender_id' => Auth::id() ?? 1,
-            'message' => "📜 [إشعار رسمي - صدور قرار التعادل والأهلية الموحد]: تم صدور القرار الرسمي الموحد للدكتوراه الخارجية برقم ({$request->decision_no}) تاريخ ({$request->decision_date}){$eligibilityInfoText} للطلب رقم (#{$app->application_no}) للمرشح ({$candidateFullName}). يمكنك الاطلاع على نسخة القرار وتحميلها أصولاً.",
+            'message' => "[إشعار رسمي - صدور قرار التعادل والأهلية الموحد]: تم صدور القرار الرسمي الموحد للدكتوراه الخارجية برقم ({$request->decision_no}) تاريخ ({$request->decision_date}){$eligibilityInfoText} للطلب رقم (#{$app->application_no}) للمرشح ({$candidateFullName}). يمكنك الاطلاع على نسخة القرار وتحميلها أصولاً.",
             'is_read' => false,
         ]);
 
@@ -848,7 +848,7 @@ class DecisionsController extends Controller
         ApplicationMessage::create([
             'application_id' => $app->id,
             'sender_id'      => Auth::id() ?? 1,
-            'message'        => "📜 [إشعار رسمي - صدور كتاب عدم موافقة]: تم صدور كتاب عدم الموافقة المسبّب رسمياً برقم ({$request->decision_no}) وتاريخ ({$request->decision_date}) للطلب رقم (#{$app->application_no}) للمرشح ({$candidateFullName}). السبب: ({$rejectionNotes}). يمكنك الاطلاع على نسخة الكتاب وتحميلها أصولاً.",
+            'message'        => "[إشعار رسمي - صدور كتاب عدم موافقة]: تم صدور كتاب عدم الموافقة المسبّب رسمياً برقم ({$request->decision_no}) وتاريخ ({$request->decision_date}) للطلب رقم (#{$app->application_no}) للمرشح ({$candidateFullName}). السبب: ({$rejectionNotes}). يمكنك الاطلاع على نسخة الكتاب وتحميلها أصولاً.",
             'is_read'        => false,
         ]);
 
@@ -908,7 +908,12 @@ class DecisionsController extends Controller
             abort(404, 'الملف المطلوب غير موجود أو لم يتم إرفاقه بعد.');
         }
 
-        $fullPath = Storage::disk('public')->path($relativePath);
+        $publicRoot = realpath(storage_path('app/public'));
+        $fullPath = realpath(Storage::disk('public')->path($relativePath));
+        if (!$publicRoot || !$fullPath || !str_starts_with($fullPath, $publicRoot . DIRECTORY_SEPARATOR)) {
+            abort(403, 'الوصول إلى مسار الملف مرفوض.');
+        }
+
         $mime = Storage::disk('public')->mimeType($relativePath) ?: 'application/pdf';
         $fileName = basename($fullPath);
 

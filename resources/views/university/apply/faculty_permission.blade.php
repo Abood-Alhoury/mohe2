@@ -981,9 +981,10 @@
                     parentContainer.querySelector('a[href*="storage"]') !== null
                 );
                 
+                const esc = (v) => String(v ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
                 let statusHtml = '';
                 if (hasFile) {
-                    statusHtml = `<span class="badge bg-success-subtle text-success border border-success"><i class="fa-solid fa-check me-1"></i> جاهز للرفع: ${inputEl.files[0].name}</span>`;
+                    statusHtml = `<span class="badge bg-success-subtle text-success border border-success"><i class="fa-solid fa-check me-1"></i> جاهز للرفع: ${esc(inputEl.files[0].name)}</span>`;
                 } else if (isAlreadyUploaded) {
                     statusHtml = `<span class="badge bg-primary-subtle text-primary border border-primary"><i class="fa-solid fa-cloud-arrow-up me-1"></i> مرفوع ومحفوظ بالنظام</span>`;
                 } else if (att.req) {
@@ -994,7 +995,7 @@
 
                 const col = document.createElement('div');
                 col.className = 'col-md-6 d-flex justify-content-between align-items-center p-2 border-bottom';
-                col.innerHTML = `<span><strong>${att.name}:</strong></span> ${statusHtml}`;
+                col.innerHTML = `<span><strong>${esc(att.name)}:</strong></span> ${statusHtml}`;
                 listContainer.appendChild(col);
             });
         }

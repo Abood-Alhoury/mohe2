@@ -6,6 +6,10 @@
 
     $fontPath = str_replace('\\', '/', public_path('fonts/IBMPlexSansArabic-Regular.ttf'));
     $fontBold = str_replace('\\', '/', public_path('fonts/IBMPlexSansArabic-Bold.ttf'));
+    $tajawalPath = str_replace('\\', '/', public_path('fonts/Tajawal-Regular.ttf'));
+    $officials = $officials ?? \App\Models\SiteSetting::officials();
+    $decisionFont = $decisionFont ?? \App\Models\SiteSetting::decisionFontConfig();
+    $pdfDomFontStack = $decisionFont['dompdf_stack'] ?? "'IBMPlexArabicLocal', 'IBM Plex Sans Arabic', 'Traditional Arabic', Tahoma, sans-serif";
 @endphp
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -13,7 +17,9 @@
     <meta charset="UTF-8">
     <title>{{ $decisionTitle ?? 'قرار رسمي' }}</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
+        @if(!empty($decisionFont['google_import_url']))
+        @import url('{{ $decisionFont['google_import_url'] }}');
+        @endif
 
         @font-face {
             font-family: 'IBMPlexArabicLocal';
@@ -25,6 +31,13 @@
             src: url("file:///{{ $fontBold }}") format('truetype');
             font-weight: bold;
         }
+        @if(file_exists(public_path('fonts/Tajawal-Regular.ttf')))
+        @font-face {
+            font-family: 'Tajawal';
+            src: url("file:///{{ $tajawalPath }}") format('truetype');
+            font-weight: normal;
+        }
+        @endif
 
         @page {
             size: A4 portrait;
@@ -32,7 +45,7 @@
         }
 
         body {
-            font-family: 'IBMPlexArabicLocal', 'IBM Plex Sans Arabic', 'Traditional Arabic', Tahoma, sans-serif;
+            font-family: {!! $pdfDomFontStack !!};
             direction: rtl;
             text-align: right;
             color: #000000;
@@ -107,10 +120,10 @@
     <table style="margin-bottom: 12px;">
         <tr>
             <td style="width: 40%; text-align: right; font-size: 13px; line-height: 1.45; font-weight: bold;">
-                الجمهورية العربية السورية<br>
-                مجلس التعليم العالي<br>
-                لجنة التأهيل ومعادلة الدرجات العلمية<br>
-                الرقم: <span style="font-weight: bold;">{!! ($decisionNo && $decisionNo !== '---') ? $decisionNo : '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' !!}</span><br>
+                {{ $officials['country_header_ar'] }}<br>
+                {{ $officials['council_header_ar'] }}<br>
+                {{ $officials['committee_header_ar'] }}<br>
+                الرقم: <span style="font-weight: bold;">@if($decisionNo && $decisionNo !== '---'){{ $decisionNo }}@else&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endif</span><br>
                 التاريخ: {{ $decisionDate }}
             </td>
             <td style="width: 20%; text-align: center; vertical-align: middle;">
@@ -119,8 +132,8 @@
                 @endif
             </td>
             <td dir="ltr" style="width: 40%; text-align: left; font-size: 12px; line-height: 1.4; font-weight: bold; font-family: sans-serif;">
-                Syrian Arab Republic<br>
-                Council of Higher Education
+                {{ $officials['country_header_en'] }}<br>
+                {{ $officials['council_header_en'] }}
             </td>
         </tr>
     </table>
@@ -160,10 +173,10 @@
     <table style="margin-bottom: 10px;">
         <tr>
             <td style="width: 40%; text-align: right; font-size: 12.5px; line-height: 1.45;">
-                الجمهورية العربية السورية<br>
-                مجلس التعليم العالي<br>
-                لجنة التأهيل ومعادلة الدرجات العلمية<br>
-                الرقم: <span style="color: #0d6efd; font-weight: bold;">{!! ($decisionNo && $decisionNo !== '---') ? $decisionNo : '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' !!}</span><br>
+                {{ $officials['country_header_ar'] }}<br>
+                {{ $officials['council_header_ar'] }}<br>
+                {{ $officials['committee_header_ar'] }}<br>
+                الرقم: <span style="color: #0d6efd; font-weight: bold;">@if($decisionNo && $decisionNo !== '---'){{ $decisionNo }}@else&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endif</span><br>
                 التاريخ: {{ $decisionDate }}
             </td>
             <td style="width: 20%; text-align: center; vertical-align: middle;">
@@ -172,8 +185,8 @@
                 @endif
             </td>
             <td dir="ltr" style="width: 40%; text-align: left; font-size: 11px; line-height: 1.35; font-family: sans-serif;">
-                Syrian Arab Republic<br>
-                Council of Higher Education
+                {{ $officials['country_header_en'] }}<br>
+                {{ $officials['council_header_en'] }}
             </td>
         </tr>
     </table>
@@ -188,13 +201,13 @@
             <div>بناءً على أحكام قانون تنظيم الجامعات رقم /6/ لعام 2006، ولائحته التنفيذية.</div>
             <div>والمرسوم التشريعي رقم /36/ لعام 2001 وتعليماته التنفيذية وتعديلاتهما.</div>
             <div>وقرارات مجلس التعليم العالي ولجنة التأهيل ومعادلة الدرجات العلمية ولاسيما القرار رقم /175/ تاريخ 2022/2/16.</div>
-            <div>وقرار لجنة التأهيل ومعادلة الدرجات العلمية رقم /<span style="color: #0d6efd; font-weight: bold;">{!! ($decisionNo && $decisionNo !== '---') ? $decisionNo : '678' !!}</span>/ تاريخ {{ $decisionDate }}.</div>
+            <div>وقرار لجنة التأهيل ومعادلة الدرجات العلمية رقم /<span style="color: #0d6efd; font-weight: bold;">@if($decisionNo && $decisionNo !== '---'){{ $decisionNo }}@else678@endif</span>/ تاريخ {{ $decisionDate }}.</div>
             <div>وما قررته لجنة الأهلية المنعقدة بتاريخ {{ $eligibilityDate }}</div>
         @else
             <div>بناءً على أحكام قانون تنظيم الجامعات رقم /6/ لعام 2006 وتعديلاته.</div>
             <div>وبالمرسوم التشريعي رقم /36/ لعام 2001 وتعديلاته ومستلزماته.</div>
             <div>وبقرار مجلس التعليم العالي لجنة التأهيل ومعادلة الدرجات العلمية بالإجماع القرار رقم /170/ تاريخ 2022/6/16.</div>
-            <div>وبقرار لجنة التأهيل ومعادلة الدرجات العلمية رقم /<span style="color: #0d6efd; font-weight: bold;">{!! ($decisionNo && $decisionNo !== '---') ? $decisionNo : '89' !!}</span>/ تاريخ {{ $decisionDate }}.</div>
+            <div>وبقرار لجنة التأهيل ومعادلة الدرجات العلمية رقم /<span style="color: #0d6efd; font-weight: bold;">@if($decisionNo && $decisionNo !== '---'){{ $decisionNo }}@else89@endif</span>/ تاريخ {{ $decisionDate }}.</div>
             <div>وبناءً على ثبوت الأهلية العلمية بتاريخ {{ $eligibilityDate }}</div>
         @endif
     </div>
@@ -225,9 +238,9 @@
     <table style="margin-bottom: 10px;">
         <tr>
             <td style="width: 40%; text-align: right; font-size: 14.5px; font-weight: bold; line-height: 1.4;">
-                الجمهورية العربية السورية<br>
-                مجلس التعليم العالي<br>
-                لجنة التأهيل ومعادلة الدرجات العلمية
+                {{ $officials['country_header_ar'] }}<br>
+                {{ $officials['council_header_ar'] }}<br>
+                {{ $officials['committee_header_ar'] }}
             </td>
             <td style="width: 20%; text-align: center; vertical-align: middle;">
                 @if($logoBase64)
@@ -235,8 +248,8 @@
                 @endif
             </td>
             <td dir="ltr" style="width: 40%; text-align: left; font-size: 14.5px; font-weight: bold; line-height: 1.4; font-family: sans-serif;">
-                Syrian Arab Republic<br>
-                Council of Higher Education
+                {{ $officials['country_header_en'] }}<br>
+                {{ $officials['council_header_en'] }}
             </td>
         </tr>
     </table>
@@ -248,7 +261,7 @@
 
     <!-- ديباجة القرار -->
     <div class="preamble-div">
-        <div style="margin-bottom: 3px;">رئيس لجنة التأهيل ومعادلة الدرجات العلمية.</div>
+        <div style="margin-bottom: 3px;">{{ $officials['committee_chair_title'] }}.</div>
         <div style="margin-bottom: 3px;">بناءً على أحكام قانون تنظيم الجامعات رقم 6 لعام 2006 ولائحته التنفيذية وتعديلاتهما.</div>
         <div style="margin-bottom: 3px;">وعلى قرار مجلس التعليم العالي رقم /236/ تاريخ 15/7/2007.</div>
         <div style="margin-bottom: 3px;">وعلى قرار مجلس التعليم العالي رقم /175/ تاريخ 16/6/2022 وتعديلاته.</div>
@@ -302,25 +315,36 @@
     <table class="signatures-table" style="margin-top: 20px;">
         <tr>
             <td style="width: 50%;">
-                <div>مدير التعادل والإنتاج العلمي</div>
+                <div>{{ $officials['director_title'] }}</div>
                 <div style="height: 35px;"></div>
-                <div>{{ $customSignerDirector ?: 'المهندس عمار هلال' }}</div>
+                <div>{{ $customSignerDirector ?: $officials['director_name'] }}</div>
             </td>
             <td style="width: 50%;">
-                <div>أمين مجلس التعليم العالي</div>
+                <div>{{ $officials['secretary_title'] }}</div>
                 <div style="height: 35px;"></div>
-                <div>{{ $customSignerSecretary ?: 'الدكتور علي الجاسم' }}</div>
+                <div>{{ $customSignerSecretary ?: $officials['secretary_name'] }}</div>
             </td>
         </tr>
         <tr>
             <td style="width: 50%;"></td>
             <td style="width: 50%; padding-top: 20px;">
-                <div>رئيس لجنة التأهيل ومعادلة الدرجات العلمية</div>
-                <div>معاون وزير التعليم العالي والبحث العلمي</div>
+                <div>{{ $officials['committee_chair_title'] }}</div>
+                @if($officials['committee_chair_subtitle'] !== '')
+                    <div>{{ $officials['committee_chair_subtitle'] }}</div>
+                @endif
                 <div style="height: 30px;"></div>
-                <div>{{ $customSignerMinister ?: 'الدكتور عبد الحميد الخالد' }}</div>
+                <div>{{ $customSignerMinister ?: $officials['committee_chair_name'] }}</div>
             </td>
         </tr>
+        @if(!empty($officials['minister_name']) && !empty($officials['show_minister_signature']))
+            <tr>
+                <td colspan="2" style="width: 100%; padding-top: 18px;">
+                    <div>{{ $officials['minister_title'] }}</div>
+                    <div style="height: 28px;"></div>
+                    <div>{{ $customSignerHigherMinister ?: $officials['minister_name'] }}</div>
+                </td>
+            </tr>
+        @endif
     </table>
 
     <!-- قسم صورة إلى -->

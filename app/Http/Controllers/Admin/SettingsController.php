@@ -16,7 +16,7 @@ class SettingsController extends Controller
 {
     public function index(Request $request)
     {
-        $activeTab = $request->query('tab', 'add_admin');
+        $activeTab = $request->query('tab', 'officials');
 
         $admins = User::whereHas('role', function($q) {
             $q->where('name', 'admin');
@@ -32,6 +32,13 @@ class SettingsController extends Controller
 
         $siteLocked = SiteSetting::get('site_locked', '0') === '1';
         $siteNotice = SiteSetting::get('site_notice', '');
+        $officials = SiteSetting::officials();
+        $decisionFonts = SiteSetting::decisionFonts();
+        $selectedFont = SiteSetting::decisionFontConfig();
+        $selectedFontKey = $selectedFont['key'];
+        $rewardAmount = (int) SiteSetting::get('scientific_production_reward_amount', 300000);
+        $themeMode = SiteSetting::themeMode();
+        $themeCatalog = SiteSetting::themeCatalog();
 
         return view('admin.settings.index', compact(
             'activeTab',
@@ -41,8 +48,86 @@ class SettingsController extends Controller
             'countries',
             'educationLevels',
             'siteLocked',
-            'siteNotice'
+            'siteNotice',
+            'officials',
+            'decisionFonts',
+            'selectedFont',
+            'selectedFontKey',
+            'rewardAmount',
+            'themeMode',
+            'themeCatalog'
         ));
+    }
+
+    /**
+     * تبديل السمة اللونية العامة للنظام (الأزرق الملكي <-> الأخضر الحكومي)
+     */
+    public function updateTheme(Request $request)
+    {
+        $validated = $request->validate([
+            'site_color_theme' => 'required|in:' . SiteSetting::SITE_THEME_BLUE . ',' . SiteSetting::SITE_THEME_GREEN,
+        ]);
+
+        SiteSetting::set('site_color_theme', $validated['site_color_theme']);
+
+        $label = $validated['site_color_theme'] === SiteSetting::SITE_THEME_GREEN
+            ? 'الأخضر الحكومي والذهبي والأبيض'
+            : 'الأزرق الملكي والذهبي والأبيض';
+
+        return back()->with('success', 'تم اعتماد النظام اللوني العام للموقع (' . $label . ') وتطبيقه على كافة الصفحات.');
+    }
+
+    // Tab 0: Unified Officials, Decision Fonts & Details Settings
+    public function updateOfficialsAndDecisions(Request $request)
+    {
+        $validFontKeys = array_keys(SiteSetting::decisionFonts());
+
+        $validated = $request->validate([
+            'higher_ed_secretary_title' => 'required|string|max:150',
+            'higher_ed_secretary_name' => 'required|string|max:150',
+            'equivalence_director_title' => 'required|string|max:150',
+            'equivalence_director_name' => 'required|string|max:150',
+            'equivalence_committee_chair_title' => 'required|string|max:180',
+            'equivalence_committee_chair_subtitle' => 'nullable|string|max:180',
+            'equivalence_committee_chair_name' => 'required|string|max:150',
+            'higher_ed_minister_title' => 'required|string|max:180',
+            'higher_ed_minister_name' => 'nullable|string|max:150',
+            'decision_font_family' => 'required|in:' . implode(',', $validFontKeys),
+            'decision_country_header_ar' => 'required|string|max:150',
+            'decision_council_header_ar' => 'required|string|max:150',
+            'decision_committee_header_ar' => 'required|string|max:180',
+            'decision_country_header_en' => 'required|string|max:150',
+            'decision_council_header_en' => 'required|string|max:150',
+            'scientific_production_reward_amount' => 'required|numeric|min:0|max:50000000',
+        ]);
+
+        $textKeys = [
+            'higher_ed_secretary_title',
+            'higher_ed_secretary_name',
+            'equivalence_director_title',
+            'equivalence_director_name',
+            'equivalence_committee_chair_title',
+            'equivalence_committee_chair_name',
+            'higher_ed_minister_title',
+            'decision_font_family',
+            'decision_country_header_ar',
+            'decision_council_header_ar',
+            'decision_committee_header_ar',
+            'decision_country_header_en',
+            'decision_council_header_en',
+        ];
+
+        foreach ($textKeys as $k) {
+            SiteSetting::set($k, trim((string) $validated[$k]));
+        }
+
+        SiteSetting::set('equivalence_committee_chair_subtitle', trim((string) ($validated['equivalence_committee_chair_subtitle'] ?? '')));
+        SiteSetting::set('higher_ed_minister_name', trim((string) ($validated['higher_ed_minister_name'] ?? '')));
+        SiteSetting::set('decision_include_minister_signature', $request->has('decision_include_minister_signature') ? '1' : '0');
+        SiteSetting::set('scientific_production_reward_amount', (string) ((int) $validated['scientific_production_reward_amount']));
+
+        return redirect()->route('admin.settings', ['tab' => 'officials'])
+            ->with('success', 'تم حفظ إعدادات المسؤولين ونوع الخط وتفاصيل القرارات بنجاح وسيتم تطبيقها فوراً في كافة القرارات والمطبوعات.');
     }
 
     // Tab 1: Add Admin
@@ -163,6 +248,10 @@ class SettingsController extends Controller
     // Delete item helper
     public function deleteUser($id)
     {
+        if ((int) $id === (int) auth()->id()) {
+            return back()->with('error', 'لا يمكن حذف حساب المستخدم المسجل دخوله حالياً.');
+        }
+
         User::findOrFail($id)->delete();
         return back()->with('success', 'تم حذف الحساب بنجاح');
     }

@@ -201,7 +201,7 @@
         font-weight: 600;
         font-size: 0.80rem;
         padding: 11px 10px;
-        border-color: #243b5e !important;
+        border-color: var(--mohe-primary-light) !important;
         border-bottom: 2px solid var(--heritage-gold) !important;
         vertical-align: middle;
         white-space: nowrap;
@@ -2262,8 +2262,9 @@
         fetch(`{{ route('university.candidate.lookup') }}?national_id=${encodeURIComponent(query)}`)
             .then(res => res.json())
             .then(data => {
+                const esc = (v) => String(v ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
                 if (!data.success || !data.candidate) {
-                    area.innerHTML = `<div class="alert alert-info py-1.5 px-3 fs-8 mt-2">${data.message || 'لم يتم العثور على أي مرشح مسجل سابقاً بهذا الرقم الوطني.'}</div>`;
+                    area.innerHTML = `<div class="alert alert-info py-1.5 px-3 fs-8 mt-2">${esc(data.message || 'لم يتم العثور على أي مرشح مسجل سابقاً بهذا الرقم الوطني.')}</div>`;
                     return;
                 }
 
@@ -2345,14 +2346,15 @@
 
                 let draftNotice = '';
                 if (data.draft_id) {
-                    draftNotice = `<br><span class="badge bg-warning text-dark mt-1 fs-8"><i class="fa-solid fa-floppy-disk me-1"></i> توجد مسودة سابقة محفوظة لهذا المرشح (#Draft-${data.draft_id}). سيتم تحديث بياناتها تلقائياً دون تكرار.</span>`;
+                    const safeDraftId = parseInt(data.draft_id, 10) || '';
+                    draftNotice = `<br><span class="badge bg-warning text-dark mt-1 fs-8"><i class="fa-solid fa-floppy-disk me-1"></i> توجد مسودة سابقة محفوظة لهذا المرشح (#Draft-${safeDraftId}). سيتم تحديث بياناتها تلقائياً دون تكرار.</span>`;
                 }
 
                 area.innerHTML = `
                     <div class="alert alert-success py-2 px-3 fs-8 mt-2 shadow-sm border-0" style="background-color: #E6F4EA; color: #137333;">
                         <i class="fa-solid fa-circle-check fs-6 me-1.5" style="color: #137333;"></i>
-                        <strong>تم الاستعلام والتعبئة بنجاح بالرقم الوطني (${c.national_id}):</strong><br>
-                        تم جلب وتعبئة البيانات الشخصية والمؤهلات العلمية السابقة للمرشح (<strong>${c.full_name}</strong>) تلقائياً عبر جميع الخطوات! يمكنك الضغط على "التالي" لمتابعة الخطوات ومراجعة أو إضافة مرفقات جديدة.
+                        <strong>تم الاستعلام والتعبئة بنجاح بالرقم الوطني (${esc(c.national_id)}):</strong><br>
+                        تم جلب وتعبئة البيانات الشخصية والمؤهلات العلمية السابقة للمرشح (<strong>${esc(c.full_name)}</strong>) تلقائياً عبر جميع الخطوات! يمكنك الضغط على "التالي" لمتابعة الخطوات ومراجعة أو إضافة مرفقات جديدة.
                         ${draftNotice}
                     </div>
                 `;

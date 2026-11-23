@@ -5,64 +5,48 @@
 @push('styles')
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-    :root {
-        --primary-navy: #091322;
-        --secondary-navy: #0e1e38;
-        --accent-gold: #c59b27;
-        --accent-gold-light: #f5d77f;
-        --accent-gold-glow: rgba(197, 155, 39, 0.25);
-        --emerald-accent: #10b981;
-        --emerald-glow: rgba(16, 185, 129, 0.2);
-        --bg-page: #f1f5f9;
+    .archive-page-wrapper {
+        --bg-page: #f5f7fa;
         --surface-card: #ffffff;
         --border-subtle: #e2e8f0;
         --text-main: #0f172a;
         --text-muted: #64748b;
-    }
-
-    .archive-page-wrapper {
         font-family: 'Tajawal', sans-serif;
     }
 
-    /* 1. HERO BENTO BANNER */
+    /* شريط الأرشيف الرسمي بتدرج شفاف فاتح */
     .hero-archive-card {
-        background: linear-gradient(135deg, var(--secondary-navy) 0%, #13284c 100%);
-        border-radius: 16px;
-        padding: 24px 30px;
-        color: white;
+        background: var(--mohe-banner-bg);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border-radius: 14px;
+        padding: 22px 28px;
+        color: var(--mohe-primary);
         display: flex;
         align-items: center;
         justify-content: space-between;
         position: relative;
         overflow: hidden;
-        box-shadow: 0 8px 30px rgba(14, 30, 56, 0.12);
-        border: 1px solid rgba(255,255,255,0.08);
+        box-shadow: 0 2px 10px rgba(15, 27, 45, 0.04);
+        border: 1px solid var(--mohe-tint-border);
+        border-top: 3px solid var(--heritage-gold);
         margin-bottom: 22px;
-    }
-
-    .hero-archive-card::before {
-        content: '';
-        position: absolute;
-        top: -50px;
-        left: -50px;
-        width: 220px;
-        height: 220px;
-        background: radial-gradient(circle, rgba(197,155,39,0.18) 0%, transparent 70%);
-        border-radius: 50%;
+        flex-wrap: wrap;
+        gap: 14px;
     }
 
     .hero-archive-text h2 {
-        font-size: 1.45rem;
+        font-size: 1.4rem;
         font-weight: 800;
         display: flex;
         align-items: center;
         gap: 12px;
         margin-bottom: 6px;
-        color: #ffffff;
+        color: var(--mohe-primary);
     }
 
     .hero-archive-text p {
-        color: #94a3b8;
+        color: #475569;
         font-size: 0.9rem;
         margin-bottom: 0;
     }
@@ -71,24 +55,23 @@
         display: inline-flex;
         align-items: center;
         gap: 10px;
-        background: linear-gradient(135deg, var(--accent-gold) 0%, #aa841d 100%);
-        color: #0b1526 !important;
-        font-weight: 800;
-        font-size: 0.92rem;
-        padding: 11px 22px;
+        background: var(--mohe-primary);
+        color: #ffffff !important;
+        font-weight: 700;
+        font-size: 0.9rem;
+        padding: 10px 20px;
         border-radius: 10px;
-        border: none;
+        border: 1px solid var(--mohe-primary);
         cursor: pointer;
-        box-shadow: 0 4px 15px var(--accent-gold-glow);
-        transition: all 0.25s ease;
+        transition: all 0.2s ease;
         text-decoration: none !important;
         white-space: nowrap;
     }
 
     .hero-cta-btn:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 25px rgba(197, 155, 39, 0.4);
-        color: #0b1526 !important;
+        background: var(--mohe-primary-dark);
+        border-color: var(--mohe-primary-dark);
+        color: #ffffff !important;
     }
 
     /* 2. KPI CARDS */
@@ -149,12 +132,12 @@
         font-size: 1.15rem;
     }
 
-    .kpi-gold { background: rgba(197, 155, 39, 0.12); color: #c59b27; }
-    .kpi-emerald { background: rgba(16, 185, 129, 0.12); color: #10b981; }
-    .kpi-sky { background: rgba(2, 132, 199, 0.12); color: #0284c7; }
-    .kpi-indigo { background: rgba(99, 102, 241, 0.12); color: #6366f1; }
-    .kpi-amber { background: rgba(245, 158, 11, 0.12); color: #d97706; }
-    .kpi-rose { background: rgba(244, 63, 94, 0.12); color: #e11d48; }
+    .kpi-gold { background: #f7f3ea; color: #6e531b; }
+    .kpi-emerald,
+    .kpi-sky,
+    .kpi-indigo { background: var(--mohe-tint-bg); color: var(--mohe-primary); }
+    .kpi-amber { background: #f1f5f9; color: #475569; }
+    .kpi-rose { background: #fef2f2; color: #991b1b; }
 
     /* 3. FILTER SLAB */
     .archive-filter-slab {
@@ -192,9 +175,9 @@
     }
 
     .archive-search-box input:focus {
-        border-color: var(--secondary-navy);
+        border-color: var(--mohe-primary);
         background: #ffffff;
-        box-shadow: 0 0 0 3px rgba(14, 30, 56, 0.08);
+        box-shadow: 0 0 0 3px var(--mohe-tint-bg-strong);
     }
 
     .archive-search-box i {
@@ -216,6 +199,34 @@
         outline: none;
         cursor: pointer;
         font-family: 'Tajawal', sans-serif;
+    }
+
+    .archive-select:focus {
+        border-color: var(--mohe-primary);
+        background: #ffffff;
+    }
+
+    .btn-export-excel {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        background: #f7f3ea;
+        color: #6e531b;
+        border: 1px solid #dfd1b1;
+        padding: 9px 16px;
+        border-radius: 10px;
+        font-size: 0.86rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        text-decoration: none !important;
+        white-space: nowrap;
+    }
+
+    .btn-export-excel:hover {
+        background: var(--heritage-gold);
+        border-color: var(--heritage-gold);
+        color: #ffffff;
     }
 
     .archive-track-tabs {
@@ -242,12 +253,12 @@
     }
 
     .track-tab-btn:hover {
-        background: #e2e8f0;
-        color: var(--secondary-navy);
+        background: var(--mohe-tint-bg-strong);
+        color: var(--mohe-primary);
     }
 
     .track-tab-btn.active {
-        background: var(--secondary-navy);
+        background: var(--mohe-primary);
         color: #ffffff;
     }
 
@@ -266,13 +277,13 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        background: #fafbfd;
+        background: #fafbfc;
     }
 
     .archive-table-head h3 {
         font-size: 1.05rem;
         font-weight: 800;
-        color: var(--secondary-navy);
+        color: var(--mohe-primary);
         display: flex;
         align-items: center;
         gap: 8px;
@@ -308,7 +319,7 @@
     }
 
     .archive-table tr:hover td {
-        background: #fafcff;
+        background: var(--mohe-tint-bg);
     }
 
     .app-no-badge {
@@ -324,7 +335,7 @@
 
     .cand-name {
         font-weight: 800;
-        color: var(--secondary-navy);
+        color: var(--mohe-primary);
         display: block;
         font-size: 0.92rem;
     }
@@ -349,15 +360,15 @@
         gap: 5px;
     }
 
-    .pill-phd { background: #fdf2f8; color: #db2777; border: 1px solid #fbcfe8; }
-    .pill-theo { background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
-    .pill-app { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
-    .pill-fac { background: #fffbeb; color: #d97706; border: 1px solid #fde68a; }
+    .pill-phd { background: var(--mohe-tint-bg-strong); color: var(--mohe-primary); border: 1px solid var(--mohe-tint-border); }
+    .pill-theo { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+    .pill-app { background: #f8fafc; color: #475569; border: 1px solid #cbd5e1; }
+    .pill-fac { background: #f7f3ea; color: #6e531b; border: 1px solid #dfd1b1; }
 
     .status-badge-issued {
-        background: #ecfdf5;
-        color: #059669;
-        border: 1px solid #a7f3d0;
+        background: var(--mohe-tint-bg-strong);
+        color: var(--mohe-primary);
+        border: 1px solid var(--mohe-tint-border);
         padding: 4px 10px;
         border-radius: 20px;
         font-weight: 800;
@@ -369,7 +380,7 @@
 
     .status-badge-rejected {
         background: #fef2f2;
-        color: #dc2626;
+        color: #991b1b;
         border: 1px solid #fecaca;
         padding: 4px 10px;
         border-radius: 20px;
@@ -388,7 +399,7 @@
 
     .decision-no {
         font-weight: 800;
-        color: var(--secondary-navy);
+        color: var(--mohe-primary);
         font-size: 0.85rem;
     }
 
@@ -406,7 +417,7 @@
     }
 
     .btn-act-gold {
-        background: linear-gradient(135deg, #c59b27 0%, #a88118 100%);
+        background: var(--heritage-gold);
         color: #ffffff !important;
         border: none;
         padding: 7px 12px;
@@ -417,19 +428,18 @@
         align-items: center;
         gap: 5px;
         text-decoration: none !important;
-        box-shadow: 0 2px 8px rgba(197, 155, 39, 0.25);
+        box-shadow: 0 2px 8px rgba(184, 150, 76, 0.25);
         transition: all 0.2s;
         white-space: nowrap;
     }
 
     .btn-act-gold:hover {
-        background: #a88118;
+        background: var(--heritage-gold-dark);
         transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba(197, 155, 39, 0.4);
     }
 
     .btn-act-bundle {
-        background: #0e1e38;
+        background: var(--mohe-primary);
         color: #ffffff !important;
         border: none;
         padding: 7px 12px;
@@ -440,13 +450,13 @@
         align-items: center;
         gap: 5px;
         text-decoration: none !important;
-        box-shadow: 0 2px 8px rgba(14, 30, 56, 0.2);
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
         transition: all 0.2s;
         white-space: nowrap;
     }
 
     .btn-act-bundle:hover {
-        background: #1b3560;
+        background: var(--mohe-primary-dark);
         transform: translateY(-1px);
     }
 
@@ -466,9 +476,9 @@
     }
 
     .btn-act-icon:hover {
-        background: #f1f5f9;
-        color: var(--secondary-navy);
-        border-color: #cbd5e1;
+        background: var(--mohe-tint-bg);
+        color: var(--mohe-primary);
+        border-color: var(--mohe-tint-border);
     }
 </style>
 @endpush
@@ -497,7 +507,14 @@
 
     <!-- 2. KPI CARDS -->
     <section class="archive-kpi-grid">
-        <a href="{{ route('university.archive', ['track' => 'all', 'search' => $search, 'year' => $yearFilter]) }}" class="kpi-tile {{ (!request('track') || request('track') == 'all') ? 'active' : '' }}">
+        @php
+            $kpiBaseParams = [
+                'search' => $search,
+                'year' => $yearFilter,
+                'university_id' => $universityFilter ?: null,
+            ];
+        @endphp
+        <a href="{{ route('university.archive', array_merge($kpiBaseParams, ['track' => 'all'])) }}" class="kpi-tile {{ (!request('track') || request('track') == 'all') ? 'active' : '' }}">
             <div class="kpi-tile-info">
                 <span>إجمالي القرارات</span>
                 <strong>{{ $kpi['total'] }}</strong>
@@ -505,7 +522,7 @@
             <div class="kpi-tile-icon kpi-gold"><i class="fa-solid fa-stamp"></i></div>
         </a>
 
-        <a href="{{ route('university.archive', ['track' => 'phd', 'search' => $search, 'year' => $yearFilter]) }}" class="kpi-tile {{ request('track') == 'phd' ? 'active' : '' }}">
+        <a href="{{ route('university.archive', array_merge($kpiBaseParams, ['track' => 'phd'])) }}" class="kpi-tile {{ request('track') == 'phd' ? 'active' : '' }}">
             <div class="kpi-tile-info">
                 <span>الدكتوراه</span>
                 <strong>{{ $kpi['phd'] }}</strong>
@@ -513,7 +530,7 @@
             <div class="kpi-tile-icon kpi-rose"><i class="fa-solid fa-graduation-cap"></i></div>
         </a>
 
-        <a href="{{ route('university.archive', ['track' => 'master-theo', 'search' => $search, 'year' => $yearFilter]) }}" class="kpi-tile {{ request('track') == 'master-theo' ? 'active' : '' }}">
+        <a href="{{ route('university.archive', array_merge($kpiBaseParams, ['track' => 'master-theo'])) }}" class="kpi-tile {{ request('track') == 'master-theo' ? 'active' : '' }}">
             <div class="kpi-tile-info">
                 <span>الماجستير النظري</span>
                 <strong>{{ $kpi['master_theo'] }}</strong>
@@ -521,7 +538,7 @@
             <div class="kpi-tile-icon kpi-sky"><i class="fa-solid fa-book-bookmark"></i></div>
         </a>
 
-        <a href="{{ route('university.archive', ['track' => 'master-app', 'search' => $search, 'year' => $yearFilter]) }}" class="kpi-tile {{ request('track') == 'master-app' ? 'active' : '' }}">
+        <a href="{{ route('university.archive', array_merge($kpiBaseParams, ['track' => 'master-app'])) }}" class="kpi-tile {{ request('track') == 'master-app' ? 'active' : '' }}">
             <div class="kpi-tile-info">
                 <span>الماجستير التطبيقي</span>
                 <strong>{{ $kpi['master_app'] }}</strong>
@@ -529,7 +546,7 @@
             <div class="kpi-tile-icon kpi-emerald"><i class="fa-solid fa-screwdriver-wrench"></i></div>
         </a>
 
-        <a href="{{ route('university.archive', ['track' => 'faculty', 'search' => $search, 'year' => $yearFilter]) }}" class="kpi-tile {{ request('track') == 'faculty' ? 'active' : '' }}">
+        <a href="{{ route('university.archive', array_merge($kpiBaseParams, ['track' => 'faculty'])) }}" class="kpi-tile {{ request('track') == 'faculty' ? 'active' : '' }}">
             <div class="kpi-tile-info">
                 <span>سماح التدريس</span>
                 <strong>{{ $kpi['faculty'] }}</strong>
@@ -537,7 +554,7 @@
             <div class="kpi-tile-icon kpi-amber"><i class="fa-solid fa-chalkboard-user"></i></div>
         </a>
 
-        <a href="{{ route('university.archive', ['track' => 'rejected', 'search' => $search, 'year' => $yearFilter]) }}" class="kpi-tile {{ request('track') == 'rejected' ? 'active' : '' }}">
+        <a href="{{ route('university.archive', array_merge($kpiBaseParams, ['track' => 'rejected'])) }}" class="kpi-tile {{ request('track') == 'rejected' ? 'active' : '' }}">
             <div class="kpi-tile-info">
                 <span>عدم الموافقة</span>
                 <strong>{{ $kpi['rejected'] }}</strong>
@@ -548,28 +565,48 @@
 
     <!-- 3. SEARCH & FILTER SLAB -->
     <section class="archive-filter-slab">
-        <form method="GET" action="{{ route('university.archive') }}">
-            <input type="hidden" name="track" value="{{ request('track', 'all') }}">
+        <form method="GET" action="{{ route('university.archive') }}" id="uniArchiveFilterForm" data-server-search="true">
+            <input type="hidden" name="track" id="uniArchiveTrackInput" value="{{ request('track', 'all') }}">
             
             <div class="filter-controls-row">
                 <div class="archive-search-box">
                     <i class="fa-solid fa-magnifying-glass"></i>
-                    <input type="text" name="search" value="{{ $search }}" placeholder="ابحث برقم المعاملة، اسم المرشح، الرقم الوطني، أو رقم القرار...">
+                    <input type="text" name="search" id="uniArchiveSearchInput" value="{{ $search }}" placeholder="ابحث برقم المعاملة، اسم المرشح، الرقم الوطني، أو رقم القرار...">
                 </div>
 
-                <select name="year" class="archive-select" onchange="this.form.submit()">
-                    <option value="">جميع السنوات</option>
-                    @for($y = date('Y'); $y >= 2020; $y--)
-                        <option value="{{ $y }}" {{ request('year') == $y ? 'selected' : '' }}>عام {{ $y }}</option>
-                    @endfor
+                <select name="university_id" id="uniArchiveUniversitySelect" class="archive-select" onchange="this.form.submit()">
+                    <option value="">جميع الجامعات (الحكومية والخاصة)</option>
+                    @foreach($universitiesGrouped as $groupLabel => $groupUnis)
+                        @if($groupUnis->isNotEmpty())
+                            <optgroup label="{{ $groupLabel }}">
+                                @foreach($groupUnis as $u)
+                                    <option value="{{ $u->id }}" {{ (int) request('university_id') === (int) $u->id ? 'selected' : '' }}>
+                                        {{ $u->official_label ?? $u->name }}
+                                    </option>
+                                @endforeach
+                            </optgroup>
+                        @endif
+                    @endforeach
                 </select>
 
-                <button type="submit" class="btn btn-dark px-4 fw-bold" style="border-radius: 10px; font-size: 0.88rem;">
+                <select name="year" id="uniArchiveYearSelect" class="archive-select" onchange="syncUniExportYearLabel(); this.form.submit()">
+                    <option value="">جميع السنوات</option>
+                    @foreach($years as $y)
+                        <option value="{{ $y }}" {{ (string) request('year') === (string) $y ? 'selected' : '' }}>عام {{ $y }}</option>
+                    @endforeach
+                </select>
+
+                <button type="submit" class="btn btn-mohe-primary px-4 fw-bold" style="border-radius: 10px; font-size: 0.88rem; min-height: 41px;">
                     <i class="fa-solid fa-filter me-1"></i> تصفية
                 </button>
 
-                @if($search || request('year') || (request('track') && request('track') != 'all'))
-                    <a href="{{ route('university.archive') }}" class="btn btn-outline-secondary px-3" style="border-radius: 10px; font-size: 0.88rem;" title="إعادة تعيين الفلاتر">
+                <button type="button" onclick="exportUniversityArchiveExcel()" class="btn-export-excel" id="uniArchiveExportBtn" title="تصدير نتائج الأرشيف الحالية إلى Excel">
+                    <i class="fa-solid fa-file-excel"></i>
+                    <span id="uniExportBtnText">{{ request('year') ? 'تصدير Excel (' . request('year') . ')' : 'تصدير Excel' }}</span>
+                </button>
+
+                @if($search || request('year') || request('university_id') || (request('track') && request('track') != 'all'))
+                    <a href="{{ route('university.archive') }}" class="btn btn-outline-secondary px-3" style="border-radius: 10px; font-size: 0.88rem; min-height: 41px; display: inline-flex; align-items: center;" title="إعادة تعيين الفلاتر">
                         <i class="fa-solid fa-rotate-right"></i>
                     </a>
                 @endif
@@ -673,7 +710,7 @@
                                             {{ $decision->decision_date ? \Carbon\Carbon::parse($decision->decision_date)->format('d/m/Y') : ($app->updated_at ? $app->updated_at->format('d/m/Y') : '—') }}
                                         </span>
                                         @if(($isDoc || $isMasterTheo) && ($decision->eligibility_decision_no || $decision->eligibility_decision_date))
-                                            <span class="decision-date" style="color: #0284c7; font-weight: 700; margin-top: 2px;">
+                                            <span class="decision-date" style="color: var(--mohe-primary); font-weight: 700; margin-top: 2px;">
                                                 <i class="fa-solid fa-certificate me-1"></i>
                                                 أهلية رقم: {{ $decision->eligibility_decision_no ?: '—' }}
                                                 @if($decision->eligibility_decision_date)
@@ -742,4 +779,35 @@
     </section>
 
 </div>
+
+@push('scripts')
+<script>
+    function syncUniExportYearLabel() {
+        const yearEl = document.getElementById('uniArchiveYearSelect');
+        const labelEl = document.getElementById('uniExportBtnText');
+        if (!yearEl || !labelEl) return;
+        const val = (yearEl.value || '').trim();
+        labelEl.textContent = val ? `تصدير Excel (${val})` : 'تصدير Excel';
+    }
+
+    function exportUniversityArchiveExcel() {
+        const params = new URLSearchParams();
+        const trackVal = (document.getElementById('uniArchiveTrackInput')?.value || 'all').trim();
+        const searchVal = (document.getElementById('uniArchiveSearchInput')?.value || '').trim();
+        const uniVal = (document.getElementById('uniArchiveUniversitySelect')?.value || '').trim();
+        const yearVal = (document.getElementById('uniArchiveYearSelect')?.value || '').trim();
+
+        if (trackVal && trackVal !== 'all') params.set('track', trackVal);
+        if (searchVal) params.set('search', searchVal);
+        if (uniVal) params.set('university_id', uniVal);
+        if (yearVal) params.set('year', yearVal);
+
+        const baseUrl = "{{ route('university.archive.export_excel') }}";
+        const query = params.toString();
+        window.location.href = query ? `${baseUrl}?${query}` : baseUrl;
+    }
+
+    document.addEventListener('DOMContentLoaded', syncUniExportYearLabel);
+</script>
+@endpush
 @endsection

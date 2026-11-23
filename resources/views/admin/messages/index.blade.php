@@ -26,13 +26,13 @@
             <strong>{{ $totalMessagesCount }}</strong>
         </div>
         @if($unreadCount > 0)
-            <div class="d-flex align-items-center gap-2 bg-danger-subtle text-danger px-3 py-1.5 rounded-pill border border-danger-subtle fs-8 fw-bold">
+            <div class="d-flex align-items-center gap-2 px-3 py-1.5 rounded-pill fs-8 fw-bold" style="background: #fef2f2; color: #991b1b; border: 1px solid #fecaca;">
                 <i class="fa-solid fa-bell"></i>
                 <span>{{ $unreadCount }} رسالة واردة جديدة</span>
             </div>
         @endif
-        <a href="{{ route('admin.applications.index') }}" class="btn btn-sm btn-outline-navy fw-bold px-3 ms-1">
-            <i class="fa-solid fa-list-check me-1"></i> سجل الطلبات
+        <a href="{{ route('admin.applications.index') }}" class="mohe-icon-btn mohe-icon-navy ms-1" title="سجل الطلبات" aria-label="سجل الطلبات">
+            <i class="fa-solid fa-list-check"></i>
         </a>
     </div>
 </div>

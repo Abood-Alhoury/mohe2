@@ -91,14 +91,15 @@ class EditApplicationController extends Controller
     public function updateApplicationDetails(Request $request, $id)
     {
         $app = Application::findOrFail($id);
-        $app->update($request->only([
-            'new_uni_request_no',
-            'new_uni_request_date',
-            'work_university_id',
-            'work_faculty',
-            'work_department',
-            'study_system'
-        ]));
+        $validated = $request->validate([
+            'new_uni_request_no'   => 'nullable|string|max:100',
+            'new_uni_request_date' => 'nullable|date',
+            'work_university_id'   => 'nullable|integer|exists:lookup_universities,id',
+            'work_faculty'         => 'nullable|string|max:255',
+            'work_department'      => 'nullable|string|max:255',
+            'study_system'         => 'nullable|string|max:100',
+        ]);
+        $app->update($validated);
 
         return redirect()->back()->with('success', 'تم تحديث بيانات كتاب الجامعة والطلب بنجاح');
     }
@@ -140,6 +141,9 @@ class EditApplicationController extends Controller
     public function updateEducation(Request $request, $appId)
     {
         $app = Application::findOrFail($appId);
+        $request->validate([
+            'new_attachment' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:10240',
+        ]);
         $educationId = $request->input('education_id');
         $levelId = $request->input('education_level_id');
 
@@ -245,28 +249,24 @@ class EditApplicationController extends Controller
     public function viewAttachment($id)
     {
         $attachment = \App\Models\EducationAttachment::findOrFail($id);
-        $filePath = $attachment->file_path;
+        $filePath = ltrim(str_replace('\\', '/', (string) $attachment->file_path), '/');
 
-        $fullPath = storage_path('app/public/' . $filePath);
-        if (!file_exists($fullPath)) {
-            $fullPath = storage_path('app/' . $filePath);
-        }
+        $storageRoot = realpath(storage_path('app'));
+        $fullPath = realpath(storage_path('app/public/' . $filePath))
+            ?: realpath(storage_path('app/' . $filePath));
 
-        if (!file_exists($fullPath)) {
+        if (!$fullPath || !$storageRoot || !str_starts_with($fullPath, $storageRoot . DIRECTORY_SEPARATOR) || !is_file($fullPath)) {
             abort(404, 'عذراً، الملف غير موجود على الخادم.');
         }
 
-        // قراءة محتوى الملف
-        $fileContent = file_get_contents($fullPath);
+        $mime = mime_content_type($fullPath) ?: 'application/pdf';
+        $ext = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION)) ?: 'pdf';
+        $displayName = 'preview_' . $attachment->id . '.' . $ext;
 
-        // إجبار اسم الملف أن ينتهي دائماً بـ .pdf ليتعرف عليه عارض المتصفح
-        $displayName = 'preview_' . $attachment->id . '.pdf';
-
-        return response($fileContent, 200, [
-            'Content-Type'              => 'application/pdf',
-            'Content-Disposition'       => 'inline; filename="' . $displayName . '"',
-            'Content-Transfer-Encoding' => 'binary',
-            'Accept-Ranges'             => 'bytes',
+        return response()->file($fullPath, [
+            'Content-Type'        => $mime,
+            'Content-Disposition' => 'inline; filename="' . $displayName . '"',
+            'Cache-Control'       => 'no-store, no-cache, must-revalidate',
         ]);
     }
 }

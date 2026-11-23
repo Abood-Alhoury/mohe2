@@ -6,7 +6,8 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Application;
 use App\Models\ApplicationDecision;
-use App\Models\University;
+use App\Models\LookupUniversity;
+use App\Models\SiteSetting;
 use Carbon\Carbon;
 
 class ArchiveController extends Controller
@@ -17,19 +18,7 @@ class ArchiveController extends Controller
     public function index(Request $request)
     {
         // 1. Fetch all finalized applications (Issued Decisions or Rejected)
-        $applications = Application::with([
-                'candidate',
-                'workUniversity',
-                'educations.level',
-                'decisions',
-                'latestDecision'
-            ])
-            ->where(function ($query) {
-                $query->whereIn('status', ['تم الصدور', 8, '8'])
-                      ->orWhereHas('decisions');
-            })
-            ->latest()
-            ->get();
+        $applications = $this->buildArchiveQuery($request)->latest()->get();
 
         // 2. Classify and map each application to its archive track
         $archiveItems = $applications->map(function ($app) {
@@ -83,18 +72,34 @@ class ArchiveController extends Controller
             'rejected'    => $archiveItems->where('track', 'rejected')->count(),
         ];
 
-        // 4. Unique Universities and Years for Filtering
-        $universities = $archiveItems->pluck('uniName')->unique()->filter()->values();
-        if ($universities->isEmpty()) {
-            $universities = \App\Models\LookupUniversity::pluck('name');
-        }
+        // 4. Grouped Universities (Syrian Public, Private & Institutes + Admin-added) and Years for Filtering
+        $universitiesGrouped = LookupUniversity::archiveFilterGrouped();
+        $groupedNames = collect($universitiesGrouped)->flatten(1)->pluck('name')->all();
+        $extraArchiveUnis = $archiveItems->pluck('uniName')
+            ->unique()
+            ->filter(fn ($n) => $n && $n !== 'غير محدد' && !in_array($n, $groupedNames, true))
+            ->values();
 
-        $years = $archiveItems->pluck('year')->unique()->sortDesc()->values();
-        if ($years->isEmpty()) {
-            $years = collect([date('Y'), date('Y') - 1]);
-        }
+        $universities = collect($groupedNames)->merge($extraArchiveUnis)->unique()->values();
 
-        return view('admin.archive.index', compact('archiveItems', 'kpi', 'universities', 'years'));
+        $years = $archiveItems->pluck('year')
+            ->merge(range((int) date('Y'), 2020))
+            ->map(fn ($y) => (string) $y)
+            ->unique()
+            ->sortDesc()
+            ->values();
+
+        $officials = SiteSetting::officials();
+
+        return view('admin.archive.index', compact(
+            'archiveItems',
+            'kpi',
+            'universities',
+            'universitiesGrouped',
+            'extraArchiveUnis',
+            'years',
+            'officials'
+        ));
     }
 
     public function viewAttachment($id, $type)
@@ -107,12 +112,9 @@ class ArchiveController extends Controller
         return app(\App\Http\Controllers\Admin\DecisionsController::class)->downloadBundle($id);
     }
 
-    /**
-     * Export Archive Records to Excel / CSV with proper UTF-8 BOM and explicit Excel separator.
-     */
-    public function exportExcel(Request $request)
+    private function buildArchiveQuery(Request $request)
     {
-        $applications = Application::with([
+        $query = Application::with([
                 'candidate',
                 'workUniversity',
                 'educations.level',
@@ -122,9 +124,34 @@ class ArchiveController extends Controller
             ->where(function ($query) {
                 $query->whereIn('status', ['تم الصدور', 8, '8'])
                       ->orWhereHas('decisions');
-            })
-            ->latest()
-            ->get();
+            });
+
+        $yearFilter = trim((string) $request->get('year', ''));
+        if ($yearFilter !== '' && $yearFilter !== 'all') {
+            $yearInt = (int) $yearFilter;
+            $query->where(function ($yq) use ($yearInt) {
+                $yq->whereHas('decisions', fn ($dq) => $dq->whereYear('decision_date', $yearInt))
+                   ->orWhere(function ($fb) use ($yearInt) {
+                       $fb->whereDoesntHave('decisions', fn ($dq) => $dq->whereNotNull('decision_date'))
+                          ->whereYear('updated_at', $yearInt);
+                   });
+            });
+        }
+
+        $uniFilter = trim((string) $request->get('university', ''));
+        if ($uniFilter !== '') {
+            $query->whereHas('workUniversity', fn ($uq) => $uq->where('name', 'like', "%{$uniFilter}%"));
+        }
+
+        return $query;
+    }
+
+    /**
+     * Export Archive Records to Excel / CSV with proper UTF-8 BOM and explicit Excel separator.
+     */
+    public function exportExcel(Request $request)
+    {
+        $applications = $this->buildArchiveQuery($request)->latest()->get();
 
         $filename = 'كشف_القرارات_والأرشيف_المركزي_' . date('Y-m-d') . '.csv';
 

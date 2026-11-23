@@ -37,6 +37,7 @@ class Application extends Model
         'scientific_production_date',
         'scientific_production_decision_no',
         'scientific_production_notes',
+        'scientific_production_substatus',
         'rejection_reason',
     ];
 
@@ -347,6 +348,40 @@ class Application extends Model
             'total_days'      => $totalDays,
             'movements_count' => $count,
         ];
+    }
+
+    public function scientificProductionCommittees()
+    {
+        return $this->hasMany(ScientificProductionCommittee::class, 'application_id')->orderBy('round_number');
+    }
+
+    public function latestScientificProductionCommittee()
+    {
+        return $this->hasOne(ScientificProductionCommittee::class, 'application_id')->latestOfMany('round_number');
+    }
+
+    public function scientificProductionEvaluators()
+    {
+        return $this->hasMany(ScientificProductionEvaluator::class, 'application_id')->orderBy('id');
+    }
+
+    public function committeeMembers()
+    {
+        return $this->hasMany(ApplicationCommitteeMember::class, 'application_id')->orderBy('id');
+    }
+
+    public function primaryCommitteeMembers()
+    {
+        return $this->hasMany(ApplicationCommitteeMember::class, 'application_id')
+            ->where('role_type', 'primary')
+            ->orderBy('id');
+    }
+
+    public function reserveCommitteeMembers()
+    {
+        return $this->hasMany(ApplicationCommitteeMember::class, 'application_id')
+            ->where('role_type', 'reserve')
+            ->orderBy('id');
     }
 }
 

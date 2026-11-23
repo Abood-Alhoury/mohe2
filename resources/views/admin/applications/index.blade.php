@@ -35,20 +35,22 @@
                             style="cursor: pointer; display: {{ !empty($searchQuery) ? 'inline-flex' : 'none' }};">
                         <i class="fa-solid fa-xmark"></i>
                     </button>
-                    <button type="submit" id="admin-apps-submit-btn" class="btn btn-gold-cta px-3 fw-bold border-0">بحث</button>
+                    <button type="submit" id="admin-apps-submit-btn" class="btn btn-solid-navy px-3 fw-bold border-0" title="بحث"><i class="fa-solid fa-magnifying-glass"></i></button>
                 </div>
             </form>
         </div>
 
-        <!-- 3. LEFT: FILTER & RESET BUTTONS -->
+        <!-- 3. LEFT: FILTER & RESET ICON BUTTONS -->
         <div class="d-flex align-items-center gap-2">
-            <button class="btn btn-gold-cta btn-sm px-3 fw-bold" 
-                    type="button" 
+            <button class="mohe-icon-btn mohe-icon-navy"
+                    type="button"
+                    title="فرز وتصفية الطلبات"
+                    aria-label="فرز الطلبات"
                     @click="showFilter = !showFilter">
-                <i class="fa-solid fa-filter me-1"></i> فرز الطلبات
+                <i class="fa-solid fa-filter"></i>
             </button>
-            <a href="{{ route('admin.applications.index') }}" id="admin-apps-reset-btn" class="btn btn-outline-navy btn-sm px-3 fw-bold">
-                <i class="fa-solid fa-rotate-left me-1"></i> إعادة ضبط
+            <a href="{{ route('admin.applications.index') }}" id="admin-apps-reset-btn" class="mohe-icon-btn" title="إعادة ضبط التصفية" aria-label="إعادة ضبط">
+                <i class="fa-solid fa-rotate-left"></i>
             </a>
         </div>
     </div>
@@ -58,7 +60,7 @@
          x-transition:enter="transition ease-out duration-200"
          x-transition:enter-start="opacity-0 transform -translate-y-2"
          x-transition:enter-end="opacity-100 transform translate-y-0"
-         class="bg-white border-bottom p-4" style="background-color: #FBF9FB !important;">
+         class="bg-white border-bottom p-4" style="background-color: #f8fafc !important;">
         <form id="admin-apps-filter-form" action="{{ route('admin.applications.index') }}" method="GET" class="row g-3">
             <div class="col-md-3">
                 <label class="form-label fw-bold" style="color: var(--imperial-navy);">نوع المعاملة :</label>

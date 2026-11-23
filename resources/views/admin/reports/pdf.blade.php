@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-mohe-theme="{{ \App\Models\SiteSetting::themeMode() }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="تقرير الإحصائيات الشاملة لطلبات التعادل - وزارة التعليم العالي والبحث العلمي">
     <title>تقرير الإحصائيات الشاملة لطلبات التعادل - وزارة التعليم العالي</title>
     
     <!-- Google Fonts: IBM Plex Sans Arabic -->
@@ -15,15 +16,21 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
     <!-- Custom MoHE Theme CSS -->
-    <link rel="stylesheet" href="{{ asset('assets/css/mohe.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/mohe.css') }}?v={{ filemtime(public_path('assets/css/mohe.css')) }}">
 
     <style>
         :root {
-            --imperial-navy: #1A2A44;
-            --imperial-navy-dark: #04152E;
-            --heritage-gold: #C5A059;
+            --imperial-navy: #18263d;
+            --imperial-navy-dark: #0f1b2d;
+            --heritage-gold: #b8964c;
             --surface-bg: #F9F9FF;
             --outline-variant: #C5C6CE;
+        }
+
+        :root[data-mohe-theme="green"] {
+            --imperial-navy: #094239;
+            --imperial-navy-dark: #002623;
+            --heritage-gold: #b9a779;
         }
 
         body {

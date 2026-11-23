@@ -1,3 +1,6 @@
+@php
+    $officials = $officials ?? \App\Models\SiteSetting::officials();
+@endphp
 <style>
     /* ====================================================
        1. إعدادات الطباعة على صفحة A4 واحدة فقط
@@ -55,18 +58,18 @@
     <table class="header-table" style="width: 100%; border-collapse: collapse; margin-bottom: 14px;" border="0">
         <tr>
             <td style="width: 40%; text-align: right; vertical-align: top; font-size: 14.5px; line-height: 1.5; font-weight: 700;">
-                الجمهورية العربية السورية<br>
-                مجلس التعليم العالي<br>
-                لجنة التأهيل ومعادلة الدرجات العلمية<br>
-                الرقم: <span contenteditable="true" id="live-dec-no" style="display: inline-block; min-width: 55px; outline: none;">{!! ($decisionNo && $decisionNo !== '---') ? $decisionNo : '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' !!}</span><br>
+                {{ $officials['country_header_ar'] }}<br>
+                {{ $officials['council_header_ar'] }}<br>
+                {{ $officials['committee_header_ar'] }}<br>
+                الرقم: <span contenteditable="true" id="live-dec-no" style="display: inline-block; min-width: 55px; outline: none;">@if($decisionNo && $decisionNo !== '---'){{ $decisionNo }}@else&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endif</span><br>
                 التاريخ: <span contenteditable="true" style="display: inline-block; min-width: 75px; outline: none;">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
             </td>
             <td style="width: 20%; text-align: center; vertical-align: middle;">
                 <img src="{{ asset('assets/report_logo.png') }}" alt="شعار الجمهورية العربية السورية" style="width: 120px; max-height: 78px; object-fit: contain;">
             </td>
             <td dir="ltr" style="width: 40%; text-align: left; vertical-align: top; font-size: 13.5px; line-height: 1.45; font-weight: 700;">
-                Syrian Arab Republic<br>
-                Council of Higher Education
+                {{ $officials['country_header_en'] }}<br>
+                {{ $officials['council_header_en'] }}
             </td>
         </tr>
     </table>
@@ -100,18 +103,18 @@
         <table class="header-table" style="width: 100%; border-collapse: collapse; margin-bottom: 14px;" border="0">
             <tr>
                 <td style="width: 40%; text-align: right; vertical-align: top; font-size: 14.5px; line-height: 1.5; font-weight: 700;">
-                    الجمهورية العربية السورية<br>
-                    مجلس التعليم العالي<br>
-                    لجنة التأهيل ومعادلة الدرجات العلمية<br>
-                    الرقم: <span contenteditable="true" id="live-dec-no" style="outline: none;">{!! ($decisionNo && $decisionNo !== '---') ? $decisionNo : '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' !!}</span><br>
+                    {{ $officials['country_header_ar'] }}<br>
+                    {{ $officials['council_header_ar'] }}<br>
+                    {{ $officials['committee_header_ar'] }}<br>
+                    الرقم: <span contenteditable="true" id="live-dec-no" style="outline: none;">@if($decisionNo && $decisionNo !== '---'){{ $decisionNo }}@else&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endif</span><br>
                     التاريخ:
                 </td>
                 <td style="width: 20%; text-align: center; vertical-align: middle;">
                     <img src="{{ asset('assets/report_logo.png') }}" alt="شعار الجمهورية العربية السورية" style="width: 120px; max-height: 78px; object-fit: contain;">
                 </td>
                 <td dir="ltr" style="width: 40%; text-align: left; vertical-align: top; font-size: 13.5px; line-height: 1.45; font-weight: 700;">
-                    Syrian Arab Republic<br>
-                    Council of Higher Education
+                    {{ $officials['country_header_en'] }}<br>
+                    {{ $officials['council_header_en'] }}
                 </td>
             </tr>
         </table>
@@ -140,18 +143,18 @@
         <table class="header-table" style="width: 100%; border-collapse: collapse; margin-bottom: 12px;" border="0">
             <tr>
                 <td style="width: 40%; text-align: right; vertical-align: top; font-size: 14.5px; line-height: 1.5; font-weight: 700;">
-                    الجمهورية العربية السورية<br>
-                    مجلس التعليم العالي<br>
-                    لجنة التأهيل ومعادلة الدرجات العلمية<br>
-                    الرقم: <span contenteditable="true" id="live-dec-no" style="outline: none;">{!! ($decisionNo && $decisionNo !== '---') ? $decisionNo : '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' !!}</span><br>
+                    {{ $officials['country_header_ar'] }}<br>
+                    {{ $officials['council_header_ar'] }}<br>
+                    {{ $officials['committee_header_ar'] }}<br>
+                    الرقم: <span contenteditable="true" id="live-dec-no" style="outline: none;">@if($decisionNo && $decisionNo !== '---'){{ $decisionNo }}@else&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endif</span><br>
                     التاريخ:
                 </td>
                 <td style="width: 20%; text-align: center; vertical-align: middle;">
                     <img src="{{ asset('assets/report_logo.png') }}" alt="شعار الجمهورية العربية السورية" style="width: 120px; max-height: 78px; object-fit: contain;">
                 </td>
                 <td dir="ltr" style="width: 40%; text-align: left; vertical-align: top; font-size: 13.5px; line-height: 1.45; font-weight: 700;">
-                    Syrian Arab Republic<br>
-                    Council of Higher Education
+                    {{ $officials['country_header_en'] }}<br>
+                    {{ $officials['council_header_en'] }}
                 </td>
             </tr>
         </table>
@@ -164,7 +167,7 @@
             <div>بناءً على أحكام قانون تنظيم الجامعات رقم /6/ لعام 2006 وتعديلاته.</div>
             <div>وبالمرسوم التشريعي رقم /36/ لعام 2001 وتعديلاته ومستلزماته.</div>
             <div>وبقرار مجلس التعليم العالي لجنة التأهيل ومعادلة الدرجات العلمية بالإجماع القرار رقم /170/ تاريخ 2022/6/16.</div>
-            <div>وبقرار لجنة التأهيل ومعادلة الدرجات العلمية رقم /<span contenteditable="true" style="outline: none;">{!! ($decisionNo && $decisionNo !== '---') ? $decisionNo : '89' !!}</span>/ تاريخ <span contenteditable="true" style="outline: none;">{{ $decisionDate }}</span>.</div>
+            <div>وبقرار لجنة التأهيل ومعادلة الدرجات العلمية رقم /<span contenteditable="true" style="outline: none;">@if($decisionNo && $decisionNo !== '---'){{ $decisionNo }}@else89@endif</span>/ تاريخ <span contenteditable="true" style="outline: none;">{{ $decisionDate }}</span>.</div>
             <div>وبناءً على ثبوت الأهلية العلمية بتاريخ <span contenteditable="true" style="outline: none;">{{ $eligibilityDate }}</span></div>
         </div>
 
@@ -186,16 +189,16 @@
     <table class="header-table" style="width: 100%; border-collapse: collapse; margin-bottom: 10px;" border="0">
         <tr>
             <td style="width: 40%; text-align: right; vertical-align: middle; font-size: 14.5px; line-height: 1.5; font-weight: 700;">
-                الجمهورية العربية السورية<br>
-                مجلس التعليم العالي<br>
-                لجنة التأهيل ومعادلة الدرجات العلمية
+                {{ $officials['country_header_ar'] }}<br>
+                {{ $officials['council_header_ar'] }}<br>
+                {{ $officials['committee_header_ar'] }}
             </td>
             <td style="width: 20%; text-align: center; vertical-align: middle;">
                 <img src="{{ asset('assets/report_logo.png') }}" alt="شعار الجمهورية العربية السورية" style="width: 120px; max-height: 78px; object-fit: contain;">
             </td>
             <td dir="ltr" style="width: 40%; text-align: left; vertical-align: middle; font-size: 13.5px; line-height: 1.45; font-weight: 700;">
-                Syrian Arab Republic<br>
-                Council of Higher Education
+                {{ $officials['country_header_en'] }}<br>
+                {{ $officials['council_header_en'] }}
             </td>
         </tr>
     </table>
@@ -207,11 +210,11 @@
     @if(!empty($isFacultyPermission))
         {{-- نموذج السماح بالتدريس --}}
         <div class="preamble-div" style="font-size: 14.5px; margin-bottom: 10px; text-align: justify; line-height: 1.65;">
-            <div style="margin-bottom: 3px; font-weight: 700; font-size: 15px;">رئيس لجنة التأهيل ومعادلة الدرجات العلمية.</div>
+            <div style="margin-bottom: 3px; font-weight: 700; font-size: 15px;">{{ $officials['committee_chair_title'] }}.</div>
             <div style="margin-bottom: 3px;">بناءً على أحكام قانون تنظيم الجامعات رقم 6 لعام 2006 ولائحته التنفيذية وتعديلاتهما.</div>
             <div style="margin-bottom: 3px;">وعلى قرار مجلس التعليم العالي رقم /236/ تاريخ 15/7/2007.</div>
             <div style="margin-bottom: 3px;">وعلى قرار مجلس التعليم العالي رقم /175/ تاريخ 16/6/2022 وتعديلاته.</div>
-            <div style="margin-bottom: 3px;">وعلى كتاب {{ $uniName }} رقم /<span contenteditable="true" id="live-uni-req-no" style="outline:none;">{!! $uniReqNo ?: '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' !!}</span>/ تاريخ <span contenteditable="true" id="live-uni-req-date" style="outline:none;">{!! $uniReqDate ?: '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' !!}</span></div>
+            <div style="margin-bottom: 3px;">وعلى كتاب {{ $uniName }} رقم /<span contenteditable="true" id="live-uni-req-no" style="outline:none;">@if($uniReqNo){{ $uniReqNo }}@else&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endif</span>/ تاريخ <span contenteditable="true" id="live-uni-req-date" style="outline:none;">@if($uniReqDate){{ $uniReqDate }}@else&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endif</span></div>
         </div>
 
         <div class="decree-header-div" style="text-align: center; font-size: 16px; font-weight: 700; margin: 10px 0 10px; text-decoration: underline;">
@@ -225,11 +228,11 @@
     @elseif(!empty($isResearchCenter))
         {{-- نموذج باحث في مراكز البحوث --}}
         <div class="preamble-div" style="font-size: 14.5px; margin-bottom: 10px; text-align: justify; line-height: 1.65;">
-            <div style="margin-bottom: 3px; font-weight: 700; font-size: 15px;">رئيس لجنة التأهيل ومعادلة الدرجات العلمية.</div>
+            <div style="margin-bottom: 3px; font-weight: 700; font-size: 15px;">{{ $officials['committee_chair_title'] }}.</div>
             <div style="margin-bottom: 3px;">بناءً على أحكام قانون تنظيم الجامعات رقم 6 لعام 2006 ولائحته التنفيذية وتعديلاتهما.</div>
             <div style="margin-bottom: 3px;">وعلى قرار مجلس التعليم العالي رقم /236/ تاريخ 15/7/2007.</div>
             <div style="margin-bottom: 3px;">وعلى قرار مجلس التعليم العالي رقم /175/ تاريخ 16/6/2022 وتعديلاته.</div>
-            <div style="margin-bottom: 3px;">وعلى كتاب {{ $uniName }} رقم /<span contenteditable="true" id="live-uni-req-no" style="outline:none;">{!! $uniReqNo ?: '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' !!}</span>/ تاريخ <span contenteditable="true" id="live-uni-req-date" style="outline:none;">{!! $uniReqDate ?: '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' !!}</span></div>
+            <div style="margin-bottom: 3px;">وعلى كتاب {{ $uniName }} رقم /<span contenteditable="true" id="live-uni-req-no" style="outline:none;">@if($uniReqNo){{ $uniReqNo }}@else&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endif</span>/ تاريخ <span contenteditable="true" id="live-uni-req-date" style="outline:none;">@if($uniReqDate){{ $uniReqDate }}@else&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endif</span></div>
         </div>
 
         <div class="decree-header-div" style="text-align: center; font-size: 16px; font-weight: 700; margin: 10px 0 10px; text-decoration: underline;">
@@ -243,13 +246,13 @@
     @elseif(!empty($isForeignDoctorate) || $decisionType === 'foreign_doctorate')
         {{-- نموذج تعادل دكتوراه غير سورية (خارجية) - قرار موحد مع الأهلية --}}
         <div class="preamble-div" style="font-size: 14.5px; margin-bottom: 10px; text-align: justify; line-height: 1.65;">
-            <div style="margin-bottom: 3px; font-weight: 700; font-size: 15px;">رئيس لجنة التأهيل ومعادلة الدرجات العلمية.</div>
+            <div style="margin-bottom: 3px; font-weight: 700; font-size: 15px;">{{ $officials['committee_chair_title'] }}.</div>
             <div style="margin-bottom: 3px;">بناءً على أحكام قانون تنظيم الجامعات رقم 6 لعام 2006 ولائحته التنفيذية وتعديلاتهما.</div>
             <div style="margin-bottom: 3px;">وعلى قرار مجلس التعليم العالي رقم /236/ تاريخ 15/7/2007.</div>
             <div style="margin-bottom: 3px;">وعلى قرار مجلس التعليم العالي رقم /175/ تاريخ 16/6/2022 وتعديلاته.</div>
-            <div style="margin-bottom: 3px;">وعلى كتاب {{ $uniName }} رقم /<span contenteditable="true" id="live-uni-req-no" style="outline:none;">{!! $uniReqNo ?: '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' !!}</span>/ تاريخ <span contenteditable="true" id="live-uni-req-date" style="outline:none;">{!! $uniReqDate ?: '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' !!}</span></div>
+            <div style="margin-bottom: 3px;">وعلى كتاب {{ $uniName }} رقم /<span contenteditable="true" id="live-uni-req-no" style="outline:none;">@if($uniReqNo){{ $uniReqNo }}@else&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endif</span>/ تاريخ <span contenteditable="true" id="live-uni-req-date" style="outline:none;">@if($uniReqDate){{ $uniReqDate }}@else&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endif</span></div>
             <div style="margin-bottom: 3px;">وعلى قرار لجنة التأهيل ومعادلة الدرجات العلمية المنعقدة في <span contenteditable="true" style="outline:none;">{{ $committeeDate ?? ($decisionDate ?? '') }}</span>.</div>
-            <div style="margin-bottom: 3px;">وعلى قرار الأهلية رقم / <span contenteditable="true" id="live-elig-decision-no" style="outline:none;">{!! $eligibilityDecisionNo ?: '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' !!}</span> / تاريخ <span contenteditable="true" id="live-elig-decision-date" style="outline:none;">{!! $eligibilityDecisionDate ?: '&nbsp;&nbsp;/&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;' !!}</span></div>
+            <div style="margin-bottom: 3px;">وعلى قرار الأهلية رقم / <span contenteditable="true" id="live-elig-decision-no" style="outline:none;">@if($eligibilityDecisionNo){{ $eligibilityDecisionNo }}@else&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endif</span> / تاريخ <span contenteditable="true" id="live-elig-decision-date" style="outline:none;">@if($eligibilityDecisionDate){{ $eligibilityDecisionDate }}@else&nbsp;&nbsp;/&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;@endif</span></div>
             <div style="margin-bottom: 2px;" contenteditable="true"></div>
         </div>
 
@@ -264,12 +267,12 @@
     @elseif(!empty($isDoctorate))
         {{-- نموذج تعادل الدكتوراه السورية (داخلي) - قرار موحد مع الأهلية --}}
         <div class="preamble-div" style="font-size: 14.5px; margin-bottom: 10px; text-align: justify; line-height: 1.65;">
-            <div style="margin-bottom: 3px; font-weight: 700; font-size: 15px;">رئيس لجنة التأهيل ومعادلة الدرجات العلمية.</div>
+            <div style="margin-bottom: 3px; font-weight: 700; font-size: 15px;">{{ $officials['committee_chair_title'] }}.</div>
             <div style="margin-bottom: 3px;">بناءً على أحكام قانون تنظيم الجامعات رقم 6 لعام 2006 ولائحته التنفيذية وتعديلاتهما.</div>
             <div style="margin-bottom: 3px;">وعلى قرار مجلس التعليم العالي رقم /236/ تاريخ 15/7/2007.</div>
             <div style="margin-bottom: 3px;">وعلى قرار مجلس التعليم العالي رقم /175/ تاريخ 16/6/2022 وتعديلاته.</div>
-            <div style="margin-bottom: 3px;">وعلى كتاب {{ $uniName }} رقم /<span contenteditable="true" id="live-uni-req-no" style="outline:none;">{!! $uniReqNo ?: '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' !!}</span>/ تاريخ <span contenteditable="true" id="live-uni-req-date" style="outline:none;">{!! $uniReqDate ?: '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' !!}</span></div>
-            <div style="margin-bottom: 3px;">وعلى قرار الأهلية رقم / <span contenteditable="true" id="live-elig-decision-no" style="outline:none;">{!! $eligibilityDecisionNo ?: '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' !!}</span> / تاريخ <span contenteditable="true" id="live-elig-decision-date" style="outline:none;">{!! $eligibilityDecisionDate ?: '&nbsp;&nbsp;/&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;' !!}</span></div>
+            <div style="margin-bottom: 3px;">وعلى كتاب {{ $uniName }} رقم /<span contenteditable="true" id="live-uni-req-no" style="outline:none;">@if($uniReqNo){{ $uniReqNo }}@else&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endif</span>/ تاريخ <span contenteditable="true" id="live-uni-req-date" style="outline:none;">@if($uniReqDate){{ $uniReqDate }}@else&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endif</span></div>
+            <div style="margin-bottom: 3px;">وعلى قرار الأهلية رقم / <span contenteditable="true" id="live-elig-decision-no" style="outline:none;">@if($eligibilityDecisionNo){{ $eligibilityDecisionNo }}@else&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endif</span> / تاريخ <span contenteditable="true" id="live-elig-decision-date" style="outline:none;">@if($eligibilityDecisionDate){{ $eligibilityDecisionDate }}@else&nbsp;&nbsp;/&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;@endif</span></div>
             <div style="margin-bottom: 2px;" contenteditable="true"></div>
         </div>
 
@@ -284,16 +287,16 @@
     @else
         {{-- نموذج تعادل الماجستير (تطبيقي / سوري نظري / خارجي نظري وتطبيقي) --}}
         <div class="preamble-div" style="font-size: 14.5px; margin-bottom: 10px; text-align: justify; line-height: 1.65;">
-            <div style="margin-bottom: 3px; font-weight: 700; font-size: 15px;">رئيس لجنة التأهيل ومعادلة الدرجات العلمية.</div>
+            <div style="margin-bottom: 3px; font-weight: 700; font-size: 15px;">{{ $officials['committee_chair_title'] }}.</div>
             <div style="margin-bottom: 3px;">بناءً على أحكام قانون تنظيم الجامعات رقم 6 لعام 2006 ولائحته التنفيذية وتعديلاتهما.</div>
             @if($decisionType === 'applied_master' || $decisionType === 'foreign_master_applied' || (!empty($isApplied) && empty($isDoctorate)))
                 <div style="margin-bottom: 3px;">وقرار مجلس التعليم العالي رقم /236/ تاريخ 15/7/2007</div>
                 <div style="margin-bottom: 3px;">وقرار مجلس التعليم العالي رقم /175/ تاريخ 16/6/2022</div>
-                <div style="margin-bottom: 3px;">وكتاب {{ $uniName }} رقم /<span contenteditable="true" id="live-uni-req-no" style="outline:none;">{!! $uniReqNo ?: '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' !!}</span>/ تاريخ <span contenteditable="true" id="live-uni-req-date" style="outline:none;">{!! $uniReqDate ?: '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' !!}</span></div>
+                <div style="margin-bottom: 3px;">وكتاب {{ $uniName }} رقم /<span contenteditable="true" id="live-uni-req-no" style="outline:none;">@if($uniReqNo){{ $uniReqNo }}@else&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endif</span>/ تاريخ <span contenteditable="true" id="live-uni-req-date" style="outline:none;">@if($uniReqDate){{ $uniReqDate }}@else&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endif</span></div>
             @else
                 <div style="margin-bottom: 3px;">وعلى قرار مجلس التعليم العالي رقم /236/ تاريخ 15/7/2007.</div>
                 <div style="margin-bottom: 3px;">وعلى قرار مجلس التعليم العالي رقم /175/ تاريخ 16/6/2022 وتعديلاته.</div>
-                <div style="margin-bottom: 3px;">وعلى كتاب {{ $uniName }} رقم /<span contenteditable="true" id="live-uni-req-no" style="outline:none;">{!! $uniReqNo ?: '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' !!}</span>/ تاريخ <span contenteditable="true" id="live-uni-req-date" style="outline:none;">{!! $uniReqDate ?: '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' !!}</span></div>
+                <div style="margin-bottom: 3px;">وعلى كتاب {{ $uniName }} رقم /<span contenteditable="true" id="live-uni-req-no" style="outline:none;">@if($uniReqNo){{ $uniReqNo }}@else&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endif</span>/ تاريخ <span contenteditable="true" id="live-uni-req-date" style="outline:none;">@if($uniReqDate){{ $uniReqDate }}@else&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endif</span></div>
             @endif
 
             {{-- إضافة مستند قرار اللجنة للماجستير الخارجي بنوعيه (نظري أو تطبيقي) --}}
@@ -303,7 +306,7 @@
 
             {{-- إدراج قرار الأهلية في الديباجة للمسار النظري (داخلي وخارجي) --}}
             @if(!empty($requiresEligibility))
-                <div style="margin-bottom: 3px;">وعلى قرار الأهلية رقم / <span contenteditable="true" id="live-elig-decision-no" style="outline:none;">{!! $eligibilityDecisionNo ?: '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' !!}</span> / تاريخ <span contenteditable="true" id="live-elig-decision-date" style="outline:none;">{!! $eligibilityDecisionDate ?: '&nbsp;&nbsp;/&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;' !!}</span></div>
+                <div style="margin-bottom: 3px;">وعلى قرار الأهلية رقم / <span contenteditable="true" id="live-elig-decision-no" style="outline:none;">@if($eligibilityDecisionNo){{ $eligibilityDecisionNo }}@else&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endif</span> / تاريخ <span contenteditable="true" id="live-elig-decision-date" style="outline:none;">@if($eligibilityDecisionDate){{ $eligibilityDecisionDate }}@else&nbsp;&nbsp;/&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;@endif</span></div>
             @endif
             <div style="margin-bottom: 2px;" contenteditable="true"></div>
         </div>
@@ -345,25 +348,36 @@
         <table style="width: 100%; border-collapse: collapse;" border="0">
             <tr id="sig-row-main">
                 <td id="sig-col-director" style="width: 50%; text-align: center; vertical-align: top; font-size: 14.5px; line-height: 1.45; font-weight: 700;">
-                    <div contenteditable="true" style="outline: none;">مدير التعادل والإنتاج العلمي</div>
+                    <div contenteditable="true" style="outline: none;">{{ $officials['director_title'] }}</div>
                     <div style="height: 30px; margin: 3px 0;"></div>
-                    <div contenteditable="true" class="signer-name" id="live-signer-director" style="outline: none;">المهندس عمار هلال</div>
+                    <div contenteditable="true" class="signer-name" id="live-signer-director" style="outline: none;">{{ $officials['director_name'] }}</div>
                 </td>
                 <td id="sig-col-secretary" style="width: 50%; text-align: center; vertical-align: top; font-size: 14.5px; line-height: 1.45; font-weight: 700;">
-                    <div contenteditable="true" style="outline: none;">أمين مجلس التعليم العالي</div>
+                    <div contenteditable="true" style="outline: none;">{{ $officials['secretary_title'] }}</div>
                     <div style="height: 30px; margin: 3px 0;"></div>
-                    <div contenteditable="true" class="signer-name" id="live-signer-secretary" style="outline: none;">الدكتور علي الجاسم</div>
+                    <div contenteditable="true" class="signer-name" id="live-signer-secretary" style="outline: none;">{{ $officials['secretary_name'] }}</div>
                 </td>
             </tr>
             <tr id="sig-row-minister">
                 <td style="width: 50%;"></td>
                 <td id="sig-col-minister" style="width: 50%; text-align: center; vertical-align: top; font-size: 14.5px; line-height: 1.4; padding-top: 18px; font-weight: 700;">
-                    <div contenteditable="true" style="outline: none;">رئيس لجنة التأهيل ومعادلة الدرجات العلمية</div>
-                    <div contenteditable="true" style="margin-top: 2px; outline: none;">معاون وزير التعليم العالي والبحث العلمي</div>
+                    <div contenteditable="true" style="outline: none;">{{ $officials['committee_chair_title'] }}</div>
+                    @if($officials['committee_chair_subtitle'] !== '')
+                        <div contenteditable="true" style="margin-top: 2px; outline: none;">{{ $officials['committee_chair_subtitle'] }}</div>
+                    @endif
                     <div style="height: 28px; margin: 3px 0;"></div>
-                    <div contenteditable="true" class="signer-name" id="live-signer-minister" style="outline: none;">الدكتور عبد الحميد الخالد</div>
+                    <div contenteditable="true" class="signer-name" id="live-signer-minister" style="outline: none;">{{ $officials['committee_chair_name'] }}</div>
                 </td>
             </tr>
+            @if(!empty($officials['minister_name']))
+                <tr id="sig-row-higher-minister" style="{{ !empty($officials['show_minister_signature']) ? '' : 'display: none;' }}">
+                    <td colspan="2" id="sig-col-higher-minister" style="width: 100%; text-align: center; vertical-align: top; font-size: 14.5px; line-height: 1.4; padding-top: 16px; font-weight: 700;">
+                        <div contenteditable="true" style="outline: none;">{{ $officials['minister_title'] }}</div>
+                        <div style="height: 26px; margin: 3px 0;"></div>
+                        <div contenteditable="true" class="signer-name" id="live-signer-higher-minister" style="outline: none;">{{ $officials['minister_name'] }}</div>
+                    </td>
+                </tr>
+            @endif
         </table>
     </div>
 

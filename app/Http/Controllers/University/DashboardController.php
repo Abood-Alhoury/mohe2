@@ -239,7 +239,7 @@ class DashboardController extends Controller
         ApplicationMessage::create([
             'application_id' => $app->id,
             'sender_id' => $user->id,
-            'message' => "📌 [طلب حث واستعجال]: تطلب جامعة ({$uniName}) تسريع واستعجال دراسة معاملة المرشح ({$candidateName}) رقم الطلب (#" . ($app->application_no ?? $app->id) . ").",
+            'message' => "[طلب حث واستعجال]: تطلب جامعة ({$uniName}) تسريع واستعجال دراسة معاملة المرشح ({$candidateName}) رقم الطلب (#" . ($app->application_no ?? $app->id) . ").",
             'is_read' => false,
         ]);
 
@@ -518,20 +518,51 @@ class DashboardController extends Controller
             ->where('work_university_id', $user->university_id)
             ->firstOrFail();
 
+        // التحقق من صحة المدخلات والملفات المرفوعة قبل التحديث
+        $validated = $request->validate([
+            'candidate' => 'nullable|array',
+            'candidate.full_name' => 'nullable|string|max:255',
+            'candidate.father_name' => 'nullable|string|max:255',
+            'candidate.mother_name' => 'nullable|string|max:255',
+            'candidate.national_id' => 'nullable|string|max:50',
+            'candidate.dob' => 'nullable|date',
+            'candidate.email' => 'nullable|email|max:255',
+            'candidate.mobile' => 'nullable|string|max:50',
+            'candidate.job_title' => 'nullable|string|max:255',
+            'candidate.address' => 'nullable|string|max:500',
+            'educations' => 'nullable|array',
+            'educations.*.country_id' => 'nullable|integer|exists:lookup_countries,id',
+            'educations.*.university_id' => 'nullable|integer|exists:lookup_universities,id',
+            'educations.*.section_name' => 'nullable|string|max:255',
+            'educations.*.faculty' => 'nullable|string|max:255',
+            'educations.*.department' => 'nullable|string|max:255',
+            'educations.*.general_specialization' => 'nullable|string|max:255',
+            'educations.*.exact_specialization' => 'nullable|string|max:255',
+            'educations.*.supervisor_name' => 'nullable|string|max:255',
+            'educations.*.rank' => 'nullable|string|max:100',
+            'educations.*.registration_date' => 'nullable|date',
+            'educations.*.defense_date' => 'nullable|date',
+            'educations.*.grant_date' => 'nullable|date',
+            'educations.*.notes' => 'nullable|string|max:1000',
+            'educations.*.thesis_title' => 'nullable|string|max:2000',
+            'attachments' => 'nullable|array',
+            'attachments.*.*' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:10240',
+        ]);
+
         // Update candidate details if provided
-        if ($request->has('candidate')) {
+        if (!empty($validated['candidate'])) {
             $candidate = $app->candidate;
             if ($candidate) {
-                $candidate->update(array_filter($request->input('candidate', [])));
+                $candidate->update(array_filter($validated['candidate'], fn($v) => $v !== null && $v !== ''));
             }
         }
 
         // Update educations if provided
-        if ($request->has('educations')) {
-            foreach ($request->input('educations', []) as $edId => $edData) {
+        if (!empty($validated['educations'])) {
+            foreach ($validated['educations'] as $edId => $edData) {
                 $ed = \App\Models\Education::where('id', $edId)->where('application_id', $app->id)->first();
                 if ($ed) {
-                    $ed->update(array_filter($edData, function($v) { return $v !== null; }));
+                    $ed->update(array_filter($edData, fn($v) => $v !== null));
                 }
             }
         }
@@ -579,7 +610,7 @@ class DashboardController extends Controller
         ApplicationMessage::create([
             'application_id' => $app->id,
             'sender_id' => $user->id,
-            'message' => "📑 [استكمال وتعديل وثائق]: قامت جامعة ({$uniName}) بالانتهاء من تعديل واستكمال الوثائق والبيانات المطلوبة للطلب رقم (#{$appNo}) للمرشح ({$candidateName}). تم تحويل حالة المعاملة تلقائياً إلى (تحت التدقيق الأولي).",
+            'message' => "[استكمال وتعديل وثائق]: قامت جامعة ({$uniName}) بالانتهاء من تعديل واستكمال الوثائق والبيانات المطلوبة للطلب رقم (#{$appNo}) للمرشح ({$candidateName}). تم تحويل حالة المعاملة تلقائياً إلى (تحت التدقيق الأولي).",
             'is_read' => false,
         ]);
 
@@ -794,65 +825,12 @@ class DashboardController extends Controller
         }
 
         $universityName = $user->university ? $user->university->name : ($isAdmin ? 'الجامعات (إشراف إدارة)' : 'الجامعة');
+        $search = trim((string) $request->get('search', ''));
+        $trackFilter = (string) $request->get('track', 'all');
+        $yearFilter = (string) $request->get('year', '');
+        $universityFilter = $request->integer('university_id');
 
-        $query = Application::where(function ($q) {
-                $q->whereIn('status', ['تم الصدور', 8, '8', 'موافقة'])
-                  ->orWhereHas('decisions');
-            })
-            ->with([
-                'candidate',
-                'decisions',
-                'latestDecision',
-                'educations.level',
-                'educations.country',
-                'educations.university',
-                'educations.attachments.attachmentType'
-            ]);
-
-        if (!$isAdmin) {
-            $query->where('work_university_id', $uniId);
-        }
-
-        $search = trim($request->get('search', ''));
-        if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('application_no', 'like', "%{$search}%")
-                  ->orWhere('work_faculty', 'like', "%{$search}%")
-                  ->orWhere('work_department', 'like', "%{$search}%")
-                  ->orWhereHas('candidate', function ($cq) use ($search) {
-                      $cq->where('full_name', 'like', "%{$search}%")
-                        ->orWhere('national_id', 'like', "%{$search}%");
-                  })
-                  ->orWhereHas('decisions', function ($dq) use ($search) {
-                      $dq->where('decision_no', 'like', "%{$search}%");
-                  });
-            });
-        }
-
-        $trackFilter = $request->get('track', 'all');
-        if ($trackFilter && $trackFilter !== 'all') {
-            if ($trackFilter === 'phd') {
-                $query->where(function ($q) {
-                    $q->where('request_type', 'like', '%دكتور%')->orWhere('request_type', 'like', '%دكتورة%');
-                });
-            } elseif ($trackFilter === 'master-theo') {
-                $query->where('request_type', 'like', '%ماجستير%')->where('request_type', 'like', '%نظري%');
-            } elseif ($trackFilter === 'master-app') {
-                $query->where('request_type', 'like', '%ماجستير%')->where('request_type', 'like', '%تطبيقي%');
-            } elseif ($trackFilter === 'faculty') {
-                $query->where(function ($q) {
-                    $q->where('request_type', 'like', '%سماح%')->orWhere('request_type', 'like', '%تدريس%');
-                });
-            } elseif ($trackFilter === 'rejected') {
-                $query->whereIn('status', ['مرفوض', 9, '9', 10, '10']);
-            }
-        }
-
-        $yearFilter = $request->get('year');
-        if ($yearFilter) {
-            $query->whereYear('updated_at', $yearFilter);
-        }
-
+        $query = $this->buildUniversityArchiveQuery($request, $user, $isAdmin);
         $archivedApplications = $query->latest('updated_at')->paginate(15)->withQueryString();
 
         $baseCountQuery = Application::where(function ($q) {
@@ -873,6 +851,23 @@ class DashboardController extends Controller
             'rejected'    => (clone $baseCountQuery)->whereIn('status', ['مرفوض', 9, '9', 10, '10'])->count(),
         ];
 
+        $decisionYears = (clone $baseCountQuery)
+            ->with('latestDecision')
+            ->get(['id', 'updated_at'])
+            ->toBase()
+            ->map(function ($a) {
+                $dt = $a->latestDecision?->decision_date ?? $a->updated_at;
+                return $dt ? (int) \Carbon\Carbon::parse($dt)->format('Y') : (int) date('Y');
+            });
+
+        $years = $decisionYears
+            ->merge(range((int) date('Y'), 2020))
+            ->unique()
+            ->sortDesc()
+            ->values();
+
+        $universitiesGrouped = LookupUniversity::archiveFilterGrouped();
+
         $notificationsQuery = ApplicationMessage::where('sender_id', '!=', $user->id)->where('is_read', false);
         if (!$isAdmin) {
             $notificationsQuery->whereHas('application', fn($q) => $q->where('work_university_id', $uniId));
@@ -888,12 +883,210 @@ class DashboardController extends Controller
             'search',
             'trackFilter',
             'yearFilter',
+            'universityFilter',
+            'universitiesGrouped',
+            'years',
             'universityName',
             'notifications',
             'draftsCount',
             'approvedCount',
             'user'
         ));
+    }
+
+    /**
+     * بناء استعلام الأرشيف المشترك بين شاشة العرض والتصدير إلى Excel
+     */
+    private function buildUniversityArchiveQuery(Request $request, $user, bool $isAdmin)
+    {
+        $uniId = $user->university_id;
+
+        $query = Application::where(function ($q) {
+                $q->whereIn('status', ['تم الصدور', 8, '8', 'موافقة'])
+                  ->orWhereHas('decisions');
+            })
+            ->with([
+                'candidate',
+                'workUniversity',
+                'decisions',
+                'latestDecision',
+                'educations.level',
+                'educations.country',
+                'educations.university',
+                'educations.attachments.attachmentType'
+            ]);
+
+        if (!$isAdmin) {
+            $query->where('work_university_id', $uniId);
+        }
+
+        $search = trim((string) $request->get('search', ''));
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('application_no', 'like', "%{$search}%")
+                  ->orWhere('work_faculty', 'like', "%{$search}%")
+                  ->orWhere('work_department', 'like', "%{$search}%")
+                  ->orWhereHas('candidate', function ($cq) use ($search) {
+                      $cq->where('full_name', 'like', "%{$search}%")
+                        ->orWhere('national_id', 'like', "%{$search}%");
+                  })
+                  ->orWhereHas('decisions', function ($dq) use ($search) {
+                      $dq->where('decision_no', 'like', "%{$search}%");
+                  });
+            });
+        }
+
+        $trackFilter = (string) $request->get('track', 'all');
+        if ($trackFilter !== '' && $trackFilter !== 'all') {
+            if ($trackFilter === 'phd') {
+                $query->where(function ($q) {
+                    $q->where('request_type', 'like', '%دكتور%')->orWhere('request_type', 'like', '%دكتورة%');
+                });
+            } elseif ($trackFilter === 'master-theo') {
+                $query->where('request_type', 'like', '%ماجستير%')->where('request_type', 'like', '%نظري%');
+            } elseif ($trackFilter === 'master-app') {
+                $query->where('request_type', 'like', '%ماجستير%')->where('request_type', 'like', '%تطبيقي%');
+            } elseif ($trackFilter === 'faculty') {
+                $query->where(function ($q) {
+                    $q->where('request_type', 'like', '%سماح%')->orWhere('request_type', 'like', '%تدريس%');
+                });
+            } elseif ($trackFilter === 'rejected') {
+                $query->whereIn('status', ['مرفوض', 9, '9', 10, '10']);
+            }
+        }
+
+        $yearFilter = trim((string) $request->get('year', ''));
+        if ($yearFilter !== '' && $yearFilter !== 'all') {
+            $yearInt = (int) $yearFilter;
+            $query->where(function ($yq) use ($yearInt) {
+                $yq->whereHas('decisions', fn ($dq) => $dq->whereYear('decision_date', $yearInt))
+                   ->orWhere(function ($fb) use ($yearInt) {
+                       $fb->whereDoesntHave('decisions', fn ($dq) => $dq->whereNotNull('decision_date'))
+                          ->whereYear('updated_at', $yearInt);
+                   });
+            });
+        }
+
+        $universityFilter = $request->integer('university_id');
+        if ($universityFilter > 0) {
+            $query->where(function ($uq) use ($universityFilter) {
+                $uq->where('work_university_id', $universityFilter)
+                   ->orWhereHas('educations', fn ($eq) => $eq->where('university_id', $universityFilter));
+            });
+        }
+
+        return $query;
+    }
+
+    /**
+     * تصدير أرشيف الجامعات إلى ملف Excel متوافق مع اللغة العربية حسب الفلاتر والسنوات المحددة
+     */
+    public function exportArchiveExcel(Request $request)
+    {
+        $user = Auth::user();
+        $isAdmin = $user && $user->role && $user->role->name === 'admin';
+        if (!$isAdmin && !$user?->university_id) {
+            abort(403, 'غير مصرح بالوصول إلى الأرشيف.');
+        }
+
+        $applications = $this->buildUniversityArchiveQuery($request, $user, $isAdmin)
+            ->latest('updated_at')
+            ->get();
+
+        $yearFilter = trim((string) $request->get('year', ''));
+        $yearLabel = ($yearFilter !== '' && $yearFilter !== 'all') ? ('_' . (int) $yearFilter) : '_جميع_السنوات';
+        $filename = 'أرشيف_الجامعة' . $yearLabel . '_' . date('Y-m-d') . '.xls';
+        $themeAccent = SiteSetting::themeMode() === SiteSetting::SITE_THEME_GREEN ? '#094239' : '#18263d';
+        $themeGold = SiteSetting::themeMode() === SiteSetting::SITE_THEME_GREEN ? '#b9a779' : '#b8964c';
+        $universityName = $user->university ? $user->university->name : ($isAdmin ? 'كافة الجامعات' : 'الجامعة');
+
+        $safeCell = static function ($value): string {
+            $str = (string) ($value ?? '');
+            if ($str !== '' && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+                $str = "'" . $str;
+            }
+            return e($str);
+        };
+
+        $headers = [
+            'Content-Type'        => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Pragma'              => 'no-cache',
+            'Cache-Control'       => 'must-revalidate, post-check=0, pre-check=0',
+            'Expires'             => '0',
+        ];
+
+        return response()->stream(function () use ($applications, $yearFilter, $themeAccent, $themeGold, $universityName, $safeCell) {
+            $sheetTitle = ($yearFilter !== '' && $yearFilter !== 'all')
+                ? ('كشف قرارات عام ' . (int) $yearFilter)
+                : 'سجل الأرشيف الشامل لجميع السنوات';
+
+            echo "\xEF\xBB\xBF";
+            echo '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">';
+            echo '<head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">';
+            echo '<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>';
+            echo '<x:Name>أرشيف القرارات</x:Name>';
+            echo '<x:WorksheetOptions><x:DisplayRightToLeft/></x:WorksheetOptions>';
+            echo '</x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->';
+            echo '<style>';
+            echo 'body { font-family: "Segoe UI", Tahoma, Arial, sans-serif; direction: rtl; text-align: right; }';
+            echo 'table { border-collapse: collapse; direction: rtl; width: 100%; }';
+            echo 'th { background-color: ' . $themeAccent . '; color: #ffffff; font-weight: bold; border: 1px solid ' . $themeGold . '; padding: 10px 12px; font-size: 13px; text-align: right; }';
+            echo 'td { border: 1px solid #cbd5e1; padding: 8px 10px; font-size: 12px; vertical-align: middle; text-align: right; }';
+            echo 'tr:nth-child(even) td { background-color: #f8fafc; }';
+            echo '</style></head><body dir="rtl">';
+            echo '<h3 style="color:' . $themeAccent . '; margin-bottom: 4px;">الجمهورية العربية السورية - مجلس التعليم العالي</h3>';
+            echo '<h4 style="color:' . $themeGold . '; margin-top: 0; margin-bottom: 6px;">أرشيف القرارات الأكاديمية — ' . e($universityName) . ' (' . e($sheetTitle) . ')</h4>';
+            echo '<p style="color:#475569; font-size:12px; margin-bottom: 12px;">تاريخ التصدير: ' . date('Y-m-d') . ' | عدد السجلات: ' . $applications->count() . '</p>';
+            echo '<table border="1"><thead><tr>';
+            echo '<th style="text-align:center;">رقم المعاملة</th>';
+            echo '<th>اسم المرشح</th>';
+            echo '<th style="text-align:center;">الرقم الوطني</th>';
+            echo '<th>المسار الأكاديمي</th>';
+            echo '<th>الجامعة الطالبة</th>';
+            echo '<th>الكلية والقسم</th>';
+            echo '<th>جامعة التخرج</th>';
+            echo '<th style="text-align:center;">رقم القرار</th>';
+            echo '<th style="text-align:center;">تاريخ القرار</th>';
+            echo '<th style="text-align:center;">رقم قرار الأهلية</th>';
+            echo '<th style="text-align:center;">تاريخ قرار الأهلية</th>';
+            echo '<th style="text-align:center;">العام</th>';
+            echo '<th>الحالة النهائية</th>';
+            echo '</tr></thead><tbody>';
+
+            foreach ($applications as $app) {
+                $cand = $app->candidate;
+                $dec = $app->latestDecision ?? $app->decisions->first();
+                $isRejected = in_array($app->status, ['مرفوض', 9, '9', 10, '10'], true) || in_array($app->status, ['9', '10']);
+                $rawDate = $dec?->decision_date ?? $app->updated_at ?? $app->created_at;
+                $dateStr = $rawDate ? \Carbon\Carbon::parse($rawDate)->format('Y-m-d') : '—';
+                $yearStr = $rawDate ? \Carbon\Carbon::parse($rawDate)->format('Y') : '—';
+                $gradUni = $app->educations
+                    ->sortByDesc('id')
+                    ->map(fn ($e) => $e->university?->name ?? $e->university_other)
+                    ->filter()
+                    ->first() ?: '—';
+                $facultyDept = trim(($app->work_faculty ?? '') . ($app->work_department ? ' - ' . $app->work_department : '')) ?: '—';
+
+                echo '<tr>';
+                echo '<td style="mso-number-format:\'\\@\'; text-align:center;">' . $safeCell($app->application_no ?? ('APP-' . $app->id)) . '</td>';
+                echo '<td style="font-weight:bold;">' . $safeCell($cand?->full_name ?? 'غير محدد') . '</td>';
+                echo '<td style="mso-number-format:\'\\@\'; text-align:center;">' . $safeCell($cand?->national_id ?? $cand?->id_number ?? '—') . '</td>';
+                echo '<td>' . $safeCell($app->request_type ?? 'غير محدد') . '</td>';
+                echo '<td>' . $safeCell($app->workUniversity?->name ?? '—') . '</td>';
+                echo '<td>' . $safeCell($facultyDept) . '</td>';
+                echo '<td>' . $safeCell($gradUni) . '</td>';
+                echo '<td style="mso-number-format:\'\\@\'; text-align:center;">' . $safeCell($dec?->decision_no ?? '—') . '</td>';
+                echo '<td style="text-align:center;">' . $safeCell($dateStr) . '</td>';
+                echo '<td style="mso-number-format:\'\\@\'; text-align:center;">' . $safeCell($dec?->eligibility_decision_no ?? '—') . '</td>';
+                echo '<td style="text-align:center;">' . $safeCell($dec?->eligibility_decision_date ? \Carbon\Carbon::parse($dec->eligibility_decision_date)->format('Y-m-d') : '—') . '</td>';
+                echo '<td style="text-align:center;">' . $safeCell($yearStr) . '</td>';
+                echo '<td>' . ($isRejected ? 'عدم موافقة (مرفوض)' : 'معتمد (تم الصدور)') . '</td>';
+                echo '</tr>';
+            }
+
+            echo '</tbody></table></body></html>';
+        }, 200, $headers);
     }
 }
 

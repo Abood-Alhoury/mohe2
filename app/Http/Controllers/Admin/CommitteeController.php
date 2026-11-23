@@ -69,9 +69,10 @@ class CommitteeController extends Controller
         if ($isForeignDoctorate) {
             if ($action === 'approved_to_scientific_production' || $action === 'scientific_production') {
                 $application->update([
-                    'status'              => 'بانتظار لجنة إنتاج علمي',
-                    'committee_track'     => 'scientific_production',
-                    'rejection_reason'    => null,
+                    'status'                         => 'بانتظار لجنة إنتاج علمي',
+                    'committee_track'                => 'scientific_production',
+                    'scientific_production_substatus' => 'awaiting_committee',
+                    'rejection_reason'               => null,
                 ]);
 
                 $application->notifyUniversityOfStatusChange('بانتظار لجنة إنتاج علمي');

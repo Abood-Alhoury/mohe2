@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-mohe-theme="{{ \App\Models\SiteSetting::themeMode() }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="البوابة الإلكترونية الرسمية للجامعات الخاصة لتقديم ومتابعة معاملات تعادل الشهادات — مجلس التعليم العالي">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'بوابة الخدمات الإلكترونية للجامعات') - مجلس التعليم العالي</title>
     
@@ -10,22 +11,18 @@
     <link rel="icon" type="image/jpeg" href="{{ asset('assets/logo.jpg') }}">
     <link rel="shortcut icon" type="image/jpeg" href="{{ asset('assets/logo.jpg') }}">
     
-    <!-- Google Fonts: Traditional Arabic / Amiri / Noto Naskh Arabic Fallback -->
+    <!-- Google Fonts: IBM Plex Sans Arabic (UI) + Amiri / Noto Naskh Arabic (Reports) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <!-- Bootstrap 5 RTL CSS -->
+    <!-- Bootstrap 5 RTL CSS (Single unified UI framework) -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.rtl.min.css">
     <!-- FontAwesome 6 -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
-    
-    <!-- Vite CSS/JS (Tailwind CSS v4 & custom design tokens) -->
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <!-- Custom MoHE Theme CSS -->
-    <link rel="stylesheet" href="{{ asset('assets/css/mohe.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/mohe.css') }}?v={{ filemtime(public_path('assets/css/mohe.css')) }}">
 
     <!-- Alpine.js -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
@@ -106,16 +103,16 @@
             width: 28px;
             height: 28px;
             border-radius: 50%;
-            background: rgba(14, 30, 56, 0.92);
+            background: var(--mohe-primary);
             backdrop-filter: blur(8px);
             -webkit-backdrop-filter: blur(8px);
-            border: 1.5px solid #c59b27;
-            color: #f5d77f;
+            border: 1.5px solid var(--heritage-gold);
+            color: var(--heritage-gold-light);
             display: flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
-            box-shadow: 0 4px 12px rgba(14, 30, 56, 0.25), 0 0 10px rgba(197, 155, 39, 0.2);
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2), 0 0 10px rgba(184, 150, 76, 0.18);
             z-index: 105;
             transition: all 0.25s ease;
             outline: none !important;
@@ -123,7 +120,7 @@
 
         .sidebar-pill-toggle:hover {
             transform: scale(1.15);
-            background: #0e1e38;
+            background: var(--mohe-primary);
             box-shadow: 0 4px 16px rgba(197, 155, 39, 0.45);
             color: #ffffff;
         }
@@ -158,7 +155,7 @@
             width: 58px;
             height: 58px;
             border-radius: 16px;
-            background: linear-gradient(135deg, #0e1e38 0%, #1a365d 100%);
+            background: var(--mohe-header-bg);
             border: 2px solid #c59b27;
             box-shadow: 0 0 0 3px rgba(197, 155, 39, 0.18), 0 0 18px rgba(197, 155, 39, 0.3);
             display: flex;
@@ -220,7 +217,7 @@
         .uni-username {
             font-size: 0.95rem;
             font-weight: 800;
-            color: #0e1e38;
+            color: var(--mohe-primary);
             margin: 0 0 2px;
             letter-spacing: -0.2px;
             white-space: nowrap;
@@ -238,14 +235,14 @@
             text-overflow: ellipsis;
         }
 
-        /* Verified Badge */
+        /* شارة حالة الحساب المعتمدة */
         .uni-status-tag {
             display: inline-flex;
             align-items: center;
             gap: 5px;
-            background: rgba(16, 185, 129, 0.1);
-            color: #047857;
-            border: 1px solid rgba(16, 185, 129, 0.25);
+            background: var(--mohe-tint-bg-strong);
+            color: var(--mohe-primary);
+            border: 1px solid var(--mohe-tint-border);
             border-radius: 12px;
             padding: 2px 10px;
             font-size: 0.7rem;
@@ -309,12 +306,8 @@
         }
 
         /* Active State */
-        .nav-item-link.active {
-            background: rgba(14, 30, 56, 0.04) !important;
-        }
-
         .nav-item-link.active .nav-text {
-            color: #0e1e38;
+            color: var(--mohe-primary);
             font-weight: 800;
         }
 
@@ -324,141 +317,92 @@
             right: 0;
             top: 50%;
             transform: translateY(-50%);
-            width: 4px;
-            height: 24px;
-            background: #c59b27;
+            width: 3px;
+            height: 22px;
+            background: var(--heritage-gold);
             border-radius: 4px 0 0 4px;
-            box-shadow: 0 0 10px rgba(197, 155, 39, 0.65);
         }
 
-        /* Micro-Interactions on Hover */
         .nav-item-link:hover {
-            transform: translateX(-4px);
-            background: rgba(14, 30, 56, 0.03);
+            background: var(--mohe-tint-bg);
         }
 
         .nav-item-link:hover .nav-text {
-            color: #0e1e38;
+            color: var(--mohe-primary);
         }
 
-        .modern-cyber-sidebar:not(.expanded) .nav-item-link:hover {
-            transform: scale(1.06);
-        }
-
-        /* Squircle Icon Base */
+        /* أيقونات القائمة الجانبية بنمط موحد (أبيض مع تحديد ناعم ولون السمة النشط) */
         .nav-icon-squircle {
-            width: 42px;
-            height: 42px;
-            border-radius: 12px;
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.15rem;
+            font-size: 0.98rem;
             flex-shrink: 0;
-            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+            transition: all 0.16s ease;
+            background: #ffffff !important;
+            color: #475569 !important;
+            border: 1px solid #e2e8f0 !important;
+        }
+
+        .nav-icon-squircle.icon-navy,
+        .nav-icon-squircle.icon-emerald,
+        .nav-icon-squircle.icon-amber,
+        .nav-icon-squircle.icon-sky,
+        .nav-icon-squircle.icon-rose,
+        .nav-icon-squircle.icon-cyan,
+        .nav-icon-squircle.icon-gold {
+            background: #ffffff !important;
+            color: #475569 !important;
+            border: 1px solid #e2e8f0 !important;
         }
 
         .nav-item-link:hover .nav-icon-squircle {
-            transform: scale(1.08);
+            background: var(--mohe-tint-bg-strong) !important;
+            border-color: var(--mohe-tint-border) !important;
+            color: var(--mohe-primary) !important;
         }
 
-        /* Squircle Color Themes */
-        /* 1. Dashboard: Navy & Gold */
-        .nav-icon-squircle.icon-navy {
-            background: linear-gradient(135deg, #0e1e38 0%, #1e3a68 100%);
-            color: #f5d77f;
-            box-shadow: 0 3px 10px rgba(14, 30, 56, 0.22);
-        }
-        .nav-item-link:hover .icon-navy {
-            box-shadow: 0 4px 15px rgba(197, 155, 39, 0.35);
+        .nav-item-link.active {
+            background: var(--mohe-tint-bg-strong) !important;
         }
 
-        /* 2. New Application: Emerald */
-        .nav-icon-squircle.icon-emerald {
-            background: linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(16, 185, 129, 0.24) 100%);
-            color: #059669;
-            border: 1px solid rgba(16, 185, 129, 0.25);
-        }
-        .nav-item-link:hover .icon-emerald {
-            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.35);
+        .nav-item-link.active .nav-icon-squircle {
+            background: var(--mohe-primary) !important;
+            border-color: var(--mohe-primary) !important;
+            color: var(--heritage-gold-light) !important;
         }
 
-        /* 3. Saved Drafts: Amber */
-        .nav-icon-squircle.icon-amber {
-            background: linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(245, 158, 11, 0.24) 100%);
-            color: #d97706;
-            border: 1px solid rgba(245, 158, 11, 0.25);
-        }
-        .nav-item-link:hover .icon-amber {
-            box-shadow: 0 4px 15px rgba(245, 158, 11, 0.35);
+        .nav-item-link.active .nav-text {
+            color: var(--mohe-primary) !important;
+            font-weight: 700;
         }
 
-        /* 4. Messages & Notifications: Sky */
-        .nav-icon-squircle.icon-sky {
-            background: linear-gradient(135deg, rgba(2, 132, 199, 0.12) 0%, rgba(2, 132, 199, 0.24) 100%);
-            color: #0284c7;
-            border: 1px solid rgba(2, 132, 199, 0.25);
-        }
-        .nav-item-link:hover .icon-sky {
-            box-shadow: 0 4px 15px rgba(2, 132, 199, 0.35);
-        }
-
-        /* 5. Required Documents: Rose */
-        .nav-icon-squircle.icon-rose {
-            background: linear-gradient(135deg, rgba(244, 63, 94, 0.12) 0%, rgba(244, 63, 94, 0.24) 100%);
-            color: #e11d48;
-            border: 1px solid rgba(244, 63, 94, 0.25);
-        }
-        .nav-item-link:hover .icon-rose {
-            box-shadow: 0 4px 15px rgba(244, 63, 94, 0.35);
-        }
-
-        /* 6. Support: Cyan */
-        .nav-icon-squircle.icon-cyan {
-            background: linear-gradient(135deg, rgba(6, 182, 212, 0.12) 0%, rgba(6, 182, 212, 0.24) 100%);
-            color: #0891b2;
-            border: 1px solid rgba(6, 182, 212, 0.25);
-        }
-        .nav-item-link:hover .icon-cyan {
-            box-shadow: 0 4px 15px rgba(6, 182, 212, 0.35);
-        }
-
-        /* 7. Archive: Gold */
-        .nav-icon-squircle.icon-gold {
-            background: linear-gradient(135deg, rgba(197, 155, 39, 0.15) 0%, rgba(197, 155, 39, 0.28) 100%);
-            color: #b48518;
-            border: 1px solid rgba(197, 155, 39, 0.35);
-        }
-        .nav-item-link:hover .icon-gold {
-            box-shadow: 0 4px 15px rgba(197, 155, 39, 0.35);
-        }
-
-        /* Counter Badges */
+        /* شارات العدّادات */
         .nav-counter-badge {
             padding: 2px 7px;
             border-radius: 10px;
             font-size: 0.7rem;
             font-weight: 700;
             line-height: 1.2;
+            background: var(--mohe-tint-bg-strong);
+            color: var(--mohe-primary);
+            border: 1px solid var(--mohe-tint-border);
         }
 
         .nav-counter-badge.danger {
-            background: #ef4444;
-            color: #ffffff;
-            box-shadow: 0 2px 6px rgba(239, 68, 68, 0.35);
+            background: #fef2f2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
         }
 
-        .nav-counter-badge.emerald {
-            background: #10b981;
-            color: #ffffff;
-            box-shadow: 0 2px 6px rgba(16, 185, 129, 0.35);
-        }
-
+        .nav-counter-badge.emerald,
         .nav-counter-badge.amber {
-            background: #f59e0b;
-            color: #ffffff;
-            box-shadow: 0 2px 6px rgba(245, 158, 11, 0.35);
+            background: var(--mohe-tint-bg-strong);
+            color: var(--mohe-primary);
+            border: 1px solid var(--mohe-tint-border);
         }
 
         .modern-cyber-sidebar:not(.expanded) .nav-counter-badge {
@@ -472,7 +416,7 @@
 
     @stack('styles')
 </head>
-<body class="bg-[#F9F9FF]" x-data="{ isExpanded: localStorage.getItem('sidebar_expanded') === 'true' }" x-init="$watch('isExpanded', val => localStorage.setItem('sidebar_expanded', val))">
+<body class="mohe-app-body" x-data="{ isExpanded: localStorage.getItem('sidebar_expanded') === 'true' }" x-init="$watch('isExpanded', val => localStorage.setItem('sidebar_expanded', val))">
 
     <!-- 1. TOP INSTITUTIONAL HEADER BANNER -->
     <header class="mohe-header">
@@ -673,7 +617,7 @@
 
                     if (file.size > maxBytes) {
                         const fileSizeMB = (file.size / (1024 * 1024)).toFixed(2);
-                        alert('⚠️ عذراً! حجم الملف المرفق (' + fileSizeMB + ' ميغابايت) يتجاوز الحد الأقصى المسموح به (' + maxLimitMB + ' ميغابايت).\nيرجى اختيار ملف بحجم أصغر لضمان عدم امتلاء السيرفر.');
+                        alert('عذراً، حجم الملف المرفق (' + fileSizeMB + ' ميغابايت) يتجاوز الحد الأقصى المسموح به (' + maxLimitMB + ' ميغابايت).\nيرجى اختيار ملف بحجم أصغر.');
                         e.target.value = '';
                     }
                 }
@@ -740,8 +684,22 @@
                                     const colCount = table.querySelectorAll('thead th').length || 7;
                                     emptyMsg = document.createElement('tr');
                                     emptyMsg.className = 'client-search-empty-row';
-                                    emptyMsg.innerHTML = `<td colspan="${colCount}" class="text-center py-4 text-muted fs-7">لم يتم العثور على أي نتائج مطابقة لعبارة البحث: <strong>"${term}"</strong>.</td>`;
+
+                                    const td = document.createElement('td');
+                                    td.colSpan = colCount;
+                                    td.className = 'text-center py-4 text-muted fs-7';
+                                    td.appendChild(document.createTextNode('لم يتم العثور على أي نتائج مطابقة لعبارة البحث: '));
+
+                                    const strong = document.createElement('strong');
+                                    strong.textContent = `"${term}"`;
+                                    td.appendChild(strong);
+                                    td.appendChild(document.createTextNode('.'));
+
+                                    emptyMsg.appendChild(td);
                                     tbody.appendChild(emptyMsg);
+                                } else {
+                                    const strong = emptyMsg.querySelector('strong');
+                                    if (strong) strong.textContent = `"${term}"`;
                                 }
                             } else if (emptyMsg) {
                                 emptyMsg.remove();

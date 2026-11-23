@@ -55,13 +55,12 @@
 <div class="card-academic-table">
     <div class="table-header-slab">
         <div class="d-flex align-items-center gap-2">
-            <i class="fa-solid fa-list-alt text-primary fs-5" style="color: #1A2A44 !important;"></i>
-            <h2 class="h5 fw-bold mb-0" style="color: #1A2A44;">أحدث طلبات معادلة الشهادات المقدمة للمجلس</h2>
+            <i class="fa-solid fa-list-alt fs-5" style="color: var(--mohe-primary) !important;"></i>
+            <h2 class="h5 fw-bold mb-0" style="color: var(--mohe-primary);">أحدث طلبات معادلة الشهادات المقدمة للمجلس</h2>
         </div>
         <div>
-            <a href="{{ route('admin.applications.index') }}" class="btn-solid-navy">
-                <i class="fa-solid fa-eye"></i>
-                <span>استعراض كافة الطلبات</span>
+            <a href="{{ route('admin.applications.index') }}" class="mohe-icon-btn mohe-icon-navy" title="استعراض كافة الطلبات" aria-label="استعراض كافة الطلبات">
+                <i class="fa-solid fa-list-check"></i>
             </a>
         </div>
     </div>
@@ -77,7 +76,7 @@
                     <th>الكلية والفرع</th>
                     <th class="text-center">حالة الطلب</th>
                     <th>تاريخ التقديم</th>
-                    <th class="text-center" style="width: 200px;">الإجراءات</th>
+                    <th class="text-center" style="width: 110px;">الإجراءات</th>
                 </tr>
             </thead>
             <tbody>
@@ -87,35 +86,29 @@
                     <td>
                         <span class="badge-academic-tag">{{ $app->request_type ?? 'تعادل' }}</span>
                     </td>
-                    <td class="fw-bold" style="color: #1d4ed8;">
+                    <td class="fw-bold" style="color: var(--mohe-primary);">
                         {{ $app->candidate->full_name ?? 'غ/م' }}
                     </td>
                     <td>{{ $app->workUniversity->name ?? 'جامعة غير محددة' }}</td>
                     <td>{{ $app->work_faculty ?? 'غ/م' }}</td>
                     <td class="text-center">
-                        @if($app->status == 'تحت التدقيق الأولي' || $app->status == 'قيد الدراسة')
-                            <span class="fw-bold" style="color: #2563eb;">تحت التدقيق الأولي</span>
-                        @elseif($app->status == 'بانتظار الوثائق')
-                            <span class="fw-bold" style="color: #ea580c;">بانتظار الوثائق</span>
-                        @elseif($app->status == 'تم الصدور' || $app->status == 'موافقة')
-                            <span class="fw-bold" style="color: #16a34a;">تم الصدور</span>
-                        @elseif($app->status == 'معلق')
-                            <span class="fw-bold" style="color: #d97706;">معلق</span>
+                        @if($app->status == 'تم الصدور' || $app->status == 'موافقة')
+                            <span class="badge-status badge-approved">تم الصدور</span>
+                        @elseif($app->status == 'بانتظار الوثائق' || $app->status == 'معلق')
+                            <span class="badge-status badge-paper">{{ $app->status }}</span>
                         @elseif($app->status == 'مرفوض')
-                            <span class="fw-bold" style="color: #dc2626;">مرفوض</span>
+                            <span class="badge-status badge-rejected">عدم موافقة</span>
                         @else
-                            <span class="fw-bold" style="color: #2563eb;">{{ $app->status }}</span>
+                            <span class="badge-status badge-study">{{ $app->status }}</span>
                         @endif
                     </td>
                     <td class="text-muted" style="font-size: 0.88rem;">{{ $app->created_at ? $app->created_at->format('d/m/Y') : 'غ/م' }}</td>
                     <td class="text-center">
                         <div class="d-flex align-items-center justify-content-center gap-2">
-                            <a href="{{ route('admin.reports.show', $app->id) }}" class="btn-outline-navy" title="عرض مذكرة العرض">
-                                <span>Select</span>
+                            <a href="{{ route('admin.reports.show', $app->id) }}" class="mohe-icon-btn mohe-icon-navy" title="عرض مذكرة العرض" aria-label="عرض مذكرة العرض">
                                 <i class="fa-solid fa-file-invoice"></i>
                             </a>
-                            <a href="{{ route('admin.applications.edit', $app->id) }}" class="btn-outline-gold" title="تعديل البيانات">
-                                <span>Edit</span>
+                            <a href="{{ route('admin.applications.edit', $app->id) }}" class="mohe-icon-btn mohe-icon-gold" title="تعديل البيانات" aria-label="تعديل البيانات">
                                 <i class="fa-solid fa-pen-to-square"></i>
                             </a>
                         </div>

@@ -5,17 +5,12 @@
 @push('styles')
 <style>
     :root {
-        --imperial-navy: #0e1e38;
-        --imperial-navy-dark: #081224;
-        --heritage-gold: #c59b27;
-        --heritage-gold-light: #f5d77f;
-        --heritage-gold-glow: rgba(197, 155, 39, 0.25);
-        --emerald: #10b981;
-        --emerald-bg: #ecfdf5;
-        --bg-page: #f1f5f9;
+        --emerald: var(--mohe-primary);
+        --emerald-bg: var(--mohe-tint-bg);
+        --bg-page: #f5f7fa;
         --surface-card: #ffffff;
         --border-subtle: #e2e8f0;
-        --text-dark: #0f172a;
+        --text-dark: #1e293b;
         --text-muted: #64748b;
     }
 
@@ -49,17 +44,17 @@
     }
 
     .candidate-avatar {
-        width: 48px;
-        height: 48px;
-        background: #e0f2fe;
-        color: #0369a1;
-        border-radius: 12px;
+        width: 44px;
+        height: 44px;
+        background: #f1f5f9;
+        color: var(--mohe-primary);
+        border-radius: 10px;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 20px;
+        font-size: 18px;
         font-weight: 800;
-        border: 1.5px solid #bae6fd;
+        border: 1px solid #cbd5e1;
         flex-shrink: 0;
     }
 
@@ -92,12 +87,12 @@
     }
 
     .chip-status-pill {
-        background: #ecfdf5;
-        color: #059669;
-        border: 1px solid #a7f3d0;
+        background: #edf1f7;
+        color: var(--mohe-primary);
+        border: 1px solid #cbd5e1;
         padding: 2px 10px;
-        border-radius: 20px;
-        font-weight: 800;
+        border-radius: 999px;
+        font-weight: 700;
         font-size: 0.76rem;
     }
 
@@ -374,15 +369,16 @@
     }
 
     .pdf-icon-sq {
-        width: 38px;
-        height: 38px;
-        background: #fee2e2;
-        color: #dc2626;
+        width: 36px;
+        height: 36px;
+        background: #f8fafc;
+        color: #991b1b;
+        border: 1px solid #e2e8f0;
         border-radius: 8px;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 18px;
+        font-size: 16px;
         flex-shrink: 0;
     }
 
@@ -402,13 +398,13 @@
     }
 
     .btn-quick-preview {
-        padding: 6px 12px;
+        padding: 5px 10px;
         background: #f8fafc;
-        border: 1px solid var(--border-subtle);
+        border: 1px solid #cbd5e1;
         border-radius: 6px;
-        font-size: 0.78rem;
-        font-weight: 800;
-        color: #0284c7;
+        font-size: 0.76rem;
+        font-weight: 700;
+        color: var(--mohe-primary);
         cursor: pointer;
         display: inline-flex;
         align-items: center;
@@ -419,9 +415,9 @@
     }
 
     .btn-quick-preview:hover {
-        background: #0284c7;
+        background: var(--mohe-primary);
         color: white;
-        border-color: #0284c7;
+        border-color: var(--mohe-primary);
     }
 </style>
 @endpush
@@ -457,19 +453,19 @@
                     <div class="meta-chips-row">
                         <span class="chip-badge">{{ $application->application_no }}</span>
                         <span>•</span>
-                        <span><i class="fa-solid fa-graduation-cap text-primary"></i> {{ $application->request_type }}</span>
+                        <span><i class="fa-solid fa-graduation-cap" style="color: #475569;"></i> {{ $application->request_type }}</span>
                         <span>•</span>
-                        <span><i class="fa-solid fa-building-columns text-secondary"></i> {{ $application->workUniversity->name ?? 'غير محددة' }}</span>
+                        <span><i class="fa-solid fa-building-columns" style="color: #475569;"></i> {{ $application->workUniversity->name ?? 'غير محددة' }}</span>
                     </div>
                 </div>
             </div>
 
             <div class="dossier-actions">
-                <a href="{{ route('admin.applications.index') }}" class="btn-act">
-                    <i class="fa-solid fa-arrow-right"></i> عودة لجدول الطلبات
+                <a href="{{ route('admin.applications.index') }}" class="mohe-icon-btn" title="عودة لجدول الطلبات" aria-label="عودة لجدول الطلبات">
+                    <i class="fa-solid fa-arrow-right"></i>
                 </a>
-                <a href="#section-5" class="btn-act" style="border-color: var(--heritage-gold); color: var(--imperial-navy);">
-                    <i class="fa-solid fa-folder-closed" style="color: var(--heritage-gold);"></i> المرفقات ({{ $allAtts->count() }})
+                <a href="#section-5" class="mohe-icon-btn mohe-icon-gold" title="المرفقات ({{ $allAtts->count() }})" aria-label="المرفقات">
+                    <i class="fa-solid fa-folder-closed"></i>
                 </a>
             </div>
         </div>
@@ -686,9 +682,9 @@
 
                 <div class="section-header">
                     <div class="section-title">
-                        <i class="fa-solid fa-book-bookmark" style="color: #0284c7;"></i>
+                        <i class="fa-solid fa-book-bookmark" style="color: var(--mohe-primary);"></i>
                         {{ $isDocApp ? 'مؤهل سابق / داعم (درجة الماجستير)' : '3. المؤهل العلمي والدرجة المعالجة (درجة الماجستير)' }}
-                        <span style="font-size: 0.74rem; background: #e0f2fe; color: #0284c7; padding: 2px 8px; border-radius: 4px; font-weight: bold;">
+                        <span style="font-size: 0.74rem; background: var(--mohe-tint-bg); color: var(--mohe-primary); padding: 2px 8px; border-radius: 4px; font-weight: bold;">
                             {{ $isDocApp ? 'مؤهل سابق' : 'المؤهل الحالي المطلوب' }}
                         </span>
                     </div>

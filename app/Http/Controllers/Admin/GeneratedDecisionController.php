@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use App\Models\Application;
 use App\Models\ApplicationDecision;
 use App\Models\ApplicationMessage;
+use App\Models\SiteSetting;
 use Carbon\Carbon;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Storage;
@@ -516,10 +517,13 @@ class GeneratedDecisionController extends Controller
             'baUni'                   => $baUni,
             'teachingDept'            => $teachingDept,
             'finalTeachingSpec'       => $finalTeachingSpec,
-            'customArticle'           => $request->input('custom_article', null),
-            'customSignerDirector'    => $request->input('signer_director', null),
-            'customSignerSecretary'   => $request->input('signer_secretary', null),
-            'customSignerMinister'    => $request->input('signer_minister', null),
+            'customArticle'              => $this->sanitizeArticleHtml($request->input('custom_article', null)),
+            'customSignerDirector'       => $request->input('signer_director', null),
+            'customSignerSecretary'      => $request->input('signer_secretary', null),
+            'customSignerMinister'       => $request->input('signer_minister', null),
+            'customSignerHigherMinister' => $request->input('signer_higher_minister', null),
+            'officials'                  => SiteSetting::officials(),
+            'decisionFont'               => SiteSetting::decisionFontConfig(),
         ];
     }
 
@@ -538,7 +542,7 @@ class GeneratedDecisionController extends Controller
 
         if (in_array($application->status, ['مسودة', 'بانتظار الوثائق'])) {
             return redirect()->route('admin.applications.index')
-                ->with('error', '⚠️ توليد القرار غير متاح للطلبات المسودة أو التي بانتظار استكمال الوثائق.');
+                ->with('error', 'توليد القرار غير متاح للطلبات المسودة أو التي بانتظار استكمال الوثائق.');
         }
 
         $isSingleDecisionType = $data['isFacultyPermission'] || $data['isApplied'] || $data['isResearchCenter'];
@@ -546,7 +550,7 @@ class GeneratedDecisionController extends Controller
         if (!$isSingleDecisionType && $data['docType'] === 'eligibility') {
             if (!in_array($application->status, ['بانتظار إصدار القرار', 'بانتظار صدور القرار', 'تم الصدور'])) {
                 return redirect()->route('admin.applications.index')
-                    ->with('error', '⚠️ قرار الأهلية متاح فقط للطلبات التي حالتها (بانتظار إصدار القرار) بعد اجتياز المقابلة بنجاح.');
+                    ->with('error', 'قرار الأهلية متاح فقط للطلبات التي حالتها (بانتظار إصدار القرار) بعد اجتياز المقابلة بنجاح.');
             }
         }
 
@@ -607,7 +611,7 @@ class GeneratedDecisionController extends Controller
         ApplicationMessage::create([
             'application_id' => $application->id,
             'sender_id' => Auth::id() ?? 1,
-            'message' => "📜 [إشعار رسمي - صدور قرار التعادل]: تم صدور واعتماد قرار معادلة الشهادة العلمية رسمياً برقم ({$decisionNo}) للطلب رقم (#{$application->application_no}) للمرشح ({$data['candidateName']}). يمكنك الاطلاع على نص القرار وتحميله أصولاً.",
+            'message' => "[إشعار رسمي - صدور قرار التعادل]: تم صدور واعتماد قرار معادلة الشهادة العلمية رسمياً برقم ({$decisionNo}) للطلب رقم (#{$application->application_no}) للمرشح ({$data['candidateName']}). يمكنك الاطلاع على نص القرار وتحميله أصولاً.",
             'is_read' => false,
         ]);
 
@@ -733,5 +737,24 @@ class GeneratedDecisionController extends Controller
         }
 
         return $fullName . ' ' . $fatherName;
+    }
+
+    /**
+     * تنقية نص المادة المعدل يدوياً والإبقاء على وسوم التنسيق الآمنة فقط.
+     */
+    private function sanitizeArticleHtml(?string $html): ?string
+    {
+        if ($html === null || trim($html) === '') {
+            return null;
+        }
+
+        // حذف وسوم السكربت والوسائط قبل تصفية الوسوم المسموحة
+        $cleaned = preg_replace('#<(script|style|iframe|object|embed)\b[^>]*>.*?</\1>#is', '', $html);
+        $cleaned = strip_tags($cleaned ?? '', '<strong><b><em><i><u><br><p><span><div>');
+        // إزالة أي معالجات أحداث أو روابط javascript: داخل السمات المتبقية
+        $cleaned = preg_replace('/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $cleaned);
+        $cleaned = preg_replace('/javascript\s*:/i', '', $cleaned);
+
+        return $cleaned;
     }
 }

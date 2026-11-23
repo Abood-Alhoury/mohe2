@@ -4,87 +4,82 @@
 
 @push('styles')
 <style>
+    .committee-scope,
     :root {
-        --imperial-navy: #0e1e38;
-        --imperial-navy-dark: #081224;
-        --heritage-gold: #c59b27;
-        --heritage-gold-light: #f5d77f;
-        --heritage-gold-glow: rgba(197, 155, 39, 0.25);
-        --emerald: #10b981;
-        --emerald-bg: #ecfdf5;
-        --rose: #ef4444;
+        --emerald: var(--mohe-primary);
+        --emerald-bg: var(--mohe-tint-bg);
+        --rose: #991b1b;
         --rose-bg: #fef2f2;
-        --sky: #0284c7;
-        --sky-bg: #f0f9ff;
-        --amber: #f59e0b;
-        --amber-bg: #fffbeb;
-        --bg-page: #f1f5f9;
+        --sky: var(--mohe-primary);
+        --sky-bg: var(--mohe-tint-bg);
+        --amber: #6e531b;
+        --amber-bg: #f7f3ea;
+        --bg-page: #f5f7fa;
         --surface-card: #ffffff;
         --border-subtle: #e2e8f0;
-        --text-dark: #0f172a;
+        --text-dark: #1e293b;
         --text-muted: #64748b;
     }
 
     /* Hero Session Card */
     .committee-hero-card {
-        background: white;
-        border-radius: 14px;
-        padding: 22px 28px;
+        background: #ffffff;
+        border-radius: 12px;
+        padding: 16px 22px;
         border: 1px solid var(--border-subtle);
-        box-shadow: 0 4px 18px rgba(0,0,0,0.02);
-        border-right: 5px solid var(--heritage-gold);
+        box-shadow: 0 1px 3px rgba(15, 27, 45, 0.04);
+        border-right: 4px solid var(--imperial-navy);
         display: flex;
         align-items: center;
         justify-content: space-between;
-        margin-bottom: 20px;
+        margin-bottom: 16px;
         flex-wrap: wrap;
-        gap: 16px;
+        gap: 14px;
     }
 
     .hero-left-cluster {
         display: flex;
         align-items: center;
-        gap: 18px;
+        gap: 14px;
     }
 
     .committee-badge-icon {
-        width: 58px;
-        height: 58px;
-        border-radius: 14px;
-        background: #fffbeb;
-        border: 1.5px solid #fde68a;
-        color: #d97706;
+        width: 46px;
+        height: 46px;
+        border-radius: 10px;
+        background: #f1f5f9;
+        border: 1px solid #cbd5e1;
+        color: var(--imperial-navy);
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 26px;
-        box-shadow: 0 4px 12px rgba(217, 119, 6, 0.1);
+        font-size: 20px;
         flex-shrink: 0;
     }
 
     .hero-texts h2 {
-        font-size: 1.25rem;
-        font-weight: 900;
+        font-size: 1.1rem;
+        font-weight: 800;
         color: var(--imperial-navy);
         display: flex;
         align-items: center;
         gap: 10px;
-        margin-bottom: 4px;
+        margin-bottom: 3px;
         flex-wrap: wrap;
     }
 
     .session-status-tag {
-        background: #ecfdf5;
-        color: #059669;
-        border: 1px solid #a7f3d0;
-        padding: 3px 12px;
-        border-radius: 20px;
-        font-size: 0.76rem;
-        font-weight: 800;
+        background: #f8fafc;
+        color: #475569;
+        border: 1px solid #cbd5e1;
+        padding: 2px 10px;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 700;
     }
 
     .hero-texts p {
-        font-size: 0.86rem;
+        font-size: 0.82rem;
         color: var(--text-muted);
         margin-bottom: 0;
     }
@@ -92,23 +87,23 @@
     .hero-actions-cluster {
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 8px;
         flex-wrap: wrap;
     }
 
     .btn-session-act {
-        padding: 9px 18px;
+        padding: 7px 14px;
         border-radius: 8px;
-        font-size: 0.88rem;
+        font-size: 0.82rem;
         font-weight: 700;
-        border: 1.5px solid var(--border-subtle);
-        background: white;
+        border: 1px solid var(--border-subtle);
+        background: #ffffff;
         color: var(--text-dark);
         cursor: pointer;
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        transition: all 0.2s;
+        transition: all 0.16s ease;
         text-decoration: none;
     }
 
@@ -184,56 +179,59 @@
         flex-shrink: 0;
     }
 
-    /* SMART RULE NOTICE (EXECUTIVE BANNER) */
+    /* SMART RULE NOTICE (RESTRAINED GOVERNMENT NOTICE BAR) */
     .rule-matrix-banner {
-        background: linear-gradient(135deg, #0e1e38 0%, #17335d 100%);
-        border-radius: 12px;
-        padding: 16px 22px;
-        color: white;
-        margin-bottom: 22px;
+        background: #ffffff;
+        border-radius: 10px;
+        padding: 12px 18px;
+        color: var(--text-dark);
+        margin-bottom: 16px;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        border: 1px solid rgba(197, 155, 39, 0.3);
+        border: 1px solid var(--border-subtle);
+        border-right: 4px solid var(--imperial-navy);
         flex-wrap: wrap;
-        gap: 14px;
+        gap: 12px;
     }
 
     .rule-texts {
         display: flex;
         align-items: center;
-        gap: 14px;
+        gap: 12px;
     }
 
     .rule-texts i {
-        font-size: 24px;
-        color: var(--heritage-gold-light);
+        font-size: 18px;
+        color: var(--heritage-gold);
     }
 
     .rule-texts div strong {
-        font-size: 0.92rem;
+        font-size: 0.86rem;
+        color: var(--imperial-navy);
         display: block;
-        margin-bottom: 2px;
+        margin-bottom: 1px;
     }
 
     .rule-texts div span {
-        font-size: 0.78rem;
-        color: #cbd5e1;
+        font-size: 0.76rem;
+        color: var(--text-muted);
     }
 
     .rule-badges-cluster {
         display: flex;
-        gap: 8px;
+        gap: 6px;
         flex-wrap: wrap;
     }
 
     .rule-chip {
-        background: rgba(255,255,255,0.1);
-        border: 1px solid rgba(255,255,255,0.15);
-        padding: 5px 12px;
-        border-radius: 20px;
-        font-size: 0.78rem;
-        font-weight: 700;
+        background: #f8fafc;
+        border: 1px solid #cbd5e1;
+        color: #1e293b;
+        padding: 4px 10px;
+        border-radius: 6px;
+        font-size: 0.75rem;
+        font-weight: 600;
         white-space: nowrap;
     }
 
@@ -362,18 +360,17 @@
     }
 
     .empty-icon-halo {
-        width: 90px;
-        height: 90px;
+        width: 72px;
+        height: 72px;
         border-radius: 50%;
-        background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
-        border: 2px dashed #93c5fd;
+        background: #f8fafc;
+        border: 1.5px dashed #cbd5e1;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 38px;
-        color: #1d4ed8;
-        margin: 0 auto 20px;
-        box-shadow: 0 10px 25px rgba(29, 78, 216, 0.1);
+        font-size: 28px;
+        color: var(--imperial-navy);
+        margin: 0 auto 16px;
     }
 
     .empty-committee-state h3 {
@@ -404,18 +401,18 @@
             <div class="hero-texts">
                 <h2>
                     شؤون وقرارات اللجنة العامة لمعادلة الشهادات
-                    <span class="session-status-tag"><i class="fa-solid fa-circle-dot"></i> الجلسة الحالية لعام {{ date('Y') }}</span>
+                    <span class="session-status-tag">الجلسة الحالية لعام {{ date('Y') }}</span>
                 </h2>
                 <p>استعراض ودراسة المعاملات المحالة للجنة العامة، وتثبيت التوصيات والقرارات الوزارية النهائية أصولاً.</p>
             </div>
         </div>
 
         <div class="hero-actions-cluster">
-            <button type="button" class="btn-session-act" onclick="window.print()">
-                <i class="fa-solid fa-print text-secondary"></i> طباعة جدول الأعمال
+            <button type="button" class="mohe-icon-btn" onclick="window.print()" title="طباعة جدول الأعمال" aria-label="طباعة جدول الأعمال">
+                <i class="fa-solid fa-print"></i>
             </button>
-            <a href="{{ route('admin.archive.index') }}" class="btn-session-act btn-confirm-all text-decoration-none">
-                <i class="fa-solid fa-box-archive"></i> أرشيف الجلسات والقرارات
+            <a href="{{ route('admin.archive.index') }}" class="mohe-icon-btn mohe-icon-gold" title="أرشيف الجلسات والقرارات" aria-label="أرشيف الجلسات والقرارات">
+                <i class="fa-solid fa-box-archive"></i>
             </a>
         </div>
     </section>
@@ -425,9 +422,9 @@
         <div class="kpi-card">
             <div class="kpi-data">
                 <span>المعاملات المدرجة بالجلسة</span>
-                <strong id="kpi-total">{{ $totalCount ?? $committeeApps->count() }}</strong>
+                <strong style="color: var(--imperial-navy);" id="kpi-total">{{ $totalCount ?? $committeeApps->count() }}</strong>
             </div>
-            <div class="kpi-icon-box" style="background: #eff6ff; color: #1d4ed8;">
+            <div class="kpi-icon-box" style="background: #f1f5f9; color: var(--imperial-navy); border: 1px solid #e2e8f0;">
                 <i class="fa-solid fa-folder-tree"></i>
             </div>
         </div>
@@ -437,7 +434,7 @@
                 <span>بانتظار البت والتصويت</span>
                 <strong style="color: var(--amber);" id="kpi-pending">{{ $pendingCount ?? $committeeApps->count() }}</strong>
             </div>
-            <div class="kpi-icon-box" style="background: var(--amber-bg); color: var(--amber);">
+            <div class="kpi-icon-box" style="background: var(--amber-bg); color: var(--amber); border: 1px solid #dfd1b1;">
                 <i class="fa-solid fa-hourglass-half"></i>
             </div>
         </div>
@@ -445,9 +442,9 @@
         <div class="kpi-card">
             <div class="kpi-data">
                 <span>تمت الموافقة والاعتماد</span>
-                <strong style="color: var(--emerald);" id="kpi-approved">{{ $approvedCount ?? 0 }}</strong>
+                <strong style="color: var(--imperial-navy);" id="kpi-approved">{{ $approvedCount ?? 0 }}</strong>
             </div>
-            <div class="kpi-icon-box" style="background: var(--emerald-bg); color: var(--emerald);">
+            <div class="kpi-icon-box" style="background: #f1f5f9; color: var(--imperial-navy); border: 1px solid #e2e8f0;">
                 <i class="fa-solid fa-circle-check"></i>
             </div>
         </div>
@@ -457,7 +454,7 @@
                 <span>تعديل مسار / عدم موافقة</span>
                 <strong style="color: var(--rose);" id="kpi-rejected">{{ $rejectedCount ?? 0 }}</strong>
             </div>
-            <div class="kpi-icon-box" style="background: var(--rose-bg); color: var(--rose);">
+            <div class="kpi-icon-box" style="background: var(--rose-bg); color: var(--rose); border: 1px solid #fecaca;">
                 <i class="fa-solid fa-triangle-exclamation"></i>
             </div>
         </div>
@@ -473,15 +470,9 @@
             </div>
         </div>
         <div class="rule-badges-cluster">
-            <span class="rule-chip" style="background: rgba(2, 132, 199, 0.25); border-color: #38bdf8;">
-                📘 الماجستير الخارجي النظري: (مقبول نظري / تكليف تطبيقي / مرفوض)
-            </span>
-            <span class="rule-chip" style="background: rgba(13, 148, 136, 0.25); border-color: #2dd4bf;">
-                🛠️ الماجستير التطبيقي: (مقبول تطبيقي / مرفوض)
-            </span>
-            <span class="rule-chip" style="background: rgba(168, 85, 247, 0.25); border-color: #c084fc;">
-                🔬 الدكتوراه الخارجية: (إحالة للإنتاج العلمي / مرفوض)
-            </span>
+            <span class="rule-chip">الماجستير الخارجي النظري: (مقبول نظري / تكليف تطبيقي / مرفوض)</span>
+            <span class="rule-chip">الماجستير التطبيقي: (مقبول تطبيقي / مرفوض)</span>
+            <span class="rule-chip">الدكتوراه الخارجية: (إحالة للإنتاج العلمي / مرفوض)</span>
         </div>
     </section>
 
@@ -539,19 +530,19 @@
                         </td>
                         <td>
                             @if($isForeignDoctorate)
-                                <span style="background: #fdf4ff; color: #9333ea; border: 1px solid #f0abfc; padding: 3px 8px; border-radius: 4px; font-weight: 700; font-size: 0.78rem;">
-                                    <i class="fa-solid fa-graduation-cap"></i> دكتوراه خارجية
+                                <span style="background: #f7f3ea; color: #6e531b; border: 1px solid #dfd1b1; padding: 3px 8px; border-radius: 5px; font-weight: 700; font-size: 0.78rem;">
+                                    دكتوراه خارجية
                                 </span>
                             @elseif($isTheoretical)
-                                <span style="background: #f0f9ff; color: #0284c7; border: 1px solid #bae6fd; padding: 3px 8px; border-radius: 4px; font-weight: 700; font-size: 0.78rem;">
-                                    <i class="fa-solid fa-globe"></i> ماجستير خارجي - نظري
+                                <span style="background: #f1f5f9; color: var(--mohe-primary); border: 1px solid #cbd5e1; padding: 3px 8px; border-radius: 5px; font-weight: 700; font-size: 0.78rem;">
+                                    ماجستير خارجي - نظري
                                 </span>
                             @elseif($isApplied)
-                                <span style="background: #f0fdfa; color: #0d9488; border: 1px solid #99f6e4; padding: 3px 8px; border-radius: 4px; font-weight: 700; font-size: 0.78rem;">
-                                    <i class="fa-solid fa-screwdriver-wrench"></i> ماجستير خارجي - تطبيقي
+                                <span style="background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; padding: 3px 8px; border-radius: 5px; font-weight: 700; font-size: 0.78rem;">
+                                    ماجستير خارجي - تطبيقي
                                 </span>
                             @else
-                                <span style="background: #f8fafc; color: #475569; border: 1px solid #e2e8f0; padding: 3px 8px; border-radius: 4px; font-weight: 700; font-size: 0.78rem;">
+                                <span style="background: #f8fafc; color: #475569; border: 1px solid #e2e8f0; padding: 3px 8px; border-radius: 5px; font-weight: 700; font-size: 0.78rem;">
                                     {{ $app->request_type ?? 'تعادل شهادة' }}
                                 </span>
                             @endif
@@ -569,30 +560,30 @@
                         </td>
                         <td>
                             <strong>{{ optional($lastEd->level)->name ?? 'مؤهل جامعي' }}</strong>
-                            <span style="display: block; font-size: 0.75rem; color: #0284c7;">{{ $grantingUni }} ({{ $grantingCountry }})</span>
+                            <span style="display: block; font-size: 0.75rem; color: var(--text-muted);">{{ $grantingUni }} ({{ $grantingCountry }})</span>
                         </td>
                         <td>
                             @if($isForeignDoctorate || $isForeignMaster)
-                                <button type="button" class="btn btn-sm btn-solid-navy px-3 py-1.5 fw-bold shadow-xs d-inline-flex align-items-center gap-1.5" data-bs-toggle="modal" data-bs-target="#decisionModal-{{ $app->id }}" style="background: var(--imperial-navy); color: white; border-radius: 8px; font-size: 0.82rem;">
+                                <button type="button" class="btn btn-sm fw-bold d-inline-flex align-items-center gap-1.5" data-bs-toggle="modal" data-bs-target="#decisionModal-{{ $app->id }}" style="background: var(--imperial-navy); color: #ffffff; border-radius: 7px; font-size: 0.8rem; padding: 5px 12px;" title="اتخاذ القرار والبت">
                                     <i class="fa-solid fa-gavel" style="color: var(--heritage-gold-light);"></i>
-                                    <span>اتخاذ القرار والبت</span>
+                                    <span>اتخاذ القرار</span>
                                 </button>
                             @else
-                                <form action="{{ route('admin.committee.decide', $app->id) }}" method="POST" class="d-flex gap-1.5 align-items-center">
+                                <form action="{{ route('admin.committee.decide', $app->id) }}" method="POST" class="d-flex gap-1.5 align-items-center justify-content-start">
                                     @csrf
                                     @method('PATCH')
-                                    <button type="submit" name="decision" value="موافقة" class="btn btn-sm fw-bold px-2.5 py-1 text-white d-inline-flex align-items-center gap-1" style="background: #059669; border-radius: 6px; font-size: 0.78rem;" onclick="return confirm('إقرار موافقة اللجنة العامة على المعاملة؟');">
-                                        <i class="fa-solid fa-circle-check"></i> موافقة
+                                    <button type="submit" name="decision" value="موافقة" class="mohe-icon-btn mohe-icon-navy" title="اعتماد موافقة اللجنة العامة" aria-label="موافقة" onclick="return confirm('إقرار موافقة اللجنة العامة على المعاملة؟');">
+                                        <i class="fa-solid fa-check"></i>
                                     </button>
-                                    <button type="button" class="btn btn-sm fw-bold px-2.5 py-1 text-white d-inline-flex align-items-center gap-1" style="background: #dc2626; border-radius: 6px; font-size: 0.78rem;" data-bs-toggle="modal" data-bs-target="#decisionModal-{{ $app->id }}">
-                                        <i class="fa-solid fa-circle-xmark"></i> رفض
+                                    <button type="button" class="mohe-icon-btn mohe-icon-danger" title="رفض / عدم موافقة" aria-label="رفض" data-bs-toggle="modal" data-bs-target="#decisionModal-{{ $app->id }}">
+                                        <i class="fa-solid fa-xmark"></i>
                                     </button>
                                 </form>
                             @endif
                         </td>
                         <td style="text-align: center;">
-                            <a href="{{ route('admin.reports.show', $app->id) }}" class="btn-session-act" style="padding: 6px 12px; border-radius: 6px;" title="معاينة إضبارة ومذكرة المعاملة">
-                                <i class="fa-solid fa-eye text-primary"></i>
+                            <a href="{{ route('admin.reports.show', $app->id) }}" class="mohe-icon-btn" title="معاينة إضبارة ومذكرة المعاملة" aria-label="معاينة الإضبارة">
+                                <i class="fa-solid fa-eye"></i>
                             </a>
                         </td>
                     </tr>
@@ -612,8 +603,8 @@
                 أو لم تقم أمانة المجلس بتحويل طلبات جديدة لهذه الجلسة حتى الآن.
             </p>
             <div style="display: flex; gap: 10px; justify-content: center;">
-                <a href="{{ route('admin.archive.index') }}" class="btn-session-act">
-                    <i class="fa-solid fa-clock-rotate-left"></i> مراجعة أرشيف الجلسات والقرارات السابقة
+                <a href="{{ route('admin.archive.index') }}" class="mohe-icon-btn mohe-icon-gold" title="مراجعة أرشيف الجلسات والقرارات السابقة" aria-label="أرشيف الجلسات والقرارات">
+                    <i class="fa-solid fa-box-archive"></i>
                 </a>
             </div>
         </div>
@@ -659,35 +650,35 @@
                             <option value="" disabled selected>-- اختر القرار من القائمة --</option>
                             
                             @if($isForeignDoctorate)
-                                <option value="approved_to_scientific_production" class="text-success fw-bold">
-                                    ✔ 1. موافقة وإحالة إلى لجنة الإنتاج العلمي (← إنتاج علمي)
+                                <option value="approved_to_scientific_production" class="fw-bold" style="color: var(--mohe-primary);">
+                                    1. موافقة وإحالة إلى لجنة الإنتاج العلمي (إنتاج علمي)
                                 </option>
                                 <option value="rejected" class="text-danger fw-bold">
-                                    ✖ 2. عدم موافقة / رفض التعادل
+                                    2. عدم موافقة / رفض التعادل
                                 </option>
                             @elseif($isTheoretical)
-                                <option value="approved_theoretical" class="text-success fw-bold">
-                                    ✔ 1. قبول (مسار نظري - اعتماد خبرة سنتين فأكثر ← بانتظار المقابلة)
+                                <option value="approved_theoretical" class="fw-bold" style="color: var(--mohe-primary);">
+                                    1. قبول (مسار نظري - اعتماد خبرة سنتين فأكثر -> بانتظار المقابلة)
                                 </option>
-                                <option value="approved_applied" class="text-primary fw-bold">
-                                    🔄 2. تكليف وتخفيض لتطبيقي (عضو هيئة فنية ← بانتظار إصدار القرار مباشرة)
+                                <option value="approved_applied" class="text-dark fw-bold">
+                                    2. تكليف وتخفيض لتطبيقي (عضو هيئة فنية -> بانتظار إصدار القرار مباشرة)
                                 </option>
                                 <option value="rejected" class="text-danger fw-bold">
-                                    ✖ 3. عدم موافقة (رفض تعادل الشهادة)
+                                    3. عدم موافقة (رفض تعادل الشهادة)
                                 </option>
                             @elseif($isForeignMaster)
-                                <option value="approved_applied" class="text-success fw-bold">
-                                    ✔ 1. قبول (مسار تطبيقي - عضو هيئة فنية ← بانتظار إصدار القرار مباشرة)
+                                <option value="approved_applied" class="fw-bold" style="color: var(--mohe-primary);">
+                                    1. قبول (مسار تطبيقي - عضو هيئة فنية -> بانتظار إصدار القرار مباشرة)
                                 </option>
                                 <option value="rejected" class="text-danger fw-bold">
-                                    ✖ 2. عدم موافقة (رفض تعادل الشهادة)
+                                    2. عدم موافقة (رفض تعادل الشهادة)
                                 </option>
                             @else
-                                <option value="موافقة" class="text-success fw-bold">
-                                    ✔ 1. موافقة اللجنة العامة واعتماد السير بالمعاملة
+                                <option value="موافقة" class="fw-bold" style="color: var(--mohe-primary);">
+                                    1. موافقة اللجنة العامة واعتماد السير بالمعاملة
                                 </option>
                                 <option value="rejected" class="text-danger fw-bold">
-                                    ✖ 2. عدم موافقة / رفض المعاملة
+                                    2. عدم موافقة / رفض المعاملة
                                 </option>
                             @endif
                         </select>

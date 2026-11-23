@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\View;
 use App\Models\ApplicationMessage;
@@ -21,6 +24,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        RateLimiter::for('login', function (Request $request) {
+            $email = mb_strtolower((string) $request->input('email', ''));
+
+            return Limit::perMinutes(5, 5)->by($email . '|' . $request->ip());
+        });
+
         // Share unread notifications with Admin Layout
         View::composer('layouts.admin', function ($view) {
             if (auth()->check()) {

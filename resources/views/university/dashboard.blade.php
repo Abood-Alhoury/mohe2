@@ -5,64 +5,50 @@
 @push('styles')
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-    :root {
-        --primary-navy: #091322;
-        --secondary-navy: #0e1e38;
-        --accent-gold: #c59b27;
-        --accent-gold-light: #f5d77f;
-        --accent-gold-glow: rgba(197, 155, 39, 0.25);
-        --emerald-accent: #10b981;
-        --emerald-glow: rgba(16, 185, 129, 0.2);
-        --bg-page: #f1f5f9;
+    .dashboard-bento-wrapper {
+        --emerald-accent: var(--mohe-primary);
+        --emerald-glow: var(--mohe-tint-bg-strong);
+        --bg-page: #f5f7fa;
         --surface-card: #ffffff;
         --border-subtle: #e2e8f0;
         --text-main: #0f172a;
         --text-muted: #64748b;
-    }
-
-    .dashboard-bento-wrapper {
         font-family: 'Tajawal', sans-serif;
     }
 
-    /* HERO BENTO BANNER */
+    /* شريط الترحيب الرسمي بتدرجات فاتحة وشفافة متناسقة مع السمة */
     .hero-bento-card {
-        background: linear-gradient(135deg, var(--secondary-navy) 0%, #13284c 100%);
-        border-radius: 16px;
-        padding: 24px 30px;
-        color: white;
+        background: var(--mohe-banner-bg);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border-radius: 14px;
+        padding: 22px 28px;
+        color: var(--mohe-primary);
         display: flex;
         align-items: center;
         justify-content: space-between;
         position: relative;
         overflow: hidden;
-        box-shadow: 0 8px 30px rgba(14, 30, 56, 0.12);
-        border: 1px solid rgba(255,255,255,0.08);
+        box-shadow: 0 2px 10px rgba(15, 27, 45, 0.04);
+        border: 1px solid var(--mohe-tint-border);
+        border-top: 3px solid var(--heritage-gold);
         margin-bottom: 22px;
-    }
-
-    .hero-bento-card::before {
-        content: '';
-        position: absolute;
-        top: -50px;
-        left: -50px;
-        width: 200px;
-        height: 200px;
-        background: radial-gradient(circle, rgba(197,155,39,0.15) 0%, transparent 70%);
-        border-radius: 50%;
+        flex-wrap: wrap;
+        gap: 16px;
     }
 
     .hero-welcome-text h2 {
-        font-size: 1.5rem;
+        font-size: 1.4rem;
         font-weight: 800;
         display: flex;
         align-items: center;
         gap: 12px;
         margin-bottom: 6px;
-        color: #ffffff;
+        color: var(--mohe-primary);
     }
 
     .hero-welcome-text p {
-        color: #94a3b8;
+        color: #475569;
         font-size: 0.9rem;
         margin-bottom: 0;
     }
@@ -71,24 +57,23 @@
         display: inline-flex;
         align-items: center;
         gap: 10px;
-        background: linear-gradient(135deg, var(--accent-gold) 0%, #aa841d 100%);
-        color: #0b1526 !important;
-        font-weight: 800;
-        font-size: 0.95rem;
-        padding: 12px 24px;
+        background: var(--mohe-primary);
+        color: #ffffff !important;
+        font-weight: 700;
+        font-size: 0.92rem;
+        padding: 11px 22px;
         border-radius: 10px;
-        border: none;
+        border: 1px solid var(--mohe-primary);
         cursor: pointer;
-        box-shadow: 0 4px 15px var(--accent-gold-glow);
-        transition: all 0.25s ease;
+        transition: all 0.2s ease;
         text-decoration: none;
         white-space: nowrap;
     }
 
     .hero-cta-btn:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 25px rgba(197, 155, 39, 0.4);
-        color: #0b1526 !important;
+        background: var(--mohe-primary-dark);
+        border-color: var(--mohe-primary-dark);
+        color: #ffffff !important;
     }
 
     /* 3. METRIC KPI CARDS (BENTO STYLE) */
@@ -326,9 +311,9 @@
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        background: rgba(2, 132, 199, 0.1);
-        color: #0284c7;
-        border: 1px solid rgba(2, 132, 199, 0.3);
+        background: var(--mohe-tint-bg-strong);
+        color: var(--mohe-primary);
+        border: 1px solid var(--mohe-tint-border);
         padding: 4px 12px;
         border-radius: 20px;
         font-size: 0.82rem;
@@ -391,7 +376,7 @@
         height: 36px;
         border-radius: 8px;
         background: linear-gradient(135deg, var(--accent-gold) 0%, #a07812 100%);
-        color: #0e1e38 !important;
+        color: var(--mohe-primary) !important;
         border: none;
         display: flex;
         align-items: center;
@@ -406,7 +391,7 @@
     .btn-stamp-action:hover {
         transform: scale(1.08);
         box-shadow: 0 4px 14px rgba(197, 155, 39, 0.4);
-        color: #0e1e38 !important;
+        color: var(--mohe-primary) !important;
     }
 
     .btn-soft-action {
@@ -449,22 +434,22 @@
 
     <!-- Yellow Card Alert Notice -->
     @if(isset($user) && $user->card_status === 'yellow_card')
-    <div class="alert border-0 shadow-sm d-flex align-items-center mb-4 p-3" role="alert" style="background-color: #fef3c7; color: #92400e; border-right: 4px solid var(--accent-gold) !important; border-radius: 12px;">
-        <i class="fa-solid fa-circle-exclamation fs-3 me-3 text-warning"></i>
+    <div class="alert border-0 shadow-sm d-flex align-items-center mb-4 p-3" role="alert" style="background-color: #f7f3ea; color: #6e531b; border-right: 4px solid var(--heritage-gold) !important; border-radius: 10px;">
+        <i class="fa-solid fa-circle-exclamation fs-4 me-3" style="color: var(--heritage-gold-dark);"></i>
         <div>
-            <h6 class="alert-heading fw-bold mb-1 text-warning">⚠️ تنبيه رسمي: حساب الجامعة لديه بطاقة صفراء مؤقتة</h6>
+            <h6 class="alert-heading fw-bold mb-1" style="color: #6e531b;">تنبيه رسمي: حساب الجامعة لديه بطاقة صفراء مؤقتة</h6>
             <p class="mb-0 small">يمكنك مواصلة تقديم ومتابعة الطلبات، ولكن يرجى استكمال النواقص المطلوبة والتواصل مع إدارة التعادل لرفع التجميد الجزئي.</p>
         </div>
     </div>
     @endif
 
-    <!-- 1. HERO BENTO WELCOME BANNER -->
+    <!-- شريط الترحيب الرسمي -->
     <section class="hero-bento-card">
         <div class="hero-welcome-text">
             <h2>
-                أهلاً بك، {{ $universityName }}!
-                <span style="font-size: 0.8rem; background: rgba(255,255,255,0.12); padding: 3px 10px; border-radius: 20px; font-weight: 600;">
-                    جلسة معتمدة 2026
+                أهلاً بك، {{ $universityName }}
+                <span style="font-size: 0.78rem; background: rgba(255,255,255,0.88); color: var(--mohe-primary); border: 1px solid var(--mohe-tint-border); padding: 3px 10px; border-radius: 20px; font-weight: 700;">
+                    جلسة معتمدة {{ date('Y') }}
                 </span>
             </h2>
             <p>مرحباً بك في البوابة الإلكترونية المخصصة لتقديم ومتابعة معاملات تعادل الشهادات العلمية والتدريس.</p>
@@ -482,14 +467,14 @@
         </div>
     </section>
 
-    <!-- 2. KPI METRICS (BENTO GRID) -->
+    <!-- مؤشرات الأداء الرئيسية -->
     <section class="kpi-grid">
         <div class="metric-card">
             <div class="metric-data">
                 <span>إجمالي معاملات التعادل</span>
-                <strong>{{ number_format($totalApps) }}</strong>
+                <strong style="color: var(--mohe-primary);">{{ number_format($totalApps) }}</strong>
             </div>
-            <div class="metric-icon-box" style="background: #eff6ff; color: #1d4ed8;">
+            <div class="metric-icon-box" style="background: var(--mohe-tint-bg); color: var(--mohe-primary); border: 1px solid var(--mohe-tint-border);">
                 <i class="fa-solid fa-folder-open"></i>
             </div>
         </div>
@@ -497,9 +482,9 @@
         <div class="metric-card">
             <div class="metric-data">
                 <span>طلبات قيد الدراسة</span>
-                <strong>{{ number_format($underStudyCount) }}</strong>
+                <strong style="color: #6e531b;">{{ number_format($underStudyCount) }}</strong>
             </div>
-            <div class="metric-icon-box" style="background: #fefce8; color: #ca8a04;">
+            <div class="metric-icon-box" style="background: #f7f3ea; color: #6e531b; border: 1px solid #dfd1b1;">
                 <i class="fa-solid fa-hourglass-half"></i>
             </div>
         </div>
@@ -507,19 +492,19 @@
         <div class="metric-card">
             <div class="metric-data">
                 <span>مواضيع اللجنة العامة (معلق)</span>
-                <strong>{{ number_format($suspendedCount) }}</strong>
+                <strong style="color: #475569;">{{ number_format($suspendedCount) }}</strong>
             </div>
-            <div class="metric-icon-box" style="background: #f1f5f9; color: #475569;">
+            <div class="metric-icon-box" style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;">
                 <i class="fa-solid fa-pause"></i>
             </div>
         </div>
 
-        <a href="{{ route('university.archive') }}" class="metric-card" style="border-right: 4px solid var(--emerald-accent); text-decoration: none; color: inherit;" title="الانتقال إلى أرشيف القرارات والمعاملات الصادرة">
+        <a href="{{ route('university.archive') }}" class="metric-card" style="border-right: 4px solid var(--heritage-gold); text-decoration: none; color: inherit;" title="الانتقال إلى أرشيف القرارات والمعاملات الصادرة">
             <div class="metric-data">
                 <span>القرارات الصادرة (الأرشيف)</span>
-                <strong style="color: #059669;">{{ number_format($approvedCount) }}</strong>
+                <strong style="color: var(--mohe-primary);">{{ number_format($approvedCount) }}</strong>
             </div>
-            <div class="metric-icon-box" style="background: var(--emerald-glow); color: var(--emerald-accent);">
+            <div class="metric-icon-box" style="background: var(--mohe-tint-bg-strong); color: var(--mohe-primary); border: 1px solid var(--mohe-tint-border);">
                 <i class="fa-solid fa-stamp"></i>
             </div>
         </a>
@@ -658,14 +643,14 @@
     </div>
 </div>
 
-<!-- Required Papers Modal (Full 6 Categories) -->
+<!-- Required Papers Modal (Unified 5 Categories) -->
 <div class="modal fade" id="requiredPapersModal" tabindex="-1" aria-labelledby="requiredPapersModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-xl">
         <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header text-white" style="background: linear-gradient(135deg, #071526 0%, #152B47 100%); border-bottom: 3.5px solid var(--accent-gold);">
+            <div class="modal-header text-white" style="background: var(--mohe-header-bg); border-bottom: 3px solid var(--accent-gold);">
                 <div class="d-flex align-items-center gap-2">
                     <div class="d-inline-flex align-items-center justify-content-center p-1.5 rounded-circle bg-white shadow-sm" style="border: 2px solid var(--accent-gold); width: 44px; height: 44px;">
-                        <i class="fa-solid fa-folder-open fs-5" style="color: var(--secondary-navy);"></i>
+                        <i class="fa-solid fa-folder-open fs-5" style="color: var(--mohe-primary);"></i>
                     </div>
                     <div>
                         <h6 class="modal-title fw-bold text-white mb-0" id="requiredPapersModalLabel">
@@ -683,32 +668,27 @@
                 <ul class="nav nav-pills nav-fill gap-1 bg-white p-2 rounded shadow-sm border mb-4" id="modalDocTabs" role="tablist">
                     <li class="nav-item" role="presentation">
                         <button class="nav-link active fw-bold py-2 fs-8" id="modal-sy-master-tab" data-bs-toggle="tab" data-bs-target="#modal-sy-master" type="button" role="tab">
-                            🎓 ماجستير سوري
+                            <i class="fa-solid fa-graduation-cap me-1"></i> ماجستير سوري
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
                         <button class="nav-link fw-bold py-2 fs-8" id="modal-foreign-master-tab" data-bs-toggle="tab" data-bs-target="#modal-foreign-master" type="button" role="tab">
-                            🌍 ماجستير خارجي
+                            <i class="fa-solid fa-globe me-1"></i> ماجستير خارجي
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
                         <button class="nav-link fw-bold py-2 fs-8" id="modal-sy-phd-tab" data-bs-toggle="tab" data-bs-target="#modal-sy-phd" type="button" role="tab">
-                            🏛️ دكتوراه سورية
+                            <i class="fa-solid fa-building-columns me-1"></i> دكتوراه سورية
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
                         <button class="nav-link fw-bold py-2 fs-8" id="modal-foreign-phd-tab" data-bs-toggle="tab" data-bs-target="#modal-foreign-phd" type="button" role="tab">
-                            🔬 دكتوراه خارجية وإنتاج
+                            <i class="fa-solid fa-flask me-1"></i> دكتوراه خارجية وإنتاج
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
                         <button class="nav-link fw-bold py-2 fs-8" id="modal-gov-faculty-tab" data-bs-toggle="tab" data-bs-target="#modal-gov-faculty" type="button" role="tab">
-                            👨‍🏫 أعضاء الهيئة التدريسية
-                        </button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link fw-bold py-2 fs-8" id="modal-general-rules-tab" data-bs-toggle="tab" data-bs-target="#modal-general-rules" type="button" role="tab">
-                            ⚠️ التصديقات الخارجية
+                            <i class="fa-solid fa-chalkboard-user me-1"></i> أعضاء الهيئة التدريسية
                         </button>
                     </li>
                 </ul>
@@ -718,10 +698,10 @@
                     
                     <!-- 1. M.Sc Syrian -->
                     <div class="tab-pane fade show active" id="modal-sy-master" role="tabpanel">
-                        <div class="bg-white p-3.5 rounded border shadow-sm" style="border-top: 4px solid var(--secondary-navy) !important;">
+                        <div class="bg-white p-3.5 rounded border shadow-sm" style="border-top: 4px solid var(--mohe-primary) !important;">
                             <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
                                 <h6 class="fw-bold mb-0 text-dark">الوثائق المطلوبة لتعادل درجة الماجستير (جامعة سورية):</h6>
-                                <span class="badge bg-success-subtle text-success fs-8">الرسم: 100,000 ل.س</span>
+                                <span class="badge bg-primary-subtle fs-8">الرسم: 100,000 ل.س</span>
                             </div>
                             <ol class="fs-7 text-dark mb-0 ps-3">
                                 <li class="mb-2">كتاب صادر عن الجامعة يتضمن طلب تقويم درجاته العلمية.</li>
@@ -741,10 +721,10 @@
 
                     <!-- 2. M.Sc Foreign -->
                     <div class="tab-pane fade" id="modal-foreign-master" role="tabpanel">
-                        <div class="bg-white p-3.5 rounded border shadow-sm" style="border-top: 4px solid #0284c7 !important;">
+                        <div class="bg-white p-3.5 rounded border shadow-sm" style="border-top: 4px solid var(--mohe-primary) !important;">
                             <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
                                 <h6 class="fw-bold mb-0 text-dark">الوثائق المطلوبة لتعادل درجة الماجستير (غير سورية - خارجي):</h6>
-                                <span class="badge bg-success-subtle text-success fs-8">الرسم: 100,000 ل.س</span>
+                                <span class="badge bg-primary-subtle fs-8">الرسم: 100,000 ل.س</span>
                             </div>
                             <ol class="fs-7 text-dark mb-0 ps-3">
                                 <li class="mb-2">كتاب صادر عن الجامعة يتضمن طلب تقويم درجاته العلمية.</li>
@@ -768,7 +748,7 @@
                         <div class="bg-white p-3.5 rounded border shadow-sm" style="border-top: 4px solid var(--accent-gold) !important;">
                             <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
                                 <h6 class="fw-bold mb-0 text-dark">الوثائق المطلوبة لتعادل درجة الدكتوراه (جامعة سورية):</h6>
-                                <span class="badge bg-success-subtle text-success fs-8">الرسم: 125,000 ل.س</span>
+                                <span class="badge bg-primary-subtle fs-8">الرسم: 125,000 ل.س</span>
                             </div>
                             <ol class="fs-7 text-dark mb-0 ps-3">
                                 <li class="mb-2">كتاب صادر عن الجامعة يتضمن طلب تقويم درجاته العلمية.</li>
@@ -787,49 +767,38 @@
 
                     <!-- 4. Ph.D Foreign & Scientific Production -->
                     <div class="tab-pane fade" id="modal-foreign-phd" role="tabpanel">
-                        <div class="bg-white p-3.5 rounded border shadow-sm" style="border-top: 4px solid #16a34a !important;">
+                        <div class="bg-white p-3.5 rounded border shadow-sm" style="border-top: 4px solid var(--mohe-primary) !important;">
                             <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
                                 <h6 class="fw-bold mb-0 text-dark">الوثائق المطلوبة (للتعادل وفحص الإنتاج العلمي) للدكتوراه غير السورية:</h6>
-                                <span class="badge bg-success-subtle text-success fs-8">الرسم: 125,000 ل.س</span>
+                                <span class="badge bg-primary-subtle fs-8">الرسم: 125,000 ل.س</span>
                             </div>
-                            <div class="row g-3 fs-7 text-dark">
-                                <div class="col-md-7">
-                                    <strong class="d-block mb-2 text-primary">الوثائق الأكاديمية والشخصية (13 بند):</strong>
-                                    <ol class="ps-3 mb-0">
-                                        <li class="mb-1">كتاب الجامعة لطلب تقويم الدرجة.</li>
-                                        <li class="mb-1">الثانوية السورية مصدقة أصولاً.</li>
-                                        <li class="mb-1">الإجازة الجامعية الأولى مصدقة.</li>
-                                        <li class="mb-1">شهادة الماجستير مصدقة.</li>
-                                        <li class="mb-1">شهادة الدكتوراه مصدقة.</li>
-                                        <li class="mb-1">وثيقة تواريخ التسجيل والمناقشة للدرجتين.</li>
-                                        <li class="mb-1">ملخص باللغة العربية عن الرسالة إلكترونياً.</li>
-                                        <li class="mb-1">شهادة اللغة الإنكليزية + ICDL.</li>
-                                        <li class="mb-1">صور جوازات السفر + الأصل.</li>
-                                        <li class="mb-1">نموذج إثبات الإقامة / حركة الهجرة والجوازات.</li>
-                                        <li class="mb-1">السيرة الذاتية وعنوان الإقامة.</li>
-                                        <li class="mb-1">إيصال رسم التعادل 125,000 ل.س.</li>
-                                        <li class="mb-0">الشهادات الأصلية كافة.</li>
-                                    </ol>
-                                </div>
-                                <div class="col-md-5">
-                                    <div class="p-3 bg-success-subtle rounded border border-success">
-                                        <strong class="d-block mb-2 text-success"><i class="fa-solid fa-book me-1"></i> وثائق فحص الإنتاج العلمي للتعيين بوظيفة مدرس:</strong>
-                                        <ul class="ps-3 mb-0">
-                                            <li class="mb-2"><strong>ثلاث نسخ</strong> عن أطروحة الدكتوراه.</li>
-                                            <li><strong>ثلاث ملخصات</strong> عن الأطروحة باللغة العربية لا يقل كل ملخص عن <strong>(25) صفحة</strong>.</li>
-                                        </ul>
-                                    </div>
-                                </div>
+                            <div class="fs-7 text-dark">
+                                <strong class="d-block mb-2 text-primary">الوثائق الأكاديمية والشخصية (13 بند):</strong>
+                                <ol class="ps-3 mb-0">
+                                    <li class="mb-1">كتاب الجامعة لطلب تقويم الدرجة.</li>
+                                    <li class="mb-1">الثانوية السورية مصدقة أصولاً.</li>
+                                    <li class="mb-1">الإجازة الجامعية الأولى مصدقة.</li>
+                                    <li class="mb-1">شهادة الماجستير مصدقة.</li>
+                                    <li class="mb-1">شهادة الدكتوراه مصدقة.</li>
+                                    <li class="mb-1">وثيقة تواريخ التسجيل والمناقشة للدرجتين.</li>
+                                    <li class="mb-1">ملخص باللغة العربية عن الرسالة إلكترونياً.</li>
+                                    <li class="mb-1">شهادة اللغة الإنكليزية + ICDL.</li>
+                                    <li class="mb-1">صور جوازات السفر + الأصل.</li>
+                                    <li class="mb-1">نموذج إثبات الإقامة / حركة الهجرة والجوازات.</li>
+                                    <li class="mb-1">السيرة الذاتية وعنوان الإقامة.</li>
+                                    <li class="mb-1">إيصال رسم التعادل 125,000 ل.س.</li>
+                                    <li class="mb-0">الشهادات الأصلية كافة.</li>
+                                </ol>
                             </div>
                         </div>
                     </div>
 
                     <!-- 5. Government Faculty -->
                     <div class="tab-pane fade" id="modal-gov-faculty" role="tabpanel">
-                        <div class="bg-white p-3.5 rounded border shadow-sm" style="border-top: 4px solid #d97706 !important;">
+                        <div class="bg-white p-3.5 rounded border shadow-sm" style="border-top: 4px solid var(--accent-gold) !important;">
                             <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
                                 <h6 class="fw-bold mb-0 text-dark">الوثائق المطلوبة لأعضاء الهيئة التدريسية بالجامعات الحكومية:</h6>
-                                <span class="badge bg-success-subtle text-success fs-8">الرسم: 125,000 ل.س</span>
+                                <span class="badge bg-primary-subtle fs-8">الرسم: 125,000 ل.س</span>
                             </div>
                             <ol class="fs-7 text-dark mb-0 ps-3">
                                 <li class="mb-2">كتاب صادر عن الجامعة يتضمن طلب تقويم درجاته العلمية.</li>
@@ -840,25 +809,12 @@
                         </div>
                     </div>
 
-                    <!-- 6. General Rules -->
-                    <div class="tab-pane fade" id="modal-general-rules" role="tabpanel">
-                        <div class="bg-white p-3.5 rounded border shadow-sm" style="border-top: 4px solid #dc2626 !important;">
-                            <h6 class="fw-bold mb-2 text-danger"><i class="fa-solid fa-shield-halved me-1"></i> الشروط القانونية وتصديقات الشهادات غير السورية:</h6>
-                            <ul class="fs-7 text-dark mb-0 ps-3">
-                                <li class="mb-2">تصديق كافة الوثائق والشهادات غير السورية أصولاً من <strong>وزارة الخارجية والمغتربين بالجمهورية العربية السورية</strong>.</li>
-                                <li class="mb-2">الترجمة والتوثيق أصولاً من <strong>وزارة العدل</strong> للشهادات الصادرة بلغة غير العربية.</li>
-                                <li class="mb-2">إرفاق إثبات الإقامة الرسمية الصادر عن مكتب التعادل أو حركة الهجرة والجوازات طيلة فترة الدراسة.</li>
-                                <li class="mb-0">التزام مدير الموارد البشرية بالجامعة بإبراز كافة الشهادات الأصلية للجنة المطابقة.</li>
-                            </ul>
-                        </div>
-                    </div>
-
                 </div>
 
             </div>
             <div class="modal-footer bg-white d-flex justify-content-between align-items-center">
-                <a href="{{ route('university.required_documents') }}" class="btn btn-dark btn-sm fw-bold" style="background-color: var(--secondary-navy);">
-                    <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> فتح الصفحة الكاملة للثبوتيات والطباعة
+                <a href="{{ route('university.required_documents') }}" class="btn btn-mohe-primary btn-sm fw-bold">
+                    <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> فتح الصفحة الكاملة للثبوتيات
                 </a>
                 <button type="button" class="btn btn-secondary btn-sm px-4" data-bs-dismiss="modal">إغلاق النافذة</button>
             </div>

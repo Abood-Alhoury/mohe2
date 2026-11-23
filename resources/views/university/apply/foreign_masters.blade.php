@@ -138,7 +138,7 @@
         font-weight: 600;
         font-size: 0.80rem;
         padding: 11px 10px;
-        border-color: #243b5e !important;
+        border-color: var(--mohe-primary-light) !important;
         border-bottom: 2px solid var(--heritage-gold) !important;
         vertical-align: middle;
         white-space: nowrap;

@@ -49,7 +49,7 @@
 <div class="alert border-0 shadow-sm d-flex align-items-center mb-4 p-3.5" role="alert" style="background-color: var(--warning-container); color: var(--on-warning-container); border-right: 4px solid var(--heritage-gold) !important; border-radius: 4px;">
     <i class="fa-solid fa-triangle-exclamation fs-2 me-3" style="color: var(--warning);"></i>
     <div>
-        <h6 class="fw-bold mb-1" style="color: var(--warning);">⚠️ بانتظار استكمال الوثائق والبيانات</h6>
+        <h6 class="fw-bold mb-1" style="color: var(--warning);"><i class="fa-solid fa-circle-exclamation me-1"></i> بانتظار استكمال الوثائق والبيانات</h6>
         <p class="mb-0 small">طلب التعادل هذا يتطلب استكمال بيانات أو رفع ثبوتيات ومرفقات جديدة. قم بتعديل الحقول أدناه وإرفاق المستندات المطلوبة ثم اضغط على زر (حفظ التعديلات وإرسال للمجلس).</p>
     </div>
 </div>

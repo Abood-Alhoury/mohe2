@@ -3,18 +3,25 @@
         ? public_path('assets/report_logo.png')
         : (file_exists(public_path('report_logo.png')) ? public_path('report_logo.png') : null);
     $wordLogoBase64 = $wordLogoPath ? trim(chunk_split(base64_encode(file_get_contents($wordLogoPath)), 76, "\r\n")) : '';
+
+    $officials = $officials ?? \App\Models\SiteSetting::officials();
+    $decisionFont = $decisionFont ?? \App\Models\SiteSetting::decisionFontConfig();
+    $decFontCss = $decisionFont['css_stack'] ?? "'Noto Naskh Arabic', 'Amiri', 'Traditional Arabic', 'Simplified Arabic', serif";
+    $decGoogleFontUrl = !empty($decisionFont['google_import_url'])
+        ? $decisionFont['google_import_url']
+        : 'https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap';
 @endphp
 @extends('layouts.admin')
 @section('title', 'توليد قرار التعادل الرسمي الموحد - ' . ($candidateName ?? ''))
 
 @push('styles')
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap');
+@import url('{{ $decGoogleFontUrl }}');
 
 /* الخط الرسمي للقرارات الوزارية */
 .decision-paper-wrapper,
 .decision-paper-wrapper * {
-    font-family: 'Noto Naskh Arabic', 'Amiri', 'Traditional Arabic', 'Simplified Arabic', serif !important;
+    font-family: {!! $decFontCss !!} !important;
 }
 
 .decision-paper-wrapper [dir="ltr"],
@@ -75,21 +82,27 @@
                 @endif
             </div>
 
-            <!-- خيارات إظهار / إخفاء التواقيع الثلاثة قبل الطباعة -->
+            <!-- خيارات إظهار / إخفاء التواقيع قبل الطباعة -->
             <div class="d-flex align-items-center flex-wrap gap-2 bg-light px-2.5 py-1.5 rounded border" style="font-size: 0.78rem;">
                 <span class="fw-bold text-dark me-1"><i class="fa-solid fa-signature text-primary me-1"></i> التواقيع:</span>
                 <label class="form-check form-check-inline mb-0 d-inline-flex align-items-center gap-1" style="cursor: pointer;">
                     <input class="form-check-input m-0 sig-toggle-chk" type="checkbox" checked data-target="sig-col-director" onchange="toggleSignerVisibility()">
-                    <span>م. عمار هلال</span>
+                    <span>{{ $officials['director_short'] }}</span>
                 </label>
                 <label class="form-check form-check-inline mb-0 d-inline-flex align-items-center gap-1" style="cursor: pointer;">
                     <input class="form-check-input m-0 sig-toggle-chk" type="checkbox" checked data-target="sig-col-secretary" onchange="toggleSignerVisibility()">
-                    <span>د. علي الجاسم</span>
+                    <span>{{ $officials['secretary_short'] }}</span>
                 </label>
                 <label class="form-check form-check-inline mb-0 d-inline-flex align-items-center gap-1" style="cursor: pointer;">
                     <input class="form-check-input m-0 sig-toggle-chk" type="checkbox" checked data-target="sig-col-minister" onchange="toggleSignerVisibility()">
-                    <span>د. عبد الحميد الخالد</span>
+                    <span>{{ $officials['committee_chair_short'] }}</span>
                 </label>
+                @if(!empty($officials['minister_name']))
+                    <label class="form-check form-check-inline mb-0 d-inline-flex align-items-center gap-1" style="cursor: pointer;">
+                        <input class="form-check-input m-0 sig-toggle-chk" type="checkbox" {{ !empty($officials['show_minister_signature']) ? 'checked' : '' }} data-target="sig-col-higher-minister" onchange="toggleSignerVisibility()">
+                        <span>{{ $officials['minister_short'] }}</span>
+                    </label>
+                @endif
                 <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-1.5" style="font-size: 0.72rem;" onclick="toggleAllSigners(false)" title="إخفاء جميع التواقيع للتوقيع اليدوي">إخفاء الكل</button>
                 <button type="button" class="btn btn-xs btn-outline-primary py-0 px-1.5" style="font-size: 0.72rem;" onclick="toggleAllSigners(true)" title="إظهار جميع التواقيع">الكل</button>
             </div>
@@ -274,6 +287,11 @@ function toggleSignerVisibility() {
         rowMinister.style.display = state['sig-col-minister'] ? '' : 'none';
     }
 
+    const rowHigherMinister = document.getElementById('sig-row-higher-minister');
+    if (rowHigherMinister) {
+        rowHigherMinister.style.display = state['sig-col-higher-minister'] ? '' : 'none';
+    }
+
     const sigContainer = document.querySelector('.signatures-div');
     if (sigContainer) {
         sigContainer.style.display = anyVisible ? 'block' : 'none';
@@ -330,7 +348,7 @@ function printOrSavePdf() {
             <meta charset="UTF-8">
             <title>${targetTitle}</title>
             <style>
-                @import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap');
+                @import url('{{ $decGoogleFontUrl }}');
                 
                 @page {
                     size: A4 portrait;
@@ -338,7 +356,7 @@ function printOrSavePdf() {
                 }
                 
                 html, body {
-                    font-family: 'Noto Naskh Arabic', 'Amiri', 'Traditional Arabic', 'Simplified Arabic', serif !important;
+                    font-family: {!! $decFontCss !!} !important;
                     direction: rtl;
                     text-align: right;
                     color: #000000;
@@ -357,7 +375,7 @@ function printOrSavePdf() {
 
                 .decision-paper-wrapper,
                 .decision-paper-wrapper * {
-                    font-family: 'Noto Naskh Arabic', 'Amiri', 'Traditional Arabic', 'Simplified Arabic', serif !important;
+                    font-family: {!! $decFontCss !!} !important;
                 }
 
                 .decision-paper-wrapper [dir="ltr"],
@@ -423,7 +441,8 @@ function downloadAsWord() {
 
     const clone = paper.cloneNode(true);
     applyNumeralModeToElement(clone, useHindi);
-    const wordFontFamily = '"Traditional Arabic", "Simplified Arabic", serif';
+    const wordFontName = @json($decisionFont['word_font'] ?? 'Traditional Arabic');
+    const wordFontFamily = `"${wordFontName}", "Traditional Arabic", "Simplified Arabic", serif`;
 
     const applyArabicTypography = (el, sizePt, lineHeight, extra = {}) => {
         if (!el) return;
@@ -451,6 +470,10 @@ function downloadAsWord() {
             if (rowMinister && rowMinister.style.display === 'none') {
                 rowMinister.remove();
             }
+            const rowHigherMinister = clone.querySelector('#sig-row-higher-minister');
+            if (rowHigherMinister && rowHigherMinister.style.display === 'none') {
+                rowHigherMinister.remove();
+            }
 
             const sigTable = sigContainer.querySelector('table');
             if (sigTable) {
@@ -463,7 +486,7 @@ function downloadAsWord() {
             }
 
             sigContainer.querySelectorAll('td').forEach(td => {
-                td.style.padding = td.id === 'sig-col-minister' ? '8pt 0 0 0' : '0';
+                td.style.padding = (td.id === 'sig-col-minister' || td.id === 'sig-col-higher-minister') ? '8pt 0 0 0' : '0';
                 td.style.border = 'none';
                 td.style.verticalAlign = 'top';
                 td.style.textAlign = 'center';
@@ -472,10 +495,14 @@ function downloadAsWord() {
                     td.setAttribute('width', '50%');
                     td.setAttribute('align', 'center');
                     td.style.width = '50%';
+                } else if (td.id === 'sig-col-higher-minister') {
+                    td.setAttribute('width', '100%');
+                    td.setAttribute('align', 'center');
+                    td.style.width = '100%';
                 }
             });
 
-            ['sig-col-director', 'sig-col-secretary', 'sig-col-minister'].forEach(id => {
+            ['sig-col-director', 'sig-col-secretary', 'sig-col-minister', 'sig-col-higher-minister'].forEach(id => {
                 const cell = clone.querySelector('#' + id);
                 if (cell) {
                     if (cell.style.visibility === 'hidden' || cell.style.display === 'none') {
@@ -660,9 +687,9 @@ function downloadAsWord() {
             const isHeader = idx === 0 || line.textContent.includes('صورة إلى');
             const lineStyle = [
                 `font-family: ${wordFontFamily}`,
-                'mso-ascii-font-family: Traditional Arabic',
-                'mso-hansi-font-family: Traditional Arabic',
-                'mso-bidi-font-family: Traditional Arabic',
+                `mso-ascii-font-family: ${wordFontName}`,
+                `mso-hansi-font-family: ${wordFontName}`,
+                `mso-bidi-font-family: ${wordFontName}`,
                 'font-size: 11pt',
                 'mso-bidi-font-size: 11pt',
                 'line-height: 1.18',
@@ -732,10 +759,10 @@ function downloadAsWord() {
         direction: rtl;
     }
     body {
-        font-family: "Traditional Arabic", "Simplified Arabic", serif;
-        mso-ascii-font-family: "Traditional Arabic";
-        mso-hansi-font-family: "Traditional Arabic";
-        mso-bidi-font-family: "Traditional Arabic";
+        font-family: ${wordFontFamily};
+        mso-ascii-font-family: "${wordFontName}";
+        mso-hansi-font-family: "${wordFontName}";
+        mso-bidi-font-family: "${wordFontName}";
         direction: rtl;
         text-align: right;
         color: #000000;
@@ -757,14 +784,14 @@ function downloadAsWord() {
     }
     td {
         vertical-align: top;
-        font-family: "Traditional Arabic", "Simplified Arabic", serif;
-        mso-bidi-font-family: "Traditional Arabic";
+        font-family: ${wordFontFamily};
+        mso-bidi-font-family: "${wordFontName}";
     }
     td.word-ar-header, td.word-ar-header * {
-        font-family: "Traditional Arabic", "Simplified Arabic", serif;
-        mso-ascii-font-family: "Traditional Arabic";
-        mso-hansi-font-family: "Traditional Arabic";
-        mso-bidi-font-family: "Traditional Arabic";
+        font-family: ${wordFontFamily};
+        mso-ascii-font-family: "${wordFontName}";
+        mso-hansi-font-family: "${wordFontName}";
+        mso-bidi-font-family: "${wordFontName}";
         font-size: 14pt;
         mso-bidi-font-size: 14pt;
         font-weight: bold;
@@ -776,24 +803,24 @@ function downloadAsWord() {
         font-size: 11pt;
     }
     .decision-title-div, .decision-title-div *, .addressee-div, .addressee-div * {
-        font-family: "Traditional Arabic", "Simplified Arabic", serif;
-        mso-bidi-font-family: "Traditional Arabic";
+        font-family: ${wordFontFamily};
+        mso-bidi-font-family: "${wordFontName}";
         text-align: center;
         font-size: 16pt;
         mso-bidi-font-size: 16pt;
         font-weight: bold;
     }
     .preamble-div, .preamble-div * {
-        font-family: "Traditional Arabic", "Simplified Arabic", serif;
-        mso-bidi-font-family: "Traditional Arabic";
+        font-family: ${wordFontFamily};
+        mso-bidi-font-family: "${wordFontName}";
         font-size: 14pt;
         mso-bidi-font-size: 14pt;
         line-height: 1.2;
         text-align: justify;
     }
     .decree-header-div, .decree-header-div * {
-        font-family: "Traditional Arabic", "Simplified Arabic", serif;
-        mso-bidi-font-family: "Traditional Arabic";
+        font-family: ${wordFontFamily};
+        mso-bidi-font-family: "${wordFontName}";
         text-align: center;
         font-size: 15.5pt;
         mso-bidi-font-size: 15.5pt;
@@ -805,16 +832,16 @@ function downloadAsWord() {
         text-decoration: none;
     }
     .article-div, .article-div * {
-        font-family: "Traditional Arabic", "Simplified Arabic", serif;
-        mso-bidi-font-family: "Traditional Arabic";
+        font-family: ${wordFontFamily};
+        mso-bidi-font-family: "${wordFontName}";
         font-size: 15pt;
         mso-bidi-font-size: 15pt;
         line-height: 1.32;
         text-align: justify;
     }
     .signatures-div td, .signatures-div td * {
-        font-family: "Traditional Arabic", "Simplified Arabic", serif;
-        mso-bidi-font-family: "Traditional Arabic";
+        font-family: ${wordFontFamily};
+        mso-bidi-font-family: "${wordFontName}";
         font-size: 14pt;
         mso-bidi-font-size: 14pt;
         font-weight: bold;

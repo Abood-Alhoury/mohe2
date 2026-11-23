@@ -8,22 +8,16 @@
 
     <style>
         :root {
-            --imperial-navy: #0e1e38;
-            --imperial-navy-dark: #081224;
-            --imperial-navy-light: #18335d;
-            --heritage-gold: #c59b27;
-            --heritage-gold-light: #f3d47f;
-            --heritage-gold-dark: #9a7617;
-            --bg-body: #f4f6fa;
+            --bg-body: #f5f7fa;
             --surface-card: #ffffff;
             --border-color: #e2e8f0;
             --text-dark: #1e293b;
             --text-muted: #64748b;
-            --badge-phd: #7c3aed;
-            --badge-master-theo: #0284c7;
-            --badge-master-app: #0d9488;
-            --badge-faculty: #d97706;
-            --badge-rejected: #dc2626;
+            --badge-phd: var(--mohe-primary);
+            --badge-master-theo: #334155;
+            --badge-master-app: #475569;
+            --badge-faculty: #6e531b;
+            --badge-rejected: #991b1b;
         }
 
         /* Ensure parent flex container never expands past viewport */
@@ -300,9 +294,9 @@
         }
 
         .decision-block.block-eligibility {
-            background: #f8fbff !important;
-            border: 1.5px solid #bae6fd !important;
-            border-right: 4px solid #0284c7 !important;
+            background: #f8fafc !important;
+            border: 1.5px solid #cbd5e1 !important;
+            border-right: 4px solid var(--mohe-primary) !important;
         }
 
         .decision-block.block-equivalence {
@@ -462,11 +456,11 @@
         }
 
         table.requests-table tr:hover td {
-            background: #f8fbff;
+            background: #f8fafc;
         }
 
         table.requests-table tr.selected td {
-            background: #eff6ff;
+            background: #f1f5f9;
             border-right: 3px solid var(--imperial-navy);
         }
 
@@ -506,24 +500,24 @@
         }
 
         .btn-act-select {
-            background: #eff6ff;
-            color: #1d4ed8;
-            border-color: #bfdbfe;
+            background: #f1f5f9;
+            color: var(--mohe-primary);
+            border-color: #cbd5e1;
         }
 
         .btn-act-select:hover {
-            background: #1d4ed8;
+            background: var(--mohe-primary);
             color: white;
         }
 
         .btn-act-reject {
-            background: #fef2f2;
-            color: #dc2626;
+            background: #fff5f5;
+            color: #991b1b;
             border-color: #fecaca;
         }
 
         .btn-act-reject:hover {
-            background: #dc2626;
+            background: #991b1b;
             color: white;
         }
 
@@ -533,17 +527,17 @@
             position: fixed;
             bottom: 25px;
             left: 25px;
-            background: #065f46;
+            background: var(--mohe-primary);
             color: white;
-            padding: 14px 22px;
+            padding: 12px 20px;
             border-radius: 8px;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            box-shadow: 0 10px 25px rgba(15,27,45,0.22);
             font-weight: 700;
             display: none;
             align-items: center;
             gap: 10px;
             z-index: 10000;
-            border-right: 4px solid #34d399;
+            border-right: 4px solid #b8964c;
         }
     </style>
 @endpush
@@ -584,7 +578,7 @@
         <section class="form-card">
             <div class="form-card-header">
                 <h2><i class="fa-solid fa-file-pen" style="color: var(--heritage-gold);"></i> <span id="form-title">إصدار ورصد قرار ماجستير نظري</span></h2>
-                <span class="badge" id="form-badge" style="background: #e0f2fe; color: #0284c7; padding: 3px 8px; border-radius: 6px; font-weight: 800; font-size: 0.7rem; white-space: nowrap;">قرار موحد (ورقة واحدة تتضمن الأهلية)</span>
+                <span class="badge" id="form-badge" style="background: #f1f5f9; color: var(--mohe-primary); border: 1px solid #cbd5e1; padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 0.7rem; white-space: nowrap;">قرار موحد (ورقة واحدة تتضمن الأهلية)</span>
             </div>
 
             <div class="form-body">
@@ -608,8 +602,8 @@
                     <!-- BLOCK 1: ELIGIBILITY DECISION (Metadata shown for Theoretical Master & PhD) -->
                     <div class="decision-block block-eligibility" id="block-eligibility">
                         <div class="block-title">
-                            <span><i class="fa-solid fa-certificate text-primary"></i> 1. بيانات قرار الأهلية (ديباجة القرار الموحد)</span>
-                            <span style="font-size: 0.7rem; color: #0284c7;">رقم وتاريخ الأهلية</span>
+                            <span><i class="fa-solid fa-certificate" style="color: var(--imperial-navy);"></i> 1. بيانات قرار الأهلية (ديباجة القرار الموحد)</span>
+                            <span style="font-size: 0.7rem; color: #475569;">رقم وتاريخ الأهلية</span>
                         </div>
                         <div class="row-2">
                             <div class="form-group mb-0">
@@ -718,12 +712,11 @@
             {{-- Footer link to Central Archive --}}
             <div class="d-flex flex-wrap justify-content-between align-items-center px-3 py-2.5 gap-2" style="background: #f8fafc; border-top: 1.5px solid #cbd5e1;">
                 <div class="text-muted d-flex align-items-center gap-2" style="font-size: 0.78rem;">
-                    <i class="fa-solid fa-circle-info text-primary"></i>
-                    <span>القرارات المعتمدة هنا تُرَحّل تلقائياً للأرشيف المركزي للوزارة مع إشعار الجامعة فوراً.</span>
+                    <i class="fa-solid fa-circle-info" style="color: var(--imperial-navy);"></i>
+                    <span>القرارات المعتمدة هنا تُرَحّل تلقائياً للأرشيف المركزي للوزارة ({{ $issuedCount ?? 0 }} قرار صادر).</span>
                 </div>
-                <a href="{{ route('admin.archive.index') }}" class="btn btn-outline-dark btn-sm fw-bold px-3 py-1.5 rounded-3" style="font-size: 0.78rem; border-color: #94a3b8;">
-                    <i class="fa-solid fa-box-archive me-1"></i>
-                    الانتقال إلى الأرشيف المركزي ({{ $issuedCount ?? 0 }} قرار صادر)
+                <a href="{{ route('admin.archive.index') }}" class="mohe-icon-btn mohe-icon-gold" title="الانتقال إلى الأرشيف المركزي ({{ $issuedCount ?? 0 }} قرار صادر)" aria-label="الأرشيف المركزي">
+                    <i class="fa-solid fa-box-archive"></i>
                 </a>
             </div>
         </section>
@@ -788,8 +781,8 @@
         if (trackKey === 'master-theo') {
             formTitle.innerText = 'إصدار ورصد قرار ماجستير نظري';
             formBadge.innerText = 'قرار موحد (ورقة واحدة تتضمن الأهلية)';
-            formBadge.style.background = '#e0f2fe';
-            formBadge.style.color = '#0284c7';
+            formBadge.style.background = '#f1f5f9';
+            formBadge.style.color = 'var(--mohe-primary)';
             blockElig.style.display = 'block';
             blockEquiv.style.display = 'block';
             blockRej.style.display = 'none';
@@ -799,8 +792,8 @@
         } else if (trackKey === 'master-app') {
             formTitle.innerText = 'إصدار ورصد قرار ماجستير تطبيقي';
             formBadge.innerText = 'قرار معادلة فقط (بدون أهلية)';
-            formBadge.style.background = '#ccfbf1';
-            formBadge.style.color = '#0d9488';
+            formBadge.style.background = '#f8fafc';
+            formBadge.style.color = '#334155';
             blockElig.style.display = 'none';
             blockEquiv.style.display = 'block';
             blockRej.style.display = 'none';
@@ -810,8 +803,8 @@
         } else if (trackKey === 'phd') {
             formTitle.innerText = 'إصدار ورصد قرار دكتوراه';
             formBadge.innerText = 'قرار موحد (ورقة واحدة تتضمن الأهلية)';
-            formBadge.style.background = '#f5f3ff';
-            formBadge.style.color = '#7c3aed';
+            formBadge.style.background = '#edf1f7';
+            formBadge.style.color = 'var(--mohe-primary)';
             blockElig.style.display = 'block';
             blockEquiv.style.display = 'block';
             blockRej.style.display = 'none';
@@ -821,8 +814,8 @@
         } else if (trackKey === 'faculty') {
             formTitle.innerText = 'إصدار كتاب سماح بالتدريس';
             formBadge.innerText = 'كتاب سماح وحيد (بدون أهلية)';
-            formBadge.style.background = '#fef3c7';
-            formBadge.style.color = '#d97706';
+            formBadge.style.background = '#f7f3ea';
+            formBadge.style.color = '#6e531b';
             blockElig.style.display = 'none';
             blockEquiv.style.display = 'block';
             blockRej.style.display = 'none';
@@ -832,8 +825,8 @@
         } else if (trackKey === 'rejected') {
             formTitle.innerText = 'إصدار كتاب عدم موافقة (رفض مسبّب)';
             formBadge.innerText = 'قرار عدم موافقة';
-            formBadge.style.background = '#fee2e2';
-            formBadge.style.color = '#dc2626';
+            formBadge.style.background = '#fef2f2';
+            formBadge.style.color = '#991b1b';
             blockElig.style.display = 'none';
             blockEquiv.style.display = 'none';
             blockRej.style.display = 'block';
@@ -951,27 +944,30 @@
 
             const isRejected = (activeTrack === 'rejected');
             const statusBadge = isRejected
-                ? `<span class="badge" style="background: #fef2f2; color: #dc2626; font-weight: 700; padding: 3px 8px; border-radius: 6px; font-size: 0.74rem; border: 1px solid #fecaca;"><i class="fa-solid fa-circle-xmark"></i> عدم موافقة</span>`
-                : `<span class="badge" style="background: #ecfdf5; color: #059669; font-weight: 700; padding: 3px 8px; border-radius: 6px; font-size: 0.74rem; border: 1px solid #a7f3d0;"><i class="fa-solid fa-check"></i> موافقة اللجنة</span>`;
+                ? `<span class="badge" style="background: #fef2f2; color: #991b1b; font-weight: 700; padding: 3px 8px; border-radius: 6px; font-size: 0.74rem; border: 1px solid #fecaca;">عدم موافقة</span>`
+                : `<span class="badge" style="background: #edf1f7; color: var(--mohe-primary); font-weight: 700; padding: 3px 8px; border-radius: 6px; font-size: 0.74rem; border: 1px solid #cbd5e1;">موافقة اللجنة</span>`;
+
+            const esc = (v) => String(v ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+            const safeAppId = parseInt(app.id, 10) || 0;
 
             tr.innerHTML = `
-                <td class="fw-bold" style="color: var(--imperial-navy);">${app.appNo}</td>
+                <td class="fw-bold" style="color: var(--imperial-navy);">${esc(app.appNo)}</td>
                 <td>
                     <div class="cand-info">
-                        <strong>${app.name}</strong>
-                        <span>${app.natId}</span>
+                        <strong>${esc(app.name)}</strong>
+                        <span>${esc(app.natId)}</span>
                     </div>
                 </td>
-                <td>${app.degree}</td>
-                <td class="fw-bold" style="color: var(--imperial-navy);">${app.uni}</td>
+                <td>${esc(app.degree)}</td>
+                <td class="fw-bold" style="color: var(--imperial-navy);">${esc(app.uni)}</td>
                 <td>${statusBadge}</td>
                 <td style="text-align: center;">
-                    <div class="d-inline-flex align-items-center justify-content-center gap-1 flex-wrap">
-                        <a href="/admin/reports/${app.id}/generate-decision" target="_blank" class="btn-act-table text-decoration-none" style="background: ${isRejected ? '#fef2f2' : '#eff6ff'}; color: ${isRejected ? '#dc2626' : '#1d4ed8'}; border: 1px solid ${isRejected ? '#fecaca' : '#bfdbfe'};" title="فتح مسودة القرار للطباعة أو التصدير بصيغة Word">
-                            <i class="fa-solid fa-file-word"></i> توليد / Word
+                    <div class="d-inline-flex align-items-center justify-content-center gap-1.5">
+                        <a href="/admin/reports/${safeAppId}/generate-decision" target="_blank" class="mohe-icon-btn ${isRejected ? 'mohe-icon-danger' : 'mohe-icon-gold'}" title="توليد / طباعة / Word مسودة القرار" aria-label="توليد مسودة Word">
+                            <i class="fa-solid fa-file-word"></i>
                         </a>
-                        <button type="button" class="btn-act-table btn-act-select" onclick="selectCandidateFromRow(${app.id}, this.closest('tr'))">
-                            <i class="fa-solid fa-pen-to-square"></i> رصد القرار
+                        <button type="button" class="mohe-icon-btn mohe-icon-navy" onclick="selectCandidateFromRow(${safeAppId}, this.closest('tr'))" title="تحديد ورصد القرار" aria-label="رصد القرار">
+                            <i class="fa-solid fa-pen-to-square"></i>
                         </button>
                     </div>
                 </td>
@@ -1008,14 +1004,14 @@
         btn.href = `/admin/reports/${currentSelectedCandidate.id}/generate-decision${query}`;
         if (activeTrack === 'rejected') {
             labelEl.innerText = 'توليد / طباعة / Word كتاب عدم الموافقة';
-            btn.style.background = '#fef2f2';
-            btn.style.color = '#dc2626';
-            btn.style.border = '1.5px solid #fca5a5';
+            btn.style.background = '#fff5f5';
+            btn.style.color = '#991b1b';
+            btn.style.border = '1.5px solid #fecaca';
         } else {
             labelEl.innerText = 'توليد / طباعة / Word مسودة القرار';
-            btn.style.background = '#eff6ff';
-            btn.style.color = '#1d4ed8';
-            btn.style.border = '1.5px solid #93c5fd';
+            btn.style.background = '#f8fafc';
+            btn.style.color = 'var(--mohe-primary)';
+            btn.style.border = '1.5px solid #cbd5e1';
         }
         btn.classList.remove('d-none');
         btn.classList.add('d-flex');

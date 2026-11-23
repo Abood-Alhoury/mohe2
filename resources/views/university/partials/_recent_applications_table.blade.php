@@ -30,15 +30,15 @@
                 </td>
                 <td>
                     @if($isDoc)
-                        <span class="pill-degree"><i class="fa-solid fa-graduation-cap"></i> {{ $app->request_type ?? 'دكتوراه داخلي' }}</span>
+                        <span class="pill-degree" style="background: var(--mohe-tint-bg); color: var(--mohe-primary); border: 1px solid var(--mohe-tint-border);"><i class="fa-solid fa-graduation-cap"></i> {{ $app->request_type ?? 'دكتوراه داخلي' }}</span>
                     @elseif($isMasterTheo)
-                        <span class="pill-degree" style="background: #f0f9ff; color: #0284c7; border: 1px solid #bae6fd;"><i class="fa-solid fa-book-open"></i> {{ $app->request_type }}</span>
+                        <span class="pill-degree" style="background: var(--mohe-tint-bg); color: var(--mohe-primary); border: 1px solid var(--mohe-tint-border);"><i class="fa-solid fa-book-open"></i> {{ $app->request_type }}</span>
                     @elseif($isMasterApp)
-                        <span class="pill-degree" style="background: #f0fdfa; color: #0d9488; border: 1px solid #99f6e4;"><i class="fa-solid fa-briefcase"></i> {{ $app->request_type }}</span>
+                        <span class="pill-degree" style="background: #f8fafc; color: #334155; border: 1px solid #cbd5e1;"><i class="fa-solid fa-briefcase"></i> {{ $app->request_type }}</span>
                     @elseif($isFac)
-                        <span class="pill-degree" style="background: #fffbeb; color: #d97706; border: 1px solid #fde68a;"><i class="fa-solid fa-chalkboard-user"></i> {{ $app->request_type }}</span>
+                        <span class="pill-degree" style="background: #f7f3ea; color: #6e531b; border: 1px solid #dfd1b1;"><i class="fa-solid fa-chalkboard-user"></i> {{ $app->request_type }}</span>
                     @else
-                        <span class="pill-degree"><i class="fa-solid fa-graduation-cap"></i> {{ $app->request_type ?? 'تعادل' }}</span>
+                        <span class="pill-degree" style="background: var(--mohe-tint-bg); color: var(--mohe-primary); border: 1px solid var(--mohe-tint-border);"><i class="fa-solid fa-graduation-cap"></i> {{ $app->request_type ?? 'تعادل' }}</span>
                     @endif
                 </td>
                 <td style="font-weight: 600; color: #334155;">
@@ -77,7 +77,7 @@
 
                         {{-- 2. Edit Action (for drafts or waiting for documents) --}}
                         @if(in_array($app->status, ['بانتظار الوثائق', 'مسودة']) || in_array($app->status_id, [1, 3, 4]))
-                            <a href="{{ route('university.applications.edit', $app->id) }}" class="btn-soft-action" style="color: #c59b27 !important;" title="تعديل الطلب واستكمال الوثائق">
+                            <a href="{{ route('university.applications.edit', $app->id) }}" class="btn-soft-action" style="color: var(--heritage-gold-dark) !important;" title="تعديل الطلب واستكمال الوثائق">
                                 <i class="fa-solid fa-pen-to-square"></i>
                             </a>
                         @endif
