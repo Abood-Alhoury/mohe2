@@ -42,13 +42,10 @@ class NewdrawSeeder extends Seeder
         $tishreen = LookupUniversity::create(['country_id' => $syria->id, 'name' => 'جامعة تشرين']);
         $baath = LookupUniversity::create(['country_id' => $syria->id, 'name' => 'جامعة البعث']);
 
-        // 5. Attachment Types
-        LookupAttachmentType::create(['name' => 'نسخة مصدقة عن الشهادة الثانوية']);
-        LookupAttachmentType::create(['name' => 'نسخة مصدقة عن الإجازة الجامعية الأولى']);
-        LookupAttachmentType::create(['name' => 'نسخة مصدقة عن شهادة الماجستير السورية']);
-        LookupAttachmentType::create(['name' => 'وثيقة تواريخ التسجيل والمناقشة والمنح']);
-        LookupAttachmentType::create(['name' => 'ملخص باللغة العربية عن الأطروحة']);
-        LookupAttachmentType::create(['name' => 'إيصال تسديد رسم تعادل 100,000 ل.س']);
+        // 5. Attachment Types (Canonical 1..28)
+        foreach (LookupAttachmentType::CANONICAL_TYPES as $typeId => $typeName) {
+            LookupAttachmentType::updateOrCreate(['id' => $typeId], ['name' => $typeName]);
+        }
 
         // 6. Accounts
         $adminUser = User::create([

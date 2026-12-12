@@ -20,20 +20,229 @@ use App\Models\EducationResidence;
 use App\Models\ApplicationMessage;
 use App\Models\ApplicationExperience;
 use App\Models\SiteSetting;
+use App\Models\ServiceType;
 use App\Models\User;
+use App\Services\CandidateEligibilityService;
+use App\Services\TransactionFormConfigService;
 use Illuminate\Support\Str;
 
 class ApplicationWizardController extends Controller
 {
+    /**
+     * قاعدة تحقق موحدة تقبل الرقم الوطني السوري (11 رقماً) أو رقم جواز السفر (أحرف إنكليزية وأرقام دون مسافات، 5-20 خانة)
+     */
+    private function nationalIdOrPassportRule(bool $required = true): array
+    {
+        return $required
+            ? ['required', 'string', 'regex:/^[A-Za-z0-9\-]{5,20}$/']
+            : ['nullable', 'string', 'regex:/^[A-Za-z0-9\-]{1,20}$/'];
+    }
+
+    /**
+     * قواعد التحقق القياسية لفترات الخبرة التدريسية (الماجستير النظري داخلي/خارجي)
+     * الحقول: الجامعة (country_id=1 إلزامي)، الكلية (إلزامي)، القسم (إلزامي)، الاختصاص العام (اختياري)،
+     * من تاريخ (إلزامي قبل النهاية وليس بالمستقبل)، إلى تاريخ (إلزامي بعد البداية وليس بالمستقبل)
+     */
+    private function theoreticalExperienceValidationRules(): array
+    {
+        return [
+            'experiences' => 'required|array|min:1',
+            'experiences.*.university_id' => [
+                'required',
+                'integer',
+                Rule::exists('lookup_universities', 'id')->where(function ($q) {
+                    $q->where('country_id', 1);
+                }),
+            ],
+            'experiences.*.faculty' => 'required|string|max:255',
+            'experiences.*.department' => 'required|string|max:255',
+            'experiences.*.general_specialization' => 'nullable|string|max:255',
+            'experiences.*.start_date' => 'required|date|before:experiences.*.end_date|before_or_equal:today',
+            'experiences.*.end_date' => 'required|date|after:experiences.*.start_date|before_or_equal:today',
+        ];
+    }
+
+    /**
+     * رسائل خطأ التحقق لفترات الخبرة التدريسية
+     */
+    private function theoreticalExperienceValidationMessages(): array
+    {
+        return [
+            'experiences.required' => 'في مسار الماجستير النظري، يجب إدخال فترة خبرة تدريسية واحدة على الأقل (بمجموع لا يقل عن سنتين).',
+            'experiences.min' => 'في مسار الماجستير النظري، يجب إدخال فترة خبرة تدريسية واحدة على الأقل (بمجموع لا يقل عن سنتين).',
+            'experiences.*.university_id.required' => 'يرجى اختيار الجامعة السورية لكل فترة خبرة تدريسية.',
+            'experiences.*.university_id.integer' => 'الجامعة المختارة في فترة الخبرة غير صالحة.',
+            'experiences.*.university_id.exists' => 'الجامعة المختارة في فترة الخبرة يجب أن تكون من الجامعات السورية المعتمدة.',
+            'experiences.*.faculty.required' => 'يرجى إدخال اسم الكلية لكل فترة خبرة تدريسية.',
+            'experiences.*.department.required' => 'يرجى إدخال اسم القسم لكل فترة خبرة تدريسية.',
+            'experiences.*.start_date.required' => 'يرجى إدخال تاريخ بداية فترة الخبرة التدريسية.',
+            'experiences.*.start_date.date' => 'تاريخ بداية فترة الخبرة التدريسية غير صحيح.',
+            'experiences.*.start_date.before' => 'تاريخ بداية فترة الخبرة التدريسية يجب أن يكون قبل تاريخ نهاية الخبرة.',
+            'experiences.*.start_date.before_or_equal' => 'تاريخ بداية فترة الخبرة التدريسية لا يمكن أن يكون في المستقبل.',
+            'experiences.*.end_date.required' => 'يرجى إدخال تاريخ نهاية فترة الخبرة التدريسية.',
+            'experiences.*.end_date.date' => 'تاريخ نهاية فترة الخبرة التدريسية غير صحيح.',
+            'experiences.*.end_date.after' => 'تاريخ نهاية فترة الخبرة التدريسية يجب أن يكون بعد تاريخ بداية الخبرة.',
+            'experiences.*.end_date.before_or_equal' => 'تاريخ نهاية فترة الخبرة التدريسية لا يمكن أن يكون في المستقبل.',
+        ];
+    }
+
+    /**
+     * تحليل وتطبيع مصفوفة فترات الخبرة التدريسية واحتساب إجمالي الأيام
+     */
+    private function parseStructuredExperiences(array $experiencesInput): array
+    {
+        $syrianUnisMap = LookupUniversity::where('country_id', 1)->pluck('name', 'id');
+        $validExperiences = [];
+        $totalDays = 0;
+
+        foreach ($experiencesInput as $exp) {
+            if (!is_array($exp)) {
+                continue;
+            }
+
+            $universityId = (!empty($exp['university_id']) && is_numeric($exp['university_id']))
+                ? (int) $exp['university_id']
+                : null;
+            $uniName = $universityId ? ($syrianUnisMap[$universityId] ?? null) : null;
+            $faculty = trim((string) ($exp['faculty'] ?? ''));
+            $department = trim((string) ($exp['department'] ?? ''));
+            $generalSpec = trim((string) ($exp['general_specialization'] ?? ''));
+
+            $legacyInst = trim((string) ($exp['institution_name'] ?? $exp['institution'] ?? ''));
+            if ($uniName) {
+                $institutionName = $faculty !== '' ? ($uniName . ' - ' . $faculty) : $uniName;
+            } else {
+                $institutionName = $legacyInst;
+            }
+
+            $roleOrSubject = $department !== ''
+                ? ($department . ($generalSpec !== '' ? (' — ' . $generalSpec) : ''))
+                : (!empty($exp['role_or_subject']) ? trim((string) $exp['role_or_subject']) : null);
+
+            $startDateStr = !empty($exp['start_date']) ? trim((string) $exp['start_date']) : null;
+            $endDateStr = !empty($exp['end_date']) ? trim((string) $exp['end_date']) : null;
+
+            if (($universityId || $institutionName !== '') && $startDateStr && $endDateStr) {
+                try {
+                    $startDate = \Carbon\Carbon::parse($startDateStr);
+                    $endDate = \Carbon\Carbon::parse($endDateStr);
+                    $durationDays = $endDate->gt($startDate) ? (int) $startDate->diffInDays($endDate) : 0;
+                    $totalDays += $durationDays;
+
+                    $validExperiences[] = [
+                        'university_id'          => $universityId,
+                        'faculty'                => $faculty !== '' ? $faculty : null,
+                        'department'             => $department !== '' ? $department : null,
+                        'general_specialization' => $generalSpec !== '' ? $generalSpec : null,
+                        'institution_name'       => $institutionName !== '' ? $institutionName : 'جامعة سورية',
+                        'role_or_subject'        => $roleOrSubject,
+                        'start_date'             => $startDate->format('Y-m-d'),
+                        'end_date'               => $endDate->format('Y-m-d'),
+                        'duration_days'          => $durationDays,
+                        'notes'                  => !empty($exp['notes']) ? trim((string) $exp['notes']) : null,
+                    ];
+                } catch (\Exception $e) {
+                }
+            }
+        }
+
+        return [
+            'items' => $validExperiences,
+            'total_days' => $totalDays,
+        ];
+    }
+
+    /**
+     * التحقق الفعلي من أن معرّف المسودة/الطلب الممرر في الرابط يعود للجامعة الحالية (منع تجاوز الفحص بـ draft_id وهمي).
+     */
+    private function hasOwnedEditableDraft(Request $request): bool
+    {
+        if (!$request->filled('draft_id') || !Auth::check() || !Auth::user()->university_id) {
+            return false;
+        }
+
+        return Application::where('id', (int) $request->input('draft_id'))
+            ->where('work_university_id', (int) Auth::user()->university_id)
+            ->exists();
+    }
+
+    /**
+     * حارس خادمي (GET) لمنع فتح نماذج الطلبات الجديدة مباشرة دون المرور ببوابة الفحص والتوجيه الذكي.
+     *
+     * @return array{redirect: ?\Illuminate\Http\RedirectResponse, screenedCandidate: ?array}
+     */
+    private function guardNewWizardGet(Request $request, string $serviceCode): array
+    {
+        $uniId = (int) Auth::user()->university_id;
+        $isRealDraftEdit = $this->hasOwnedEditableDraft($request);
+
+        $guard = app(CandidateEligibilityService::class)
+            ->verifyNewApplicationAccess($request, $serviceCode, $uniId, $isRealDraftEdit);
+
+        if (!$guard['ok']) {
+            return [
+                'redirect'          => redirect()->route('university.apply.portal')->with('error', $guard['error']),
+                'screenedCandidate' => null,
+            ];
+        }
+
+        return [
+            'redirect'          => null,
+            'screenedCandidate' => $isRealDraftEdit ? null : ($guard['session'] ?? null),
+        ];
+    }
+
+    /**
+     * حارس خادمي (POST) لمنع إرسال طلب جديد دون فحص مسبق أو التلاعب بالرقم الوطني/الجواز بعد الفحص.
+     */
+    private function guardNewWizardPost(Request $request, string $serviceCode, int $uniId, bool $isAdminEdit, bool $isExisting): ?\Illuminate\Http\RedirectResponse
+    {
+        if ($isAdminEdit || $isExisting) {
+            return null;
+        }
+
+        $eligibility = app(CandidateEligibilityService::class);
+        $guard = $eligibility->verifyNewApplicationAccess($request, $serviceCode, $uniId, false);
+
+        if (!$guard['ok']) {
+            return redirect()->route('university.apply.portal')->with('error', $guard['error']);
+        }
+
+        $sess = $guard['session'] ?? null;
+        if ($sess) {
+            $submittedRawId = trim((string) $request->input('national_id', ''));
+            if ($submittedRawId !== '') {
+                $cleanedSubmitted = strtoupper((string) preg_replace('/[\s\-_]+/', '', $submittedRawId));
+                if ($cleanedSubmitted !== strtoupper((string) $sess['national_id'])) {
+                    return redirect()->route('university.apply.portal')
+                        ->with('error', 'تم رصد اختلاف بين الرقم الوطني/جواز السفر المُرسل والرقم المفحوص في بوابة الفحص. يرجى إعادة الفحص عبر البوابة.');
+                }
+            }
+
+            // فرض القيم المفحوصة والمطبّعة على الطلب لمنع أي تلاعب من جهة العميل
+            $request->merge([
+                'national_id'    => $sess['national_id'],
+                'nationality_id' => $sess['nationality_id'],
+            ]);
+        }
+
+        return null;
+    }
+
+    private function resolveServiceTypeId(string $serviceCode): ?int
+    {
+        $id = ServiceType::where('code', $serviceCode)->value('id');
+        return $id ? (int) $id : null;
+    }
+
     public function showOptions()
     {
         if (\App\Models\SiteSetting::get('site_locked', '0') === '1') {
             $notice = \App\Models\SiteSetting::get('site_notice', 'تقديم الطلبات الجديدة مغلق حالياً لجميع الجامعات بقرار من مجلس التعليم العالي.');
             return redirect()->route('university.dashboard')->with('error', '🔒 عذراً! ' . $notice . ' (يمكنك تصفح البيانات والمعاملات والمراسلة فقط).');
         }
-        // Get unread notifications for header
-        $notifications = $this->getUnreadNotifications();
-        return view('university.apply.options', compact('notifications'));
+
+        return redirect()->route('university.apply.portal');
     }
 
     private function prepareSyrianMastersWizardData(Request $request, string $trackType, ?Application $adminDraft = null): array
@@ -53,19 +262,15 @@ class ApplicationWizardController extends Controller
         $syriaCountry = LookupCountry::where('name', 'سوريا')->first();
         $syriaId = $syriaCountry ? $syriaCountry->id : null;
 
-        // Universities (group by country if needed, or get all)
-        $universities = LookupUniversity::with('country')->orderBy('name', 'asc')->get();
+        // الجامعات السورية مصنفة (حكومية 9 / خاصة 36) مباشرة من قاعدة البيانات
+        $syrianPublicUnis = LookupUniversity::syrianPublic();
+        $syrianPrivateUnis = LookupUniversity::syrianPrivate();
+        $universities = LookupUniversity::syrianAll();
+        $syrianExperienceUniversities = $universities;
         $educationLevels = LookupEducationLevel::all();
 
         // Get unread notifications for header
         $notifications = $isAdminEdit ? collect() : $this->getUnreadNotifications();
-
-        $prevUniId = $isAdminEdit ? $draft->work_university_id : Auth::user()->university_id;
-        $previousApplications = Application::where('work_university_id', $prevUniId)
-            ->where('status', '!=', 'مسودة')
-            ->with('candidate')
-            ->orderBy('id', 'desc')
-            ->get();
 
         $adminSubmitRoute = $isAdminEdit ? route('admin.applications.wizard_update', $draft->id) : null;
         $adminWizardTrack = $isAdminEdit ? ('syrian_masters_' . $trackType) : null;
@@ -73,11 +278,13 @@ class ApplicationWizardController extends Controller
         return compact(
             'countries',
             'universities',
+            'syrianPublicUnis',
+            'syrianPrivateUnis',
+            'syrianExperienceUniversities',
             'educationLevels',
             'syriaId',
             'notifications',
             'draft',
-            'previousApplications',
             'trackType',
             'isAdminEdit',
             'adminSubmitRoute',
@@ -92,7 +299,14 @@ class ApplicationWizardController extends Controller
             return redirect()->route('university.dashboard')->with('error', '🔒 عذراً! ' . $notice . ' (يمكنك تصفح البيانات والمعاملات والمراسلة فقط).');
         }
 
-        return view('university.apply.syrian_masters_applied', $this->prepareSyrianMastersWizardData($request, 'applied'));
+        $guard = $this->guardNewWizardGet($request, 'master_internal_applied');
+        if ($guard['redirect']) {
+            return $guard['redirect'];
+        }
+
+        $data = $this->prepareSyrianMastersWizardData($request, 'applied');
+        $data['screenedCandidate'] = $guard['screenedCandidate'];
+        return view('university.apply.syrian_masters_applied', $data);
     }
 
     public function showSyrianMastersTheoreticalWizard(Request $request)
@@ -102,7 +316,14 @@ class ApplicationWizardController extends Controller
             return redirect()->route('university.dashboard')->with('error', '🔒 عذراً! ' . $notice . ' (يمكنك تصفح البيانات والمعاملات والمراسلة فقط).');
         }
 
-        return view('university.apply.syrian_masters_theoretical', $this->prepareSyrianMastersWizardData($request, 'theoretical'));
+        $guard = $this->guardNewWizardGet($request, 'master_internal_theoretical');
+        if ($guard['redirect']) {
+            return $guard['redirect'];
+        }
+
+        $data = $this->prepareSyrianMastersWizardData($request, 'theoretical');
+        $data['screenedCandidate'] = $guard['screenedCandidate'];
+        return view('university.apply.syrian_masters_theoretical', $data);
     }
 
     public function showSyrianMastersWizard(Request $request)
@@ -116,7 +337,14 @@ class ApplicationWizardController extends Controller
             ? $request->query('track')
             : null;
 
+        $serviceCode = ($trackType === 'theoretical') ? 'master_internal_theoretical' : 'master_internal_applied';
+        $guard = $this->guardNewWizardGet($request, $serviceCode);
+        if ($guard['redirect']) {
+            return $guard['redirect'];
+        }
+
         $data = $this->prepareSyrianMastersWizardData($request, $trackType ?? 'applied');
+        $data['screenedCandidate'] = $guard['screenedCandidate'];
 
         if ($trackType === null && $data['draft']) {
             $draftType = (string) ($data['draft']->request_type ?? '');
@@ -199,12 +427,15 @@ class ApplicationWizardController extends Controller
         }
 
         $isExisting = ($existingApp !== null);
+        $syrianMasterServiceCode = $isTheoreticalTrack ? 'master_internal_theoretical' : 'master_internal_applied';
+        if ($guardRedirect = $this->guardNewWizardPost($request, $syrianMasterServiceCode, (int) $uniId, $isAdminEdit, $isExisting)) {
+            return $guardRedirect;
+        }
         $syriaCountry = LookupCountry::where('name', 'سوريا')->first();
         $syriaId = $syriaCountry ? $syriaCountry->id : null;
 
-        // 2. تجميع المرفقات السابقة بدون تعارض للأنواع المشتركة (7 و 21)
+        // 2. تجميع المرفقات السابقة بالاعتماد على المعرّفات المعيارية الموحدة (1 - 28)
         $existingAttachments = [];
-        $sharedTypeIds = [7, 21];
         if ($existingApp) {
             foreach ($existingApp->educations as $ed) {
                 foreach ($ed->attachments as $att) {
@@ -213,98 +444,85 @@ class ApplicationWizardController extends Controller
                     $path = $att->file_path;
                     if (!$path) continue;
 
-                    if ($tId && !in_array($tId, $sharedTypeIds, true)) {
+                    if ($tId > 0) {
                         $existingAttachments[$tId] = $path;
                     }
                     if ($notes !== '') {
                         $existingAttachments[$notes] = $path;
                     }
 
-                    // مطابقة الملاحظات المحددة أولاً لمنع التداخل
-                    if (str_contains($notes, 'هوية') || str_contains($notes, 'شخصية') || str_contains($notes, 'جواز') || $tId === 11) {
-                        $existingAttachments[13] = $path;
-                        $existingAttachments['national_id'] = $path;
-                        $existingAttachments['file_national_id'] = $path;
-                    } elseif ((str_contains($notes, 'قرار') && str_contains($notes, 'ثانوية')) || $tId === 2) {
-                        $existingAttachments[2] = $path;
-                        $existingAttachments['hs_decision'] = $path;
-                        $existingAttachments['hs_decision_file'] = $path;
-                        $existingAttachments['file_hs_decision'] = $path;
-                    } elseif ((str_contains($notes, 'ثانوية') && !str_contains($notes, 'قرار')) || $tId === 1) {
-                        $existingAttachments[1] = $path;
-                        $existingAttachments['hs_cert'] = $path;
-                        $existingAttachments['file_hs_cert'] = $path;
-                    } elseif (str_contains($notes, 'قرار') && str_contains($notes, 'الإجازة') || $tId === 4) {
-                        $existingAttachments[4] = $path;
-                        $existingAttachments['ba_decision'] = $path;
-                        $existingAttachments['ba_decision_file'] = $path;
-                        $existingAttachments['file_ba_decision'] = $path;
-                    } elseif ((str_contains($notes, 'الإجازة') && !str_contains($notes, 'قرار')) || $tId === 3) {
-                        $existingAttachments[3] = $path;
-                        $existingAttachments['ba_cert'] = $path;
-                        $existingAttachments['file_ba_cert'] = $path;
-                    } elseif (str_contains($notes, 'المناقشة')) {
-                        $existingAttachments['ma_defense_decision'] = $path;
-                        $existingAttachments['file_ma_defense_decision'] = $path;
-                    } elseif (str_contains($notes, 'منح') && str_contains($notes, 'ماجستير')) {
-                        $existingAttachments['ma_grant_decision'] = $path;
-                        $existingAttachments['file_ma_grant_decision'] = $path;
-                    } elseif (str_contains($notes, 'بالتسجيل') || (str_contains($notes, 'التسجيل') && str_contains($notes, 'ماجستير'))) {
-                        $existingAttachments['ma_reg_decision'] = $path;
-                        $existingAttachments['file_ma_reg_decision'] = $path;
-                    } elseif (str_contains($notes, 'تواريخ') || str_contains($notes, 'مجلس') || $tId === 7 || ($tId === 16 && str_contains($notes, 'ماجستير') && !str_contains($notes, 'إيصال') && !str_contains($notes, 'تسديد') && !str_contains($notes, 'رسم'))) {
-                        $existingAttachments['ma_dates'] = $path;
-                        $existingAttachments['file_ma_dates'] = $path;
-                    } elseif ((str_contains($notes, 'شهادة') && str_contains($notes, 'ماجستير')) || $tId === 6 || $tId === 12) {
-                        $existingAttachments[6] = $path;
-                        $existingAttachments['ma_cert'] = $path;
-                        $existingAttachments['file_ma_cert'] = $path;
-                    } elseif (str_contains($notes, 'ملخص') || $tId === 8 || $tId === 17) {
-                        $existingAttachments[8] = $path;
-                        $existingAttachments['thesis_summary'] = $path;
-                        $existingAttachments['file_thesis_summary'] = $path;
-                    } elseif (str_contains($notes, 'المكتبة') || $tId === 22 || $tId === 25) {
-                        $existingAttachments[22] = $path;
-                        $existingAttachments['nat_library_receipt'] = $path;
-                        $existingAttachments['file_nat_library_receipt'] = $path;
-                    } elseif (str_contains($notes, 'السيرة') || str_contains($notes, 'سيرة') || $tId === 14) {
-                        $existingAttachments[14] = $path;
-                        $existingAttachments['cv'] = $path;
-                        $existingAttachments['file_cv'] = $path;
-                    } elseif (str_contains($notes, 'كتاب') || str_contains($notes, 'طلب') || $tId === 15) {
-                        $existingAttachments[15] = $path;
-                        $existingAttachments['uni_request'] = $path;
-                        $existingAttachments['file_uni_request'] = $path;
-                    } elseif (str_contains($notes, 'إيصال') || str_contains($notes, 'تسديد') || str_contains($notes, 'رسم') || $tId === 16) {
-                        $existingAttachments[16] = $path;
-                        $existingAttachments['payment'] = $path;
-                        $existingAttachments['file_payment'] = $path;
-                    } elseif (str_contains($notes, 'اللغة') || $tId === 18) {
-                        $existingAttachments[18] = $path;
-                        $existingAttachments['lang_cert'] = $path;
-                        $existingAttachments['file_lang_cert'] = $path;
-                    } elseif (str_contains($notes, 'ICDL') || str_contains($notes, 'حاسوب') || $tId === 19) {
-                        $existingAttachments[19] = $path;
-                        $existingAttachments['icdl_cert'] = $path;
-                        $existingAttachments['file_icdl_cert'] = $path;
-                    } elseif (str_contains($notes, 'خبرة') || $tId === 20) {
-                        $existingAttachments[20] = $path;
-                        $existingAttachments['exp_cert'] = $path;
-                        $existingAttachments['file_exp_cert'] = $path;
-                    } elseif ((str_contains($notes, 'كشوفات الرواتب') || str_contains($notes, 'التحويلات البنكية') || (str_contains($notes, 'رواتب') && !str_contains($notes, 'العقود')))) {
-                        $existingAttachments['salary_slips'] = $path;
-                        $existingAttachments['file_salary_slips'] = $path;
-                    } elseif (str_contains($notes, 'أخرى') || str_contains($notes, 'اخرى') || $tId === 23 || $tId === 24) {
-                        $existingAttachments[23] = $path;
-                        $existingAttachments['other_attachments'] = $path;
-                        $existingAttachments['file_other_attachments'] = $path;
-                    } elseif (str_contains($notes, 'العقود') || str_contains($notes, 'عقود') || $tId === 21) {
-                        $existingAttachments['contracts'] = $path;
-                        $existingAttachments['file_contracts'] = $path;
-                    } elseif ($tId === 13) {
-                        $existingAttachments[13] = $path;
-                        $existingAttachments['national_id'] = $path;
-                        $existingAttachments['file_national_id'] = $path;
+                    switch ($tId) {
+                        case LookupAttachmentType::ID_OR_PASSPORT:
+                            $existingAttachments['national_id'] = $path;
+                            $existingAttachments['file_national_id'] = $path;
+                            break;
+                        case LookupAttachmentType::HIGH_SCHOOL_CERT:
+                            $existingAttachments['hs_cert'] = $path;
+                            $existingAttachments['file_hs_cert'] = $path;
+                            break;
+                        case LookupAttachmentType::HIGH_SCHOOL_EQUIVALENCE:
+                            $existingAttachments['hs_decision'] = $path;
+                            $existingAttachments['hs_decision_file'] = $path;
+                            $existingAttachments['file_hs_decision'] = $path;
+                            break;
+                        case LookupAttachmentType::BACHELOR_CERT:
+                            $existingAttachments['ba_cert'] = $path;
+                            $existingAttachments['file_ba_cert'] = $path;
+                            break;
+                        case LookupAttachmentType::MASTER_CERT:
+                            $existingAttachments['ma_cert'] = $path;
+                            $existingAttachments['file_ma_cert'] = $path;
+                            break;
+                        case LookupAttachmentType::MASTER_COUNCIL_DECISIONS:
+                            $existingAttachments['ma_council_decisions'] = $path;
+                            $existingAttachments['file_ma_council_decisions'] = $path;
+                            $existingAttachments['ma_dates'] = $path;
+                            $existingAttachments['file_ma_dates'] = $path;
+                            break;
+                        case LookupAttachmentType::MASTER_THESIS_SUMMARY:
+                            $existingAttachments['thesis_summary'] = $path;
+                            $existingAttachments['file_thesis_summary'] = $path;
+                            break;
+                        case LookupAttachmentType::MASTER_FEE_RECEIPT:
+                            $existingAttachments['payment'] = $path;
+                            $existingAttachments['file_payment'] = $path;
+                            break;
+                        case LookupAttachmentType::CANDIDATE_CV:
+                            $existingAttachments['cv'] = $path;
+                            $existingAttachments['file_cv'] = $path;
+                            break;
+                        case LookupAttachmentType::UNIVERSITY_REQUEST:
+                            $existingAttachments['uni_request'] = $path;
+                            $existingAttachments['file_uni_request'] = $path;
+                            break;
+                        case LookupAttachmentType::ICDL_CERT:
+                            $existingAttachments['icdl_cert'] = $path;
+                            $existingAttachments['file_icdl_cert'] = $path;
+                            break;
+                        case LookupAttachmentType::ENGLISH_CERT:
+                            $existingAttachments['lang_cert'] = $path;
+                            $existingAttachments['file_lang_cert'] = $path;
+                            break;
+                        case LookupAttachmentType::NATIONAL_LIBRARY_RECEIPT:
+                            $existingAttachments['nat_library_receipt'] = $path;
+                            $existingAttachments['file_nat_library_receipt'] = $path;
+                            break;
+                        case LookupAttachmentType::TEACHING_CONTRACTS:
+                            $existingAttachments['contracts'] = $path;
+                            $existingAttachments['file_contracts'] = $path;
+                            break;
+                        case LookupAttachmentType::SALARY_SLIPS:
+                            $existingAttachments['salary_slips'] = $path;
+                            $existingAttachments['file_salary_slips'] = $path;
+                            break;
+                        case LookupAttachmentType::TEACHING_EXPERIENCE_CERT:
+                            $existingAttachments['exp_cert'] = $path;
+                            $existingAttachments['file_exp_cert'] = $path;
+                            break;
+                        case LookupAttachmentType::OTHER_ATTACHMENTS:
+                            $existingAttachments['other_attachments'] = $path;
+                            $existingAttachments['file_other_attachments'] = $path;
+                            break;
                     }
                 }
             }
@@ -313,16 +531,16 @@ class ApplicationWizardController extends Controller
         $reqOrNullable = fn($typeId, $key, $max = 2048) => (
             isset($existingAttachments[$key]) ||
             isset($existingAttachments['file_' . $key]) ||
-            ($typeId && !in_array($typeId, $sharedTypeIds, true) && isset($existingAttachments[$typeId]))
+            ($typeId && isset($existingAttachments[$typeId]))
         )
             ? "nullable|file|mimes:pdf|max:{$max}"
             : "required|file|mimes:pdf|max:{$max}";
 
-        $hasHsDecision = isset($existingAttachments[2]) || isset($existingAttachments['hs_decision']) || isset($existingAttachments['hs_decision_file']);
-        $hasBaDecision = isset($existingAttachments[4]) || isset($existingAttachments['ba_decision']) || isset($existingAttachments['ba_decision_file']);
-        $hasContracts  = isset($existingAttachments['contracts']) || isset($existingAttachments['file_contracts']);
-        $hasSalarySlips = isset($existingAttachments['salary_slips']) || isset($existingAttachments['file_salary_slips']);
-        $hasExpCert     = isset($existingAttachments[20]) || isset($existingAttachments['exp_cert']) || isset($existingAttachments['file_exp_cert']);
+        $hasHsDecision       = isset($existingAttachments[LookupAttachmentType::HIGH_SCHOOL_EQUIVALENCE]) || isset($existingAttachments['hs_decision']) || isset($existingAttachments['hs_decision_file']);
+        $hasMaCouncilDec     = isset($existingAttachments[LookupAttachmentType::MASTER_COUNCIL_DECISIONS]) || isset($existingAttachments['ma_council_decisions']) || isset($existingAttachments['file_ma_council_decisions']);
+        $hasContracts        = isset($existingAttachments[LookupAttachmentType::TEACHING_CONTRACTS]) || isset($existingAttachments['contracts']) || isset($existingAttachments['file_contracts']);
+        $hasSalarySlips      = isset($existingAttachments[LookupAttachmentType::SALARY_SLIPS]) || isset($existingAttachments['salary_slips']) || isset($existingAttachments['file_salary_slips']);
+        $hasExpCert          = isset($existingAttachments[LookupAttachmentType::TEACHING_EXPERIENCE_CERT]) || isset($existingAttachments['exp_cert']) || isset($existingAttachments['file_exp_cert']);
 
         $wasAwaitingDocs = !$isAdminEdit && ($existingApp && (
             $existingApp->status_id == 3 || 
@@ -337,44 +555,18 @@ class ApplicationWizardController extends Controller
 
         $isDraft = !$isAdminEdit && !$wasAwaitingDocs && ($request->input('action') === 'save_draft');
 
-        // تطبيع وتوحيد مصفوفة الخبرات التدريسية للتوافق بين institution و institution_name (في المسار النظري فقط)
+        // حساب إجمالي أيام فترات الخبرة التدريسية للتحقق من شرط السنتين (730 يوماً) في المسار النظري فقط
         $calcExpDays = 0;
         if ($isTheoreticalTrack) {
             if ($request->has('experiences') && is_array($request->input('experiences'))) {
-                $normExp = [];
-                foreach ($request->input('experiences') as $idx => $exp) {
-                    if (is_array($exp)) {
-                        $inst = trim($exp['institution_name'] ?? $exp['institution'] ?? '');
-                        if ($inst !== '') {
-                            $exp['institution_name'] = $inst;
-                            $exp['institution'] = $inst;
-                        }
-                        $normExp[$idx] = $exp;
-                    }
-                }
-                $request->merge(['experiences' => $normExp]);
-            }
-
-            // حساب إجمالي أيام فترات الخبرة التدريسية للتحقق من شرط السنتين (730 يوماً)
-            if ($request->has('experiences') && is_array($request->input('experiences'))) {
-                foreach ($request->input('experiences') as $exp) {
-                    $inst = !empty($exp['institution_name']) ? $exp['institution_name'] : (!empty($exp['institution']) ? $exp['institution'] : null);
-                    if ($inst && !empty($exp['start_date']) && !empty($exp['end_date'])) {
-                        try {
-                            $sDate = \Carbon\Carbon::parse($exp['start_date']);
-                            $eDate = \Carbon\Carbon::parse($exp['end_date']);
-                            if ($eDate->gte($sDate)) {
-                                $calcExpDays += (int) $sDate->diffInDays($eDate);
-                            }
-                        } catch (\Exception $e) {}
-                    }
-                }
+                $parsedExpPreview = $this->parseStructuredExperiences($request->input('experiences'));
+                $calcExpDays = $parsedExpPreview['total_days'];
             }
             if ($calcExpDays == 0 && $request->filled('exp_from_year') && $request->filled('exp_to_year')) {
                 try {
                     $sDate = \Carbon\Carbon::parse($request->exp_from_year);
                     $eDate = \Carbon\Carbon::parse($request->exp_to_year);
-                    if ($eDate->gte($sDate)) {
+                    if ($eDate->gt($sDate)) {
                         $calcExpDays += (int) $sDate->diffInDays($eDate);
                     }
                 } catch (\Exception $e) {}
@@ -386,7 +578,7 @@ class ApplicationWizardController extends Controller
             $rules = [
                 'track_type' => 'nullable|string|in:applied,theoretical',
                 'full_name' => $isAdminEdit ? 'required|string|max:255' : 'nullable|string|max:255',
-                'national_id' => $isAdminEdit ? 'nullable|string|max:50' : 'nullable|string|regex:/^[0-9]{1,11}$/',
+                'national_id' => $isAdminEdit ? 'nullable|string|max:50' : $this->nationalIdOrPassportRule(false),
                 'father_name' => 'nullable|string|max:255',
                 'mother_name' => 'nullable|string|max:255',
                 'nationality_id' => 'nullable',
@@ -439,27 +631,27 @@ class ApplicationWizardController extends Controller
                 'exp_from_year' => 'nullable',
                 'exp_to_year' => 'nullable',
                 'experiences' => 'nullable|array',
+                'experiences.*.university_id' => 'nullable|integer|exists:lookup_universities,id',
+                'experiences.*.faculty' => 'nullable|string|max:255',
+                'experiences.*.department' => 'nullable|string|max:255',
+                'experiences.*.general_specialization' => 'nullable|string|max:255',
                 'experiences.*.institution_name' => 'nullable|string|max:255',
                 'experiences.*.institution' => 'nullable|string|max:255',
                 'experiences.*.role_or_subject' => 'nullable|string|max:255',
-                'experiences.*.start_date' => 'nullable',
-                'experiences.*.end_date' => 'nullable',
+                'experiences.*.start_date' => 'nullable|date',
+                'experiences.*.end_date' => 'nullable|date',
                 'experiences.*.duration_days' => 'nullable',
                 'experiences.*.notes' => 'nullable|string',
 
                 'req_no' => 'nullable',
                 'req_date' => 'nullable',
-                'is_first_time' => 'nullable',
-                'parent_application_id' => 'nullable|integer',
 
                 'file_uni_request' => 'nullable|file|mimes:pdf|max:2048',
                 'file_national_id' => 'nullable|file|mimes:pdf|max:2048',
                 'file_hs_cert' => 'nullable|file|mimes:pdf|max:2048',
                 'file_ba_cert' => 'nullable|file|mimes:pdf|max:2048',
                 'file_ma_cert' => 'nullable|file|mimes:pdf|max:2048',
-                'file_ma_defense_decision' => 'nullable|file|mimes:pdf|max:2048',
-                'file_ma_grant_decision' => 'nullable|file|mimes:pdf|max:2048',
-                'file_ma_reg_decision' => 'nullable|file|mimes:pdf|max:2048',
+                'file_ma_council_decisions' => 'nullable|file|mimes:pdf|max:2048',
                 'file_ma_dates' => 'nullable|file|mimes:pdf|max:2048',
                 'file_thesis_summary' => 'nullable|file|mimes:pdf|max:5120',
                 'file_lang_cert' => 'nullable|file|mimes:pdf|max:2048',
@@ -469,10 +661,13 @@ class ApplicationWizardController extends Controller
                 'file_payment' => 'nullable|file|mimes:pdf|max:2048',
                 'file_exp_cert' => 'nullable|file|mimes:pdf|max:2048',
                 'file_contracts' => 'nullable|file|mimes:pdf|max:2048',
-                'file_salary_slips' => 'nullable|file|mimes:pdf|max:2048',
+                'file_salary_slips' => 'nullable|file|mimes:pdf|max:5120',
                 'file_other_attachments' => 'nullable|file|mimes:pdf|max:2048',
             ];
-            $messages = [];
+            $messages = [
+                'file_thesis_summary.max' => 'حجم ملف ملخص رسالة الماجستير يجب ألا يتجاوز 5 ميغابايت.',
+                'file_salary_slips.max' => 'حجم ملف كشوفات الرواتب أو التحويلات البنكية المصدقة يجب ألا يتجاوز 5 ميغابايت.',
+            ];
         } else {
             $rules = [
                 'track_type' => 'nullable|string|in:applied,theoretical',
@@ -480,7 +675,7 @@ class ApplicationWizardController extends Controller
                 'father_name' => 'required|string|max:255',
                 'mother_name' => 'required|string|max:255',
                 'nationality_id' => 'required|exists:lookup_countries,id',
-                'national_id' => ['required', 'regex:/^[0-9]{11}$/'],
+                'national_id' => $this->nationalIdOrPassportRule(true),
                 'dob' => 'required|date',
                 'job_title' => 'required|string|max:150',
                 'phone' => 'nullable|string|regex:/^[0-9]{10}$/',
@@ -508,12 +703,16 @@ class ApplicationWizardController extends Controller
                 'ba_registration_date' => 'nullable|date',
                 'ba_grant_date' => 'required|date|before_or_equal:today',
                 'ba_rank' => 'required|string|max:100',
-                'ba_decision_no' => ($request->ba_country_id != $syriaId) ? 'required|string|max:100' : 'nullable|string|max:100',
-                'ba_decision_date' => ($request->ba_country_id != $syriaId) ? 'required|date' : 'nullable|date',
-                'ba_decision_file' => ($request->ba_country_id != $syriaId && !$hasBaDecision) ? 'required|file|mimes:pdf|max:2048' : 'nullable|file|mimes:pdf|max:2048',
+                // الإجازة الجامعية لا تتطلب قرار معادلة أو تاريخ قرار أو مرفق قرار معادلة حتى لو كانت غير سورية
+                'ba_decision_no' => 'nullable|string|max:100',
+                'ba_decision_date' => 'nullable|date',
+                'ba_decision_file' => 'nullable|file|mimes:pdf|max:2048',
                 'file_ba_decision' => 'nullable|file|mimes:pdf|max:2048',
 
-                'ma_university_id' => 'required|exists:lookup_universities,id',
+                'ma_university_id' => [
+                    'required',
+                    Rule::in(LookupUniversity::syrianAll()->pluck('id')->all()),
+                ],
                 'ma_faculty' => 'required|string|max:255',
                 'ma_department' => 'required|string|max:255',
                 'ma_general_specialization' => 'required|string|max:255',
@@ -541,93 +740,70 @@ class ApplicationWizardController extends Controller
 
                 'req_no' => 'required',
                 'req_date' => 'required|date',
-                'parent_application_id' => 'nullable|integer',
                 'courses' => 'nullable|array',
                 'courses.*.name' => 'nullable|string|max:255',
                 'courses.*.faculty' => 'nullable|string|max:255',
                 'courses.*.department' => 'nullable|string|max:255',
 
-                // الـ 13 مرفقاً المشتركة (10 إلزامية + 3 اختيارية) + حقول التوافق القديمة
-                'file_national_id' => $reqOrNullable(13, 'national_id'),
-                'file_hs_cert' => $reqOrNullable(1, 'hs_cert'),
-                'file_ba_cert' => $reqOrNullable(3, 'ba_cert'),
-                'file_ma_cert' => $reqOrNullable(6, 'ma_cert'),
-                'file_ma_defense_decision' => $reqOrNullable(7, 'ma_defense_decision'),
-                'file_ma_grant_decision' => $reqOrNullable(7, 'ma_grant_decision'),
-                'file_ma_reg_decision' => $reqOrNullable(7, 'ma_reg_decision'),
-                'file_payment' => $reqOrNullable(16, 'payment'),
-                'file_cv' => $reqOrNullable(14, 'cv'),
-                'file_thesis_summary' => $reqOrNullable(8, 'thesis_summary', 5120),
-                'file_nat_library_receipt' => 'nullable|file|mimes:pdf|max:2048',
-                'file_lang_cert' => 'nullable|file|mimes:pdf|max:2048',
+                // المرفقات المعيارية الموحدة للماجستير الداخلي (تطبيقي ونظري)
+                'file_national_id' => $reqOrNullable(LookupAttachmentType::ID_OR_PASSPORT, 'national_id'),
+                'file_hs_cert' => $reqOrNullable(LookupAttachmentType::HIGH_SCHOOL_CERT, 'hs_cert'),
+                'file_ba_cert' => $reqOrNullable(LookupAttachmentType::BACHELOR_CERT, 'ba_cert'),
+                'file_ma_cert' => $reqOrNullable(LookupAttachmentType::MASTER_CERT, 'ma_cert'),
+                'file_ma_council_decisions' => ($hasMaCouncilDec || $request->hasFile('file_ma_dates')) ? 'nullable|file|mimes:pdf|max:2048' : 'required|file|mimes:pdf|max:2048',
+                'file_thesis_summary' => $reqOrNullable(LookupAttachmentType::MASTER_THESIS_SUMMARY, 'thesis_summary', 5120),
+                'file_payment' => $reqOrNullable(LookupAttachmentType::MASTER_FEE_RECEIPT, 'payment'),
+                'file_cv' => $reqOrNullable(LookupAttachmentType::CANDIDATE_CV, 'cv'),
+                'file_uni_request' => $reqOrNullable(LookupAttachmentType::UNIVERSITY_REQUEST, 'uni_request'),
                 'file_icdl_cert' => 'nullable|file|mimes:pdf|max:2048',
+                'file_lang_cert' => 'nullable|file|mimes:pdf|max:2048',
+                'file_nat_library_receipt' => 'nullable|file|mimes:pdf|max:2048',
                 // مرفقات المسار النظري الإلزامية (3 مرفقات إضافية)
                 'file_contracts' => ($isTheoreticalTrack && !$hasContracts) ? 'required|file|mimes:pdf|max:2048' : 'nullable|file|mimes:pdf|max:2048',
-                'file_salary_slips' => ($isTheoreticalTrack && !$hasSalarySlips) ? 'required|file|mimes:pdf|max:2048' : 'nullable|file|mimes:pdf|max:2048',
+                'file_salary_slips' => ($isTheoreticalTrack && !$hasSalarySlips) ? 'required|file|mimes:pdf|max:5120' : 'nullable|file|mimes:pdf|max:5120',
                 'file_exp_cert' => ($isTheoreticalTrack && !$hasExpCert) ? 'required|file|mimes:pdf|max:2048' : 'nullable|file|mimes:pdf|max:2048',
-                // حقول إلزامية + اختيارية
-                'file_uni_request' => $reqOrNullable(15, 'uni_request'),
                 'file_ma_dates' => 'nullable|file|mimes:pdf|max:2048',
                 'file_other_attachments' => 'nullable|file|mimes:pdf|max:2048',
             ];
 
             if ($isTheoreticalTrack) {
-                $hasExperiences = is_array($request->input('experiences')) && count($request->input('experiences')) > 0;
-                $hasLegacyExp = $request->filled('exp_place') && $request->filled('exp_from_year') && $request->filled('exp_to_year');
-
-                if ($hasExperiences) {
-                    $rules['experiences'] = 'required|array|min:1';
-                    $rules['experiences.*.institution_name'] = 'required|string|max:255';
-                    $rules['experiences.*.start_date'] = 'required|date';
-                    $rules['experiences.*.end_date'] = 'required|date|after_or_equal:experiences.*.start_date';
-                } elseif (!$hasLegacyExp) {
-                    $rules['experiences'] = 'required|array|min:1';
-                }
+                $rules = array_merge($rules, $this->theoreticalExperienceValidationRules());
             }
 
-            $messages = [
-                'national_id.required' => 'الرقم الوطني مطلوب.',
-                'national_id.regex' => 'الرقم الوطني يجب أن يتألف من 11 رقماً حصراً.',
+            $messages = array_merge([
+                'national_id.required' => 'يرجى إدخال الرقم الوطني أو رقم جواز السفر.',
+                'national_id.regex' => 'يرجى إدخال الرقم الوطني (11 رقماً) أو رقم جواز السفر (أحرف إنكليزية وأرقام دون مسافات، من 5 إلى 20 خانة).',
                 'mobile.regex' => 'رقم الهاتف المحمول يجب أن يتكون من 10 أرقام.',
                 'phone.regex' => 'رقم الهاتف الأرضي يجب أن يتكون من 10 أرقام.',
                 'email.email' => 'البريد الإلكتروني المدخل غير صحيح.',
                 'hs_decision_no.required' => 'يرجى إدخال رقم قرار معادلة الشهادة الثانوية غير السورية.',
                 'hs_decision_date.required' => 'يرجى إدخال تاريخ قرار معادلة الشهادة الثانوية غير السورية.',
-                'hs_decision_file.required' => 'يرجى رفع صورة عن قرار معادلة الشهادة الثانوية غير السورية (PDF).',
-                'ba_decision_no.required' => 'يرجى إدخال رقم قرار تعادل الإجازة الجامعية غير السورية.',
-                'ba_decision_date.required' => 'يرجى إدخال تاريخ قرار تعادل الإجازة الجامعية غير السورية.',
-                'ba_decision_file.required' => 'يرجى رفع صورة عن قرار معادلة الإجازة الجامعية غير السورية (PDF).',
+                'hs_decision_file.required' => 'يرجى رفع صورة عن قرار معادلة الشهادة الثانوية (PDF).',
                 'ba_grant_date.before_or_equal' => 'تاريخ التخرج من الإجازة يجب أن يكون قبل أو يساوي اليوم الحالي.',
                 'ma_defense_date.after' => 'تاريخ المناقشة يجب أن يكون بعد تاريخ التسجيل بالدرجة.',
                 'ma_grant_date.after' => 'تاريخ منح الدرجة يجب أن يكون بعد تاريخ المناقشة.',
                 'ma_grant_date.before_or_equal' => 'تاريخ منح الدرجة يجب أن يكون قبل أو يساوي اليوم الحالي.',
-                'experiences.required' => 'في مسار الماجستير النظري، يجب إدخال فترة خبرة تدريسية واحدة على الأقل (بمجموع لا يقل عن سنتين).',
-                'experiences.min' => 'في مسار الماجستير النظري، يجب إدخال فترة خبرة تدريسية واحدة على الأقل (بمجموع لا يقل عن سنتين).',
-                'experiences.*.institution_name.required' => 'يرجى إدخال اسم الجامعة أو الجهة لكل فترة خبرة تدريسية.',
-                'experiences.*.institution.required' => 'يرجى إدخال اسم الجامعة أو الجهة لكل فترة خبرة تدريسية.',
-                'experiences.*.start_date.required' => 'يرجى إدخال تاريخ بداية فترة الخبرة التدريسية.',
-                'experiences.*.start_date.date' => 'تاريخ بداية فترة الخبرة التدريسية غير صحيح.',
-                'experiences.*.end_date.required' => 'يرجى إدخال تاريخ نهاية فترة الخبرة التدريسية.',
-                'experiences.*.end_date.date' => 'تاريخ نهاية فترة الخبرة التدريسية غير صحيح.',
-                'experiences.*.end_date.after_or_equal' => 'تاريخ نهاية الخبرة التدريسية يجب أن يكون مساوياً أو لاحقاً لتاريخ البداية.',
-                'file_national_id.required' => 'يرجى إرفاق صورة الهوية الشخصية أو جواز السفر كمتطلب إلزامي.',
-                'file_hs_cert.required' => 'يرجى رفع ملف نسخة مصدقة عن الشهادة الثانوية (PDF).',
-                'file_ba_cert.required' => 'يرجى رفع ملف مصدقة الإجازة الجامعية الأولى (PDF).',
-                'file_ma_cert.required' => 'يرجى رفع ملف نسخة مصدقة عن شهادة الماجستير (PDF).',
-                'file_ma_defense_decision.required' => 'يرجى رفع صورة عن قرار مجلس الدراسات العليا بالمناقشة بالماجستير (PDF).',
-                'file_ma_grant_decision.required' => 'يرجى رفع صورة عن قرار مجلس الجامعة بمنح درجة الماجستير (PDF).',
-                'file_ma_reg_decision.required' => 'يرجى رفع صورة عن قرار مجلس الجامعة بالتسجيل بدرجة الماجستير (PDF).',
-                'file_thesis_summary.required' => 'يرجى رفع ملف ملخص رسالة الماجستير (PDF).',
+                'file_national_id.required' => 'يرجى إرفاق صورة عن الهوية الشخصية أو جواز السفر (PDF).',
+                'file_hs_cert.required' => 'يرجى إرفاق نسخة مصدقة عن الشهادة الثانوية (PDF).',
+                'file_ba_cert.required' => 'يرجى إرفاق مصدقة الإجازة الجامعية الأولى (PDF).',
+                'file_ma_cert.required' => 'يرجى إرفاق نسخة مصدقة عن شهادة الماجستير (PDF).',
+                'file_ma_council_decisions.required' => 'يرجى إرفاق صور عن قرارات مجلس الجامعة في التسجيل والمناقشة والمنح لدرجة الماجستير (PDF).',
+                'file_thesis_summary.required' => 'يرجى إرفاق ملخص رسالة الماجستير باللغة العربية إلكترونياً (PDF).',
                 'file_thesis_summary.max' => 'حجم ملف ملخص رسالة الماجستير يجب ألا يتجاوز 5 ميغابايت.',
-                'file_cv.required' => 'يرجى رفع ملف السيرة الذاتية للمرشح (PDF).',
-                'file_payment.required' => 'يرجى رفع ملف إيصال تسديد رسم تعادل الماجستير (PDF).',
-                'file_uni_request.required' => 'يرجى رفع طلب الجامعة للتعادل (كتاب طلب التقويم الصادر عن الجامعة) بصيغة PDF.',
-                'file_exp_cert.required' => 'يرجى رفع وثائق وشهادات الخبرة التدريسية (PDF).',
-                'file_contracts.required' => 'يرجى رفع صور العقود التدريسية المصدقة لمدة لا تقل عن سنتين (PDF).',
-                'file_salary_slips.required' => 'يرجى رفع كشوفات الرواتب أو التحويلات البنكية المصدقة (PDF).',
+                'file_cv.required' => 'يرجى إرفاق السيرة الذاتية للمرشح (PDF).',
+                'file_payment.required' => 'يرجى إرفاق إيصال تسديد رسم تعادل الماجستير (10,000 ل.س جديدة) بصيغة PDF.',
+                'file_uni_request.required' => 'يرجى إرفاق طلب الجامعة للتعادل (كتاب طلب التقويم الصادر عن الجامعة) بصيغة PDF.',
+                'file_exp_cert.required' => 'يرجى إرفاق وثائق وشهادات الخبرة التدريسية (PDF).',
+                'file_contracts.required' => 'يرجى إرفاق صور العقود التدريسية المصدقة لمدة لا تقل عن سنتين (PDF).',
+                'file_salary_slips.required' => 'يرجى إرفاق كشوفات الرواتب أو التحويلات البنكية المصدقة (PDF).',
+                'file_salary_slips.max' => 'حجم ملف كشوفات الرواتب أو التحويلات البنكية المصدقة يجب ألا يتجاوز 5 ميغابايت.',
                 'max' => 'حجم الملف المرفق يجب ألا يتجاوز 2 ميغابايت.',
-            ];
+            ], $this->theoreticalExperienceValidationMessages());
         }
+
+        $txTrackKey = $isTheoreticalTrack ? 'syrian_masters_theoretical' : 'syrian_masters_applied';
+        $rules = TransactionFormConfigService::applyToValidationRules($txTrackKey, $rules, $request, $existingApp, $isDraft || $isAdminEdit);
+        $messages = array_merge($messages, TransactionFormConfigService::dynamicValidationMessages($txTrackKey));
 
         $validated = $request->validate($rules, $messages);
 
@@ -719,38 +895,28 @@ class ApplicationWizardController extends Controller
         if ($isTheoreticalTrack) {
             $experiencesInput = $request->input('experiences', []);
             if (is_array($experiencesInput)) {
-                foreach ($experiencesInput as $exp) {
-                    $instName = !empty($exp['institution_name']) ? $exp['institution_name'] : (!empty($exp['institution']) ? $exp['institution'] : null);
-                    if (!empty($instName) && !empty($exp['start_date']) && !empty($exp['end_date'])) {
-                        $startDate = \Carbon\Carbon::parse($exp['start_date']);
-                        $endDate = \Carbon\Carbon::parse($exp['end_date']);
-                        $durationDays = $endDate->gte($startDate) ? (int) $startDate->diffInDays($endDate) : 0;
-                        $totalExpDays += $durationDays;
-                        $validExperiences[] = [
-                            'institution_name' => trim($instName),
-                            'role_or_subject'  => !empty($exp['role_or_subject']) ? trim($exp['role_or_subject']) : null,
-                            'start_date'       => $exp['start_date'],
-                            'end_date'         => $exp['end_date'],
-                            'duration_days'    => $durationDays,
-                            'notes'            => !empty($exp['notes']) ? trim($exp['notes']) : null,
-                        ];
-                    }
-                }
+                $parsedExp = $this->parseStructuredExperiences($experiencesInput);
+                $validExperiences = $parsedExp['items'];
+                $totalExpDays = $parsedExp['total_days'];
             }
 
             // دعم احتياطي للبيانات المدخلة بالحقول القديمة إن لم توجد مصفوفة الخبرات
             if (empty($validExperiences) && $request->filled('exp_from_year') && $request->filled('exp_to_year') && $request->filled('exp_place')) {
                 $startDate = \Carbon\Carbon::parse($request->exp_from_year);
                 $endDate = \Carbon\Carbon::parse($request->exp_to_year);
-                $durationDays = $endDate->gte($startDate) ? (int) $startDate->diffInDays($endDate) : 0;
+                $durationDays = $endDate->gt($startDate) ? (int) $startDate->diffInDays($endDate) : 0;
                 $totalExpDays += $durationDays;
                 $validExperiences[] = [
-                    'institution_name' => trim($request->exp_place),
-                    'role_or_subject'  => 'تدريس جامعي',
-                    'start_date'       => $request->exp_from_year,
-                    'end_date'         => $request->exp_to_year,
-                    'duration_days'    => $durationDays,
-                    'notes'            => null,
+                    'university_id'          => null,
+                    'faculty'                => null,
+                    'department'             => null,
+                    'general_specialization' => null,
+                    'institution_name'       => trim($request->exp_place),
+                    'role_or_subject'        => 'تدريس جامعي',
+                    'start_date'             => $request->exp_from_year,
+                    'end_date'               => $request->exp_to_year,
+                    'duration_days'          => $durationDays,
+                    'notes'                  => null,
                 ];
             }
         }
@@ -765,20 +931,18 @@ class ApplicationWizardController extends Controller
             ? ($existingApp->getRawOriginal('status') ?: $existingApp->status)
             : ($isDraft ? 'مسودة' : 'تحت التدقيق الأولي');
         $application = $existingApp;
-        $isFirstTime = ((int) $request->input('is_first_time', 1) === 1) ? 1 : 0;
-        $parentAppId = ($isFirstTime === 0 && $request->filled('parent_application_id')) ? $request->input('parent_application_id') : null;
 
         if ($application) {
             $application->update([
                 'candidate_id' => $profile->id,
-                'parent_application_id' => $parentAppId,
+                'parent_application_id' => $application->parent_application_id,
                 'request_type' => $requestType,
                 'work_university_id' => $uniId,
                 'work_faculty' => $request->ma_faculty,
                 'work_department' => $request->ma_department,
                 'new_uni_request_no' => $request->req_no,
                 'new_uni_request_date' => $request->req_date,
-                'is_first_time' => $isFirstTime,
+                'is_first_time' => true,
                 'has_previous_degree' => $isTheoreticalTrack,
                 'status' => $appStatus,
             ]);
@@ -790,7 +954,9 @@ class ApplicationWizardController extends Controller
         } else {
             $application = Application::create([
                 'candidate_id' => $profile->id,
-                'parent_application_id' => $parentAppId,
+                'parent_application_id' => null,
+                'service_type_id' => $this->resolveServiceTypeId($syrianMasterServiceCode),
+                'application_purpose' => 'new',
                 'application_no' => $appNo,
                 'request_type' => $requestType,
                 'work_university_id' => $uniId,
@@ -798,7 +964,7 @@ class ApplicationWizardController extends Controller
                 'work_department' => $request->ma_department,
                 'new_uni_request_no' => $request->req_no,
                 'new_uni_request_date' => $request->req_date,
-                'is_first_time' => $isFirstTime,
+                'is_first_time' => true,
                 'study_system' => 'فصلي',
                 'has_previous_degree' => $isTheoreticalTrack,
                 'status' => $appStatus,
@@ -929,22 +1095,27 @@ class ApplicationWizardController extends Controller
         if ($isTheoreticalTrack) {
             foreach ($validExperiences as $vExp) {
                 ApplicationExperience::create([
-                    'application_id'   => $application->id,
-                    'education_id'     => $edMA->id,
-                    'institution_name' => $vExp['institution_name'],
-                    'role_or_subject'  => $vExp['role_or_subject'],
-                    'start_date'       => $vExp['start_date'],
-                    'end_date'         => $vExp['end_date'],
-                    'duration_days'    => $vExp['duration_days'],
-                    'notes'            => $vExp['notes'],
+                    'application_id'         => $application->id,
+                    'education_id'           => $edMA->id,
+                    'university_id'          => $vExp['university_id'] ?? null,
+                    'faculty'                => $vExp['faculty'] ?? null,
+                    'department'             => $vExp['department'] ?? null,
+                    'general_specialization' => $vExp['general_specialization'] ?? null,
+                    'institution_name'       => $vExp['institution_name'],
+                    'role_or_subject'        => $vExp['role_or_subject'],
+                    'start_date'             => $vExp['start_date'],
+                    'end_date'               => $vExp['end_date'],
+                    'duration_days'          => $vExp['duration_days'],
+                    'notes'                  => $vExp['notes'],
                 ]);
             }
         }
 
-        // 8. حفظ وربط المرفقات بالأرقام المعيارية (1 - 23) بدون تعارض للأنواع المشتركة
+        // 8. حفظ وربط المرفقات بالأرقام والأسماء المعيارية الموحدة (1 - 28) وبالترتيب الموحد
         $folder = 'attachments/' . $application->id;
 
-        $uploadAndAttach = function($fileKey, $educationId, $typeId, $notes, $existingKey = null) use ($request, $folder, $existingAttachments, $sharedTypeIds) {
+        $uploadAndAttach = function($fileKey, $educationId, $typeId, $existingKey = null) use ($request, $folder, $existingAttachments) {
+            $canonicalNote = LookupAttachmentType::canonicalName((int) $typeId);
             if ($request->hasFile($fileKey)) {
                 $file = $request->file($fileKey);
                 $path = $file->store($folder, 'public');
@@ -952,86 +1123,78 @@ class ApplicationWizardController extends Controller
                     'education_id' => $educationId,
                     'attachment_type_id' => $typeId,
                     'file_path' => $path,
-                    'notes' => $notes,
+                    'notes' => $canonicalNote,
                 ]);
             } else {
-                $oldPath = ($existingAttachments[$notes] ?? null)
+                $oldPath = ($existingAttachments[$typeId] ?? null)
                     ?? ($existingKey && isset($existingAttachments[$existingKey]) ? $existingAttachments[$existingKey] : null)
-                    ?? (!in_array((int)$typeId, $sharedTypeIds, true) ? ($existingAttachments[$typeId] ?? null) : null);
+                    ?? ($existingAttachments[$canonicalNote] ?? null);
 
                 if ($oldPath) {
                     EducationAttachment::create([
                         'education_id' => $educationId,
                         'attachment_type_id' => $typeId,
                         'file_path' => $oldPath,
-                        'notes' => $notes,
+                        'notes' => $canonicalNote,
                     ]);
                 }
             }
         };
 
-        // 1. الهوية الشخصية / جواز السفر (13)
-        if ($request->hasFile('file_national_id') || isset($existingAttachments[13]) || isset($existingAttachments['national_id'])) {
-            $uploadAndAttach('file_national_id', $edMA->id, 13, 'صورة عن الهوية الشخصية / جواز السفر', 'national_id');
-        }
+        // 1. الهوية الشخصية أو جواز السفر (1)
+        $uploadAndAttach('file_national_id', $edMA->id, LookupAttachmentType::ID_OR_PASSPORT, 'national_id');
 
-        // 2. الشهادة الثانوية (1) وقرار معادلتها إن كانت غير سورية (2)
-        $uploadAndAttach('file_hs_cert', $edHS->id, 1, 'نسخة مصدقة عن الشهادة الثانوية', 'hs_cert');
+        // 2. الشهادة الثانوية (2) وقرار معادلتها إن كانت غير سورية (3)
+        $uploadAndAttach('file_hs_cert', $edHS->id, LookupAttachmentType::HIGH_SCHOOL_CERT, 'hs_cert');
         $hsDecisionInput = $request->hasFile('file_hs_decision') ? 'file_hs_decision' : 'hs_decision_file';
-        if ($request->hasFile($hsDecisionInput) || $hasHsDecision) {
-            $uploadAndAttach($hsDecisionInput, $edHS->id, 2, 'قرار معادلة الشهادة الثانوية غير السورية', 'hs_decision');
+        if ($request->hasFile($hsDecisionInput) || ($request->hs_country_id != $syriaId && $hasHsDecision)) {
+            $uploadAndAttach($hsDecisionInput, $edHS->id, LookupAttachmentType::HIGH_SCHOOL_EQUIVALENCE, 'hs_decision');
         }
 
-        // 3. مصدقة الإجازة الجامعية الأولى (3) وقرار معادلتها إن كانت غير سورية (4)
-        $uploadAndAttach('file_ba_cert', $edBA->id, 3, 'مصدقة الإجازة الجامعية الأولى', 'ba_cert');
-        $baDecisionInput = $request->hasFile('file_ba_decision') ? 'file_ba_decision' : 'ba_decision_file';
-        if ($request->hasFile($baDecisionInput) || $hasBaDecision) {
-            $uploadAndAttach($baDecisionInput, $edBA->id, 4, 'قرار معادلة الإجازة الجامعية الأولى غير السورية', 'ba_decision');
+        // 3. مصدقة الإجازة الجامعية الأولى (4)
+        $uploadAndAttach('file_ba_cert', $edBA->id, LookupAttachmentType::BACHELOR_CERT, 'ba_cert');
+
+        // 4. نسخة مصدقة عن شهادة الماجستير (5) + قرارات مجلس الجامعة الموحدة للماجستير (7)
+        $uploadAndAttach('file_ma_cert', $edMA->id, LookupAttachmentType::MASTER_CERT, 'ma_cert');
+        $maCouncilInput = $request->hasFile('file_ma_council_decisions') ? 'file_ma_council_decisions' : 'file_ma_dates';
+        $uploadAndAttach($maCouncilInput, $edMA->id, LookupAttachmentType::MASTER_COUNCIL_DECISIONS, 'ma_council_decisions');
+
+        // 5. ملخص رسالة الماجستير (8) + إيصال الرسم (14) + السيرة الذاتية (17) + طلب الجامعة (18)
+        $uploadAndAttach('file_thesis_summary', $edMA->id, LookupAttachmentType::MASTER_THESIS_SUMMARY, 'thesis_summary');
+        $uploadAndAttach('file_payment', $edMA->id, LookupAttachmentType::MASTER_FEE_RECEIPT, 'payment');
+        $uploadAndAttach('file_cv', $edMA->id, LookupAttachmentType::CANDIDATE_CV, 'cv');
+        $uploadAndAttach('file_uni_request', $edMA->id, LookupAttachmentType::UNIVERSITY_REQUEST, 'uni_request');
+
+        // 6. الوثائق الاختيارية المشتركة (ICDL 22 / اللغة الإنكليزية 23 / المكتبة الوطنية 24)
+        if ($request->hasFile('file_icdl_cert') || isset($existingAttachments[LookupAttachmentType::ICDL_CERT]) || isset($existingAttachments['icdl_cert'])) {
+            $uploadAndAttach('file_icdl_cert', $edMA->id, LookupAttachmentType::ICDL_CERT, 'icdl_cert');
+        }
+        if ($request->hasFile('file_lang_cert') || isset($existingAttachments[LookupAttachmentType::ENGLISH_CERT]) || isset($existingAttachments['lang_cert'])) {
+            $uploadAndAttach('file_lang_cert', $edMA->id, LookupAttachmentType::ENGLISH_CERT, 'lang_cert');
+        }
+        if ($request->hasFile('file_nat_library_receipt') || isset($existingAttachments[LookupAttachmentType::NATIONAL_LIBRARY_RECEIPT]) || isset($existingAttachments['nat_library_receipt'])) {
+            $uploadAndAttach('file_nat_library_receipt', $edMA->id, LookupAttachmentType::NATIONAL_LIBRARY_RECEIPT, 'nat_library_receipt');
         }
 
-        // 4. شهادة الماجستير (6) وقرارات المجالس الثلاثة (7)
-        $uploadAndAttach('file_ma_cert', $edMA->id, 6, 'نسخة مصدقة عن شهادة الماجستير', 'ma_cert');
-        $uploadAndAttach('file_ma_defense_decision', $edMA->id, 7, 'صورة عن قرار مجلس الدراسات العليا بالمناقشة بالماجستير', 'ma_defense_decision');
-        $uploadAndAttach('file_ma_grant_decision', $edMA->id, 7, 'صورة عن قرار مجلس الجامعة بمنح درجة الماجستير', 'ma_grant_decision');
-        $uploadAndAttach('file_ma_reg_decision', $edMA->id, 7, 'صورة عن قرار مجلس الجامعة بالتسجيل بدرجة الماجستير', 'ma_reg_decision');
-        if ($request->hasFile('file_ma_dates') || isset($existingAttachments['ma_dates'])) {
-            $uploadAndAttach('file_ma_dates', $edMA->id, 7, 'وثيقة تواريخ وقرارات المجلس للماجستير', 'ma_dates');
-        }
-
-        // 8-10. إيصال الرسم (16) + السيرة الذاتية (14) + ملخص الرسالة (8)
-        $uploadAndAttach('file_payment', $edMA->id, 16, 'إيصال تسديد رسم تعادل الماجستير (100,000 ل.س)', 'payment');
-        $uploadAndAttach('file_cv', $edMA->id, 14, 'السيرة الذاتية للمرشح', 'cv');
-        $uploadAndAttach('file_thesis_summary', $edMA->id, 8, 'ملخص رسالة الماجستير باللغة العربية', 'thesis_summary');
-
-        // 11-13. الوثائق الاختيارية المشتركة (المكتبة الوطنية 22 / اللغة 18 / الحاسوب 19)
-        if ($request->hasFile('file_nat_library_receipt') || isset($existingAttachments[22]) || isset($existingAttachments['nat_library_receipt'])) {
-            $uploadAndAttach('file_nat_library_receipt', $edMA->id, 22, 'إيصال المكتبة الوطنية لاستلام الرسالة / الأطروحة', 'nat_library_receipt');
-        }
-        if ($request->hasFile('file_lang_cert') || isset($existingAttachments[18]) || isset($existingAttachments['lang_cert'])) {
-            $uploadAndAttach('file_lang_cert', $edMA->id, 18, 'شهادة إتقان اللغة الإنكليزية', 'lang_cert');
-        }
-        if ($request->hasFile('file_icdl_cert') || isset($existingAttachments[19]) || isset($existingAttachments['icdl_cert'])) {
-            $uploadAndAttach('file_icdl_cert', $edMA->id, 19, 'شهادة مهارات الحاسوب (ICDL)', 'icdl_cert');
-        }
-
-        // 14-16. مرفقات الخبرة التدريسية (في المسار النظري فقط)
+        // 7. مرفقات الخبرة التدريسية (في المسار النظري فقط: العقود 25 / كشوفات الرواتب 26 / وثائق الخبرة 27)
         if ($isTheoreticalTrack) {
             if ($request->hasFile('file_contracts') || $hasContracts) {
-                $uploadAndAttach('file_contracts', $edMA->id, 21, 'صور العقود التدريسية المصدقة لمدة لا تقل عن سنتين', 'contracts');
+                $uploadAndAttach('file_contracts', $edMA->id, LookupAttachmentType::TEACHING_CONTRACTS, 'contracts');
             }
             if ($request->hasFile('file_salary_slips') || $hasSalarySlips) {
-                $uploadAndAttach('file_salary_slips', $edMA->id, 21, 'كشوفات الرواتب أو التحويلات البنكية المصدقة', 'salary_slips');
+                $uploadAndAttach('file_salary_slips', $edMA->id, LookupAttachmentType::SALARY_SLIPS, 'salary_slips');
             }
             if ($request->hasFile('file_exp_cert') || $hasExpCert) {
-                $uploadAndAttach('file_exp_cert', $edMA->id, 20, 'وثائق وشهادات الخبرة التدريسية', 'exp_cert');
+                $uploadAndAttach('file_exp_cert', $edMA->id, LookupAttachmentType::TEACHING_EXPERIENCE_CERT, 'exp_cert');
             }
         }
 
-        // طلب الجامعة للتعادل (15) ومرفقات أخرى (23)
-        $uploadAndAttach('file_uni_request', $edMA->id, 15, 'طلب الجامعة للتعادل (كتاب طلب التقويم الصادر عن الجامعة)', 'uni_request');
-        if ($request->hasFile('file_other_attachments') || isset($existingAttachments[23]) || isset($existingAttachments['other_attachments'])) {
-            $uploadAndAttach('file_other_attachments', $edMA->id, 23, 'مرفقات ووثائق أخرى', 'other_attachments');
+        // 8. مرفقات أخرى (28)
+        if ($request->hasFile('file_other_attachments') || isset($existingAttachments[LookupAttachmentType::OTHER_ATTACHMENTS]) || isset($existingAttachments['other_attachments'])) {
+            $uploadAndAttach('file_other_attachments', $edMA->id, LookupAttachmentType::OTHER_ATTACHMENTS, 'other_attachments');
         }
+
+        TransactionFormConfigService::persistCustomInputs($txTrackKey, $request, $application, $edMA);
 
         // 9. التوجيه والرسائل
         if ($isAdminEdit) {
@@ -1066,86 +1229,22 @@ class ApplicationWizardController extends Controller
                 ->with('submitted_app_no', $appNo);
         }
 
+        $request->session()->forget(CandidateEligibilityService::SESSION_KEY);
+
         return redirect()->route('university.dashboard')
             ->with('success', ($isExisting ? 'تم إعادة تعديل وحفظ بيانات ومرفقات الطلب رقم: ' : 'تم تقديم معاملة (' . $requestType . ') بنجاح للطلب رقم: ') . $appNo)
             ->with('submitted_app_id', $application->id)
             ->with('submitted_app_no', $appNo);
     }
     /**
-     * تصنيف المؤسسات الجامعية السورية إلى ثلاث مجموعات رسمية (حكومية 9، خاصة 36، معاهد عليا 3).
+     * تصنيف الجامعات السورية مباشرة من جدول lookup_universities (حكومية 9، خاصة 36).
      */
     private function getSyrianDoctorateUniversityGroups(?int $syriaId = null): array
     {
-        $syriaId = $syriaId ?: (LookupCountry::where('name', 'سوريا')->value('id') ?? 1);
-
-        $resolveNames = function (array $names) use ($syriaId) {
-            return collect($names)->map(fn (string $name) => LookupUniversity::firstOrCreate(
-                ['name' => $name],
-                ['country_id' => $syriaId]
-            ));
-        };
-
-        $publicNames = [
-            'جامعة دمشق',
-            'جامعة حلب',
-            'جامعة اللاذقية',
-            'جامعة حمص',
-            'الجامعة الافتراضية السورية',
-            'جامعة الفرات',
-            'جامعة حماة',
-            'جامعة طرطوس',
-            'جامعة إدلب',
-        ];
-
-        $privateNames = [
-            'الأكاديمية العربية للعلوم والتكنولوجيا والنقل البحري',
-            'جامعة القلمون الخاصة',
-            'الجامعة العربية الدولية',
-            'الجامعة السورية الخاصة',
-            'الجامعة الدولية الخاصة للعلوم والتكنولوجيا',
-            'جامعة الوادي الدولية',
-            'جامعة الرشيد الدولية',
-            'جامعة اليرموك الخاصة',
-            'الجامعة الوطنية الخاصة',
-            'جامعة قرطبة الخاصة',
-            'جامعة الاتحاد الخاصة',
-            'جامعة الشهباء الخاصة',
-            'جامعة الجزيرة الخاصة',
-            'الجامعة العربية الخاصة للعلوم والتكنولوجيا',
-            'جامعة الأندلس للعلوم الطبية',
-            'جامعة الحواش الخاصة',
-            'جامعة إيبلا الخاصة',
-            'جامعة الشام الخاصة',
-            'جامعة بلاد الشام للعلوم الشرعية',
-            'جامعة قاسيون الخاصة',
-            'جامعة الشمال الخاصة',
-            'جامعة ماري الخاصة',
-            'جامعة الشام',
-            'جامعة المنارة',
-            'جامعة أنطاكية السورية الخاصة',
-            'الجامعة الدولية للعلوم والنهضة',
-            'جامعة آرام للعلوم',
-            'السورية للعلوم والتكنولوجيا',
-            'جامعة باشاك شهير',
-            'جامعة الزهراء',
-            'جامعة المعالي',
-            'جامعة الزيتونة',
-            'جامعة الرواد للعلوم والثقافة',
-            'جامعة الأمانوس',
-            'جامعة المعارف الخاصة',
-            'الجامعة الإسلامية',
-        ];
-
-        $instituteNames = [
-            'المعهد العالي لإدارة الأعمال',
-            'المعهد الوطني للإدارة العامة',
-            'المعهد العالي للدراسات والبحوث السكانية',
-        ];
-
         return [
-            'public'     => $resolveNames($publicNames),
-            'private'    => $resolveNames($privateNames),
-            'institutes' => $resolveNames($instituteNames),
+            'public'     => LookupUniversity::syrianPublic(),
+            'private'    => LookupUniversity::syrianPrivate(),
+            'institutes' => collect(),
         ];
     }
 
@@ -1155,35 +1254,6 @@ class ApplicationWizardController extends Controller
     private function getSyrianDoctoratePhdUniversities(?int $syriaId = null)
     {
         return $this->getSyrianDoctorateUniversityGroups($syriaId)['public'];
-    }
-
-    /**
-     * أرقام أنواع المرفقات الثلاثة لقرارات جامعة الدكتوراه السورية.
-     */
-    private function getSyrianDoctorateDecisionAttachmentTypeIds(): array
-    {
-        $ensureType = function (int $preferredId, string $name): int {
-            $existing = LookupAttachmentType::where('name', $name)->value('id');
-            if ($existing) {
-                return (int) $existing;
-            }
-            if (!LookupAttachmentType::where('id', $preferredId)->exists()) {
-                \Illuminate\Support\Facades\DB::table('lookup_attachment_types')->insert([
-                    'id'         => $preferredId,
-                    'name'       => $name,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-                return $preferredId;
-            }
-            return (int) LookupAttachmentType::create(['name' => $name])->id;
-        };
-
-        return [
-            'registration' => $ensureType(26, 'قرار الجامعة بالتسجيل بدرجة الدكتوراه'),
-            'defense'      => $ensureType(27, 'قرار الجامعة بالمناقشة للدكتوراه'),
-            'grant'        => $ensureType(28, 'قرار الجامعة بالحصول على درجة الدكتوراه'),
-        ];
     }
 
     private function prepareSyrianDoctorateWizardData(Request $request, ?Application $adminDraft = null): array
@@ -1206,17 +1276,9 @@ class ApplicationWizardController extends Controller
         $syrianPrivateUnis = $syrianUniGroups['private'];
         $syrianInstitutes = $syrianUniGroups['institutes'];
         $phdUniversities = $syrianPublicUnis;
-        $phdDecisionTypeIds = $this->getSyrianDoctorateDecisionAttachmentTypeIds();
         $universities = LookupUniversity::with('country')->orderBy('name', 'asc')->get();
         $educationLevels = LookupEducationLevel::all();
         $notifications = $isAdminEdit ? collect() : $this->getUnreadNotifications();
-
-        $prevUniId = $isAdminEdit ? $draft->work_university_id : Auth::user()->university_id;
-        $previousApplications = Application::where('work_university_id', $prevUniId)
-            ->where('status', '!=', 'مسودة')
-            ->with('candidate')
-            ->orderBy('id', 'desc')
-            ->get();
 
         $adminSubmitRoute = $isAdminEdit ? route('admin.applications.wizard_update', $draft->id) : null;
         $adminWizardTrack = $isAdminEdit ? 'syrian_doctorate' : null;
@@ -1228,12 +1290,10 @@ class ApplicationWizardController extends Controller
             'syrianPrivateUnis',
             'syrianInstitutes',
             'phdUniversities',
-            'phdDecisionTypeIds',
             'educationLevels',
             'syriaId',
             'notifications',
             'draft',
-            'previousApplications',
             'isAdminEdit',
             'adminSubmitRoute',
             'adminWizardTrack'
@@ -1247,7 +1307,14 @@ class ApplicationWizardController extends Controller
             return redirect()->route('university.dashboard')->with('error', '🔒 عذراً! ' . $notice . ' (يمكنك تصفح البيانات والمعاملات والمراسلة فقط).');
         }
 
-        return view('university.apply.syrian_doctorate', $this->prepareSyrianDoctorateWizardData($request));
+        $guard = $this->guardNewWizardGet($request, 'phd_internal_theoretical');
+        if ($guard['redirect']) {
+            return $guard['redirect'];
+        }
+
+        $data = $this->prepareSyrianDoctorateWizardData($request);
+        $data['screenedCandidate'] = $guard['screenedCandidate'];
+        return view('university.apply.syrian_doctorate', $data);
     }
 
     public function submitSyrianDoctorateWizard(Request $request)
@@ -1294,6 +1361,9 @@ class ApplicationWizardController extends Controller
         }
 
         $isExisting = ($existingApp !== null);
+        if ($guardRedirect = $this->guardNewWizardPost($request, 'phd_internal_theoretical', (int) $uniId, $isAdminEdit, $isExisting)) {
+            return $guardRedirect;
+        }
         $wasAwaitingDocs = !$isAdminEdit && ($existingApp && (
             $existingApp->status_id == 3 || 
             in_array($existingApp->status, ['بانتظار الوثائق', 'بانتظار استكمال الوثائق', 'بانتظار تصحيح الوثائق', 'بانتظار الوثائق الناقصة', 3])
@@ -1310,78 +1380,75 @@ class ApplicationWizardController extends Controller
         $syriaId = $syriaCountry ? $syriaCountry->id : null;
         $phdUniversities = $this->getSyrianDoctoratePhdUniversities($syriaId);
         $allowedPhdUniIds = $phdUniversities->pluck('id')->all();
-        $phdDecTypeIds = $this->getSyrianDoctorateDecisionAttachmentTypeIds();
-        $regDecTypeId = $phdDecTypeIds['registration'];
-        $defDecTypeId = $phdDecTypeIds['defense'];
-        $grantDecTypeId = $phdDecTypeIds['grant'];
 
-        // تجميع المرفقات السابقة المحفوظة بالأرقام الجديدة وبالنصوص
+        // تجميع المرفقات السابقة بالمعرّفات المعيارية الموحدة (1 - 28)
         $existingAttachments = [];
         if ($existingApp) {
             foreach ($existingApp->educations as $ed) {
                 foreach ($ed->attachments as $att) {
                     $tId = (int) ($att->attachment_type_id ?? 0);
-                    if ($tId) {
-                        $existingAttachments[$tId] = $att->file_path;
-                    }
-                    if ($tId === $regDecTypeId) {
-                        $existingAttachments['phd_registration_decision'] = $att->file_path;
-                    } elseif ($tId === $defDecTypeId) {
-                        $existingAttachments['phd_defense_decision'] = $att->file_path;
-                    } elseif ($tId === $grantDecTypeId) {
-                        $existingAttachments['phd_grant_decision'] = $att->file_path;
+                    $path = $att->file_path;
+                    if (!$path) continue;
+
+                    if ($tId > 0) {
+                        $existingAttachments[$tId] = $path;
                     }
                     if ($att->notes) {
-                        $existingAttachments[$att->notes] = $att->file_path;
-                        if (str_contains($att->notes, 'هوية') || str_contains($att->notes, 'شخصية') || str_contains($att->notes, 'جواز')) {
-                            $existingAttachments[13] = $att->file_path;
-                            $existingAttachments['national_id'] = $att->file_path;
-                        } elseif ((str_contains($att->notes, 'ثانوية') || str_contains($att->notes, 'بكالوريا')) && !str_contains($att->notes, 'قرار')) {
-                            $existingAttachments[1] = $att->file_path;
-                            $existingAttachments['hs_cert'] = $att->file_path;
-                        } elseif (str_contains($att->notes, 'الإجازة') && !str_contains($att->notes, 'قرار')) {
-                            $existingAttachments[3] = $att->file_path;
-                            $existingAttachments['ba_cert'] = $att->file_path;
-                        } elseif (str_contains($att->notes, 'شهادة الماجستير') || str_contains($att->notes, 'شهادة ماجستير')) {
-                            $existingAttachments[6] = $att->file_path;
-                            $existingAttachments['ma_cert'] = $att->file_path;
-                        } elseif (str_contains($att->notes, 'قرار') && str_contains($att->notes, 'ماجستير')) {
-                            $existingAttachments[9] = $att->file_path;
-                            $existingAttachments['ma_decision'] = $att->file_path;
-                        } elseif (str_contains($att->notes, 'شهادة الدكتوراه') || (str_contains($att->notes, 'دكتوراه') && str_contains($att->notes, 'شهادة'))) {
-                            $existingAttachments[10] = $att->file_path;
-                            $existingAttachments['phd_cert'] = $att->file_path;
-                        } elseif (str_contains($att->notes, 'بالتسجيل')) {
-                            $existingAttachments[$regDecTypeId] = $att->file_path;
-                            $existingAttachments['phd_registration_decision'] = $att->file_path;
-                        } elseif (str_contains($att->notes, 'بالمناقشة')) {
-                            $existingAttachments[$defDecTypeId] = $att->file_path;
-                            $existingAttachments['phd_defense_decision'] = $att->file_path;
-                        } elseif (str_contains($att->notes, 'بالحصول على الدرجة')) {
-                            $existingAttachments[$grantDecTypeId] = $att->file_path;
-                            $existingAttachments['phd_grant_decision'] = $att->file_path;
-                        } elseif (str_contains($att->notes, 'ملخص') && (str_contains($att->notes, 'دكتوراه') || str_contains($att->notes, 'الأطروحة'))) {
-                            $existingAttachments[12] = $att->file_path;
-                            $existingAttachments['thesis_summary'] = $att->file_path;
-                        } elseif (str_contains($att->notes, 'السيرة') || str_contains($att->notes, 'سيرة')) {
-                            $existingAttachments[14] = $att->file_path;
-                            $existingAttachments['cv'] = $att->file_path;
-                        } elseif (str_contains($att->notes, 'طلب') || str_contains($att->notes, 'كتاب الجامعة')) {
-                            $existingAttachments[15] = $att->file_path;
-                            $existingAttachments['uni_request'] = $att->file_path;
-                        } elseif (str_contains($att->notes, '125,000') || str_contains($att->notes, '125000') || str_contains($att->notes, 'رسم تعادل') || (str_contains($att->notes, 'إيصال') && str_contains($att->notes, 'دفع'))) {
-                            $existingAttachments[17] = $att->file_path;
-                            $existingAttachments['fees_receipt'] = $att->file_path;
-                        } elseif (str_contains($att->notes, 'اللغة') || str_contains($att->notes, 'إنكليزية')) {
-                            $existingAttachments[18] = $att->file_path;
-                            $existingAttachments['english_test'] = $att->file_path;
-                        } elseif (str_contains($att->notes, 'ICDL') || str_contains($att->notes, 'حاسوب')) {
-                            $existingAttachments[19] = $att->file_path;
-                            $existingAttachments['icdl'] = $att->file_path;
-                        } elseif (str_contains($att->notes, 'أخرى') || str_contains($att->notes, 'اخرى')) {
-                            $existingAttachments[23] = $att->file_path;
-                            $existingAttachments['other_attachments'] = $att->file_path;
-                        }
+                        $existingAttachments[$att->notes] = $path;
+                    }
+
+                    switch ($tId) {
+                        case LookupAttachmentType::ID_OR_PASSPORT:
+                            $existingAttachments['national_id'] = $path;
+                            break;
+                        case LookupAttachmentType::HIGH_SCHOOL_CERT:
+                            $existingAttachments['hs_cert'] = $path;
+                            break;
+                        case LookupAttachmentType::BACHELOR_CERT:
+                            $existingAttachments['ba_cert'] = $path;
+                            break;
+                        case LookupAttachmentType::MASTER_CERT:
+                            $existingAttachments['ma_cert'] = $path;
+                            break;
+                        case LookupAttachmentType::MASTER_EQUIVALENCE:
+                            $existingAttachments['ma_decision'] = $path;
+                            break;
+                        case LookupAttachmentType::PHD_CERT:
+                            $existingAttachments['phd_cert'] = $path;
+                            break;
+                        case LookupAttachmentType::PHD_COUNCIL_DECISIONS:
+                            $existingAttachments['phd_council_decisions'] = $path;
+                            break;
+                        case LookupAttachmentType::PHD_THESIS_SUMMARY:
+                            $existingAttachments['thesis_summary'] = $path;
+                            break;
+                        case LookupAttachmentType::PHD_FULL_THESIS:
+                            $existingAttachments['phd_full_thesis'] = $path;
+                            break;
+                        case LookupAttachmentType::PHD_TRANSCRIPT:
+                            $existingAttachments['phd_transcript'] = $path;
+                            break;
+                        case LookupAttachmentType::PHD_FEE_RECEIPT:
+                            $existingAttachments['fees_receipt'] = $path;
+                            break;
+                        case LookupAttachmentType::CANDIDATE_CV:
+                            $existingAttachments['cv'] = $path;
+                            break;
+                        case LookupAttachmentType::UNIVERSITY_REQUEST:
+                            $existingAttachments['uni_request'] = $path;
+                            break;
+                        case LookupAttachmentType::ICDL_CERT:
+                            $existingAttachments['icdl'] = $path;
+                            break;
+                        case LookupAttachmentType::ENGLISH_CERT:
+                            $existingAttachments['english_test'] = $path;
+                            break;
+                        case LookupAttachmentType::NATIONAL_LIBRARY_RECEIPT:
+                            $existingAttachments['library_receipt'] = $path;
+                            break;
+                        case LookupAttachmentType::OTHER_ATTACHMENTS:
+                            $existingAttachments['other_attachments'] = $path;
+                            break;
                     }
                 }
             }
@@ -1406,7 +1473,7 @@ class ApplicationWizardController extends Controller
         if ($isDraft || $isAdminEdit) {
             $rules = [
                 'full_name' => 'required|string|max:255',
-                'national_id' => $isAdminEdit ? 'nullable|string|max:50' : 'required|string|max:50',
+                'national_id' => $isAdminEdit ? 'nullable|string|max:50' : $this->nationalIdOrPassportRule(false),
                 'father_name' => 'nullable|string|max:255',
                 'mother_name' => 'nullable|string|max:255',
                 'nationality_id' => 'nullable|exists:lookup_countries,id',
@@ -1462,7 +1529,6 @@ class ApplicationWizardController extends Controller
 
                 'req_no' => 'nullable',
                 'req_date' => 'nullable|date',
-                'is_first_time' => 'nullable|boolean',
 
                 'file_uni_request' => 'nullable|file|mimes:pdf|max:2048',
                 'file_national_id' => 'nullable|file|mimes:pdf|max:2048',
@@ -1471,17 +1537,21 @@ class ApplicationWizardController extends Controller
                 'file_ma_cert' => 'nullable|file|mimes:pdf|max:2048',
                 'ma_decision_file' => 'nullable|file|mimes:pdf|max:2048',
                 'file_phd_cert' => 'nullable|file|mimes:pdf|max:2048',
-                'file_phd_registration_decision' => 'nullable|file|mimes:pdf|max:2048',
-                'file_phd_defense_decision' => 'nullable|file|mimes:pdf|max:2048',
-                'file_phd_grant_decision' => 'nullable|file|mimes:pdf|max:2048',
+                'file_phd_council_decisions' => 'nullable|file|mimes:pdf|max:2048',
                 'file_thesis_summary' => 'nullable|file|mimes:pdf|max:5120',
+                'file_phd_full_thesis' => 'nullable|file|mimes:pdf|max:10240',
+                'file_phd_transcript' => 'nullable|file|mimes:pdf|max:2048',
+                'file_library_receipt' => 'nullable|file|mimes:pdf|max:2048',
                 'file_fees_receipt' => 'nullable|file|mimes:pdf|max:2048',
                 'file_icdl' => 'nullable|file|mimes:pdf|max:2048',
                 'file_english_test' => 'nullable|file|mimes:pdf|max:2048',
                 'file_cv' => 'nullable|file|mimes:pdf|max:2048',
                 'file_other_attachments' => 'nullable|file|mimes:pdf|max:2048',
             ];
-            $messages = [];
+            $messages = [
+                'file_thesis_summary.max' => 'حجم ملف ملخص أطروحة الدكتوراه يجب ألا يتجاوز 5 ميغابايت.',
+                'file_phd_full_thesis.max' => 'حجم ملف أطروحة الدكتوراه يجب ألا يتجاوز 10 ميغابايت.',
+            ];
         } else {
             $baIsSyria = ($request->ba_country_id == $syriaId);
             $baIsOther = !$baIsSyria || ($request->input('ba_university_id') === 'other');
@@ -1494,7 +1564,7 @@ class ApplicationWizardController extends Controller
                 'father_name' => 'required|string|max:255',
                 'mother_name' => 'required|string|max:255',
                 'nationality_id' => 'required|exists:lookup_countries,id',
-                'national_id' => 'required|string|max:50',
+                'national_id' => $this->nationalIdOrPassportRule(true),
                 'dob' => 'required|date',
                 'job_title' => 'required|string|max:150',
                 'phone' => 'nullable|string|regex:/^[0-9]{10}$/',
@@ -1507,8 +1577,6 @@ class ApplicationWizardController extends Controller
                 // Step 1: University Request Details
                 'req_no' => 'required',
                 'req_date' => 'required|date',
-                'is_first_time' => 'required|in:0,1',
-                'parent_application_id' => 'nullable|required_if:is_first_time,0|exists:applications,id',
 
                 // Step 2: High School Info (الدولة، نوع الشهادة + أخرى، عام البكالوريا فقط)
                 'hs_country_id' => 'required|exists:lookup_countries,id',
@@ -1516,19 +1584,19 @@ class ApplicationWizardController extends Controller
                 'hs_type_other' => ($request->input('hs_type') === 'other') ? 'required|string|max:255' : 'nullable|string|max:255',
                 'hs_grant_date' => 'required|numeric|digits:4|min:1950|max:' . date('Y'),
 
-                // Step 3: Bachelor's Degree Info (الدولة، الجامعة مقسّمة داخل سوريا / نصي خارجها، الكلية، القسم، الاختصاص العام)
+                // Step 3: Bachelor's Degree Info (الدولة، الجامعة مقسّمة داخل سوريا / نصي خارجها، الكلية، القسم، الاختصاص اختياري)
                 'ba_country_id' => 'required|exists:lookup_countries,id',
                 'ba_university_id' => $baIsOther ? 'nullable' : 'required|exists:lookup_universities,id',
                 'ba_university_text' => $baIsOther ? 'required|string|max:255' : 'nullable|string|max:255',
                 'ba_faculty' => 'required|string|max:255',
                 'ba_department' => 'required|string|max:255',
-                'ba_general_specialization' => 'required|string|max:255',
+                'ba_general_specialization' => 'nullable|string|max:255',
                 'ba_grant_date' => 'required|date|before_or_equal:today',
                 'ba_rank' => 'nullable|string|max:100',
 
-                // Step 4: Master's Degree Info (الدولة، الجامعة، القسم، الاختصاص العام، الاختصاص الدقيق، تاريخ المنح + checkbox معادلة)
+                // Step 4: Master's Degree Info (في سوريا: الجامعات السورية الحكومية والخاصة)
                 'ma_country_id' => 'required|exists:lookup_countries,id',
-                'ma_university_id' => $maIsOther ? 'nullable' : 'required|exists:lookup_universities,id',
+                'ma_university_id' => $maIsOther ? 'nullable' : ['required', Rule::in(LookupUniversity::syrianAll()->pluck('id')->all())],
                 'ma_university_other' => $maIsOther ? 'required|string|max:255' : 'nullable|string|max:255',
                 'ma_department' => 'required|string|max:255',
                 'ma_general_specialization' => 'required|string|max:255',
@@ -1539,7 +1607,7 @@ class ApplicationWizardController extends Controller
                 'has_ma_equivalence' => 'nullable|boolean',
                 'ma_decision_no' => $hasMaEquivalence ? 'required|string|max:100' : 'nullable|string|max:100',
                 'ma_decision_date' => $hasMaEquivalence ? 'required|date|before_or_equal:today' : 'nullable|date',
-                'ma_decision_file' => ($hasMaEquivalence && !$isUploaded(9, 'ma_decision')) ? 'required|file|mimes:pdf|max:2048' : 'nullable|file|mimes:pdf|max:2048',
+                'ma_decision_file' => ($hasMaEquivalence && !$isUploaded(LookupAttachmentType::MASTER_EQUIVALENCE, 'ma_decision')) ? 'required|file|mimes:pdf|max:2048' : 'nullable|file|mimes:pdf|max:2048',
 
                 // Step 5: Syrian Doctorate Degree Info (الجامعات الـ 9 الحكومية حصراً + التواريخ الـ 3)
                 'phd_university_id' => ['required', Rule::in($allowedPhdUniIds)],
@@ -1554,29 +1622,31 @@ class ApplicationWizardController extends Controller
                 'phd_supervisor' => 'required|string|max:255',
                 'phd_thesis_title' => 'required|string',
 
-                // Step 6: 16 Attachments (معفاة تلقائياً إذا كانت مرفوعة مسبقاً)
-                'file_national_id' => $fileRuleFor(13, 'national_id'),
-                'file_hs_cert' => $fileRuleFor(1, 'hs_cert'),
-                'file_ba_cert' => $fileRuleFor(3, 'ba_cert'),
-                'file_ma_cert' => $fileRuleFor(6, 'ma_cert'),
-                'file_phd_cert' => $fileRuleFor(10, 'phd_cert'),
-                'file_phd_registration_decision' => $fileRuleFor($regDecTypeId, 'phd_registration_decision'),
-                'file_phd_defense_decision' => $fileRuleFor($defDecTypeId, 'phd_defense_decision'),
-                'file_phd_grant_decision' => $fileRuleFor($grantDecTypeId, 'phd_grant_decision'),
-                'file_uni_request' => $fileRuleFor(15, 'uni_request'),
-                'file_cv' => $fileRuleFor(14, 'cv'),
+                // Step 6: المرفقات المعيارية الموحدة للدكتوراه السورية
+                'file_national_id' => $fileRuleFor(LookupAttachmentType::ID_OR_PASSPORT, 'national_id'),
+                'file_hs_cert' => $fileRuleFor(LookupAttachmentType::HIGH_SCHOOL_CERT, 'hs_cert'),
+                'file_ba_cert' => $fileRuleFor(LookupAttachmentType::BACHELOR_CERT, 'ba_cert'),
+                'file_ma_cert' => $fileRuleFor(LookupAttachmentType::MASTER_CERT, 'ma_cert'),
+                'file_phd_cert' => $fileRuleFor(LookupAttachmentType::PHD_CERT, 'phd_cert'),
+                'file_phd_council_decisions' => $fileRuleFor(LookupAttachmentType::PHD_COUNCIL_DECISIONS, 'phd_council_decisions'),
+                'file_thesis_summary' => $fileRuleFor(LookupAttachmentType::PHD_THESIS_SUMMARY, 'thesis_summary', 5120),
+                'file_phd_full_thesis' => $fileRuleFor(LookupAttachmentType::PHD_FULL_THESIS, 'phd_full_thesis', 10240),
+                'file_fees_receipt' => $fileRuleFor(LookupAttachmentType::PHD_FEE_RECEIPT, 'fees_receipt'),
+                'file_cv' => $fileRuleFor(LookupAttachmentType::CANDIDATE_CV, 'cv'),
+                'file_uni_request' => $fileRuleFor(LookupAttachmentType::UNIVERSITY_REQUEST, 'uni_request'),
                 'file_icdl' => 'nullable|file|mimes:pdf|max:2048',
                 'file_english_test' => 'nullable|file|mimes:pdf|max:2048',
-                'file_thesis_summary' => $fileRuleFor(12, 'thesis_summary', 5120),
-                'file_fees_receipt' => $fileRuleFor(17, 'fees_receipt'),
+                'file_library_receipt' => 'nullable|file|mimes:pdf|max:2048',
+                'file_phd_transcript' => 'nullable|file|mimes:pdf|max:2048',
                 'file_other_attachments' => 'nullable|file|mimes:pdf|max:2048',
             ];
 
             $messages = [
+                'national_id.required' => 'يرجى إدخال الرقم الوطني أو رقم جواز السفر.',
+                'national_id.regex' => 'يرجى إدخال الرقم الوطني (11 رقماً) أو رقم جواز السفر (أحرف إنكليزية وأرقام دون مسافات، من 5 إلى 20 خانة).',
                 'mobile.regex' => 'رقم الهاتف المحمول يجب أن يتكون من 10 أرقام.',
                 'phone.regex' => 'رقم الهاتف الأرضي يجب أن يتكون من 10 أرقام.',
                 'email.email' => 'البريد الإلكتروني المدخل غير صحيح.',
-                'parent_application_id.required_if' => 'يرجى اختيار المعاملة السابقة للمرشح عند اختيار (سبق التقدم بتعادل لشهادة أخرى).',
                 'hs_type_other.required' => 'يرجى تحديد نوع شهادة البكالوريا عند اختيار (أخرى).',
                 'ba_university_id.required' => 'يرجى اختيار الجامعة المانحة للإجازة الجامعية.',
                 'ba_university_text.required' => 'يرجى إدخال اسم الجامعة المانحة للإجازة الجامعية.',
@@ -1587,27 +1657,30 @@ class ApplicationWizardController extends Controller
                 'ma_grant_date.before_or_equal' => 'تاريخ الحصول على الماجستير يجب أن يكون قبل أو يساوي اليوم الحالي.',
                 'ma_decision_no.required' => 'يرجى إدخال رقم قرار معادلة الماجستير.',
                 'ma_decision_date.required' => 'يرجى إدخال تاريخ قرار معادلة الماجستير.',
-                'ma_decision_file.required' => 'يرجى إرفاق صورة عن قرار معادلة الماجستير (PDF).',
+                'ma_decision_file.required' => 'يرجى إرفاق صورة عن قرار معادلة شهادة الماجستير (PDF).',
                 'phd_university_id.in' => 'جامعة الدكتوراه السورية يجب أن تكون إحدى الجامعات الحكومية السورية التسع المعتمدة فقط.',
                 'phd_defense_date.after' => 'تاريخ المناقشة للدكتوراه يجب أن يكون بعد تاريخ التسجيل بالدرجة.',
                 'phd_grant_date.after' => 'تاريخ منح الدكتوراه يجب أن يكون بعد تاريخ المناقشة.',
                 'phd_grant_date.before_or_equal' => 'تاريخ منح الدكتوراه يجب أن يكون قبل أو يساوي اليوم الحالي وليس في المستقبل.',
-                'file_national_id.required' => 'يرجى إرفاق صورة عن الهوية الشخصية (PDF).',
-                'file_hs_cert.required' => 'يرجى إرفاق صورة عن شهادة البكالوريا (PDF).',
-                'file_ba_cert.required' => 'يرجى إرفاق صورة عن الإجازة الجامعية (PDF).',
-                'file_ma_cert.required' => 'يرجى إرفاق صورة عن شهادة الماجستير (PDF).',
+                'file_national_id.required' => 'يرجى إرفاق صورة عن الهوية الشخصية أو جواز السفر (PDF).',
+                'file_hs_cert.required' => 'يرجى إرفاق نسخة مصدقة عن الشهادة الثانوية (PDF).',
+                'file_ba_cert.required' => 'يرجى إرفاق مصدقة الإجازة الجامعية الأولى (PDF).',
+                'file_ma_cert.required' => 'يرجى إرفاق نسخة مصدقة عن شهادة الماجستير (PDF).',
                 'file_phd_cert.required' => 'يرجى إرفاق صورة عن شهادة الدكتوراه (PDF).',
-                'file_phd_registration_decision.required' => 'يرجى إرفاق قرار الجامعة بالتسجيل بدرجة الدكتوراه (PDF).',
-                'file_phd_defense_decision.required' => 'يرجى إرفاق قرار الجامعة بالمناقشة (PDF).',
-                'file_phd_grant_decision.required' => 'يرجى إرفاق قرار الجامعة بالحصول على الدرجة (PDF).',
-                'file_uni_request.required' => 'يرجى إرفاق طلب الجامعة للتعادل (PDF).',
-                'file_cv.required' => 'يرجى إرفاق السيرة الذاتية (PDF).',
-                'file_thesis_summary.required' => 'يرجى إرفاق ملخص عن أطروحة الدكتوراه (PDF).',
-                'file_fees_receipt.required' => 'يرجى إرفاق إيصال تسديد رسم تعادل الدكتوراه 125,000 ل.س (PDF).',
+                'file_phd_council_decisions.required' => 'يرجى إرفاق صور عن قرارات مجلس الجامعة في التسجيل والمناقشة والمنح لدرجة الدكتوراه (PDF).',
+                'file_uni_request.required' => 'يرجى إرفاق طلب الجامعة للتعادل (كتاب طلب التقويم الصادر عن الجامعة) بصيغة PDF.',
+                'file_cv.required' => 'يرجى إرفاق السيرة الذاتية للمرشح (PDF).',
+                'file_thesis_summary.required' => 'يرجى إرفاق ملخص أطروحة الدكتوراه (PDF).',
+                'file_phd_full_thesis.required' => 'يرجى إرفاق أطروحة الدكتوراه كاملة (PDF).',
+                'file_fees_receipt.required' => 'يرجى إرفاق إيصال تسديد رسم تعادل الدكتوراه (20,000 ل.س جديدة) بصيغة PDF.',
                 'file_thesis_summary.max' => 'حجم ملف ملخص أطروحة الدكتوراه يجب ألا يتجاوز 5 ميغابايت.',
+                'file_phd_full_thesis.max' => 'حجم ملف أطروحة الدكتوراه يجب ألا يتجاوز 10 ميغابايت.',
                 'max' => 'حجم الملف المرفق يجب ألا يتجاوز 2 ميغابايت.',
             ];
         }
+
+        $rules = TransactionFormConfigService::applyToValidationRules('syrian_doctorate', $rules, $request, $existingApp, $isDraft || $isAdminEdit);
+        $messages = array_merge($messages, TransactionFormConfigService::dynamicValidationMessages('syrian_doctorate'));
 
         $validated = $request->validate($rules, $messages);
 
@@ -1693,22 +1766,20 @@ class ApplicationWizardController extends Controller
         $appStatus = $isAdminEdit
             ? ($existingApp->getRawOriginal('status') ?: $existingApp->status)
             : ($isDraft ? 'مسودة' : 'تحت التدقيق الأولي');
-        $isFirstTime = $request->input('is_first_time', 1);
-
         $application = $existingApp;
 
         if ($application) {
             $application->update([
                 'candidate_id' => $profile->id,
-                'parent_application_id' => ($isFirstTime == 0) ? $request->parent_application_id : null,
+                'parent_application_id' => $application->parent_application_id,
                 'request_type' => $requestType,
                 'work_university_id' => $uniId,
                 'work_faculty' => $request->phd_faculty,
                 'work_department' => $request->phd_department,
                 'new_uni_request_no' => $request->req_no,
                 'new_uni_request_date' => $request->req_date,
-                'is_first_time' => $isFirstTime,
-                'has_previous_degree' => ($isFirstTime == 0),
+                'is_first_time' => true,
+                'has_previous_degree' => false,
                 'status' => $appStatus,
             ]);
             if ($request->has('courses')) {
@@ -1719,7 +1790,9 @@ class ApplicationWizardController extends Controller
         } else {
             $application = Application::create([
                 'candidate_id' => $profile->id,
-                'parent_application_id' => ($isFirstTime == 0) ? $request->parent_application_id : null,
+                'parent_application_id' => null,
+                'service_type_id' => $this->resolveServiceTypeId('phd_internal_theoretical'),
+                'application_purpose' => 'new',
                 'application_no' => $appNo,
                 'request_type' => $requestType,
                 'work_university_id' => $uniId,
@@ -1727,9 +1800,9 @@ class ApplicationWizardController extends Controller
                 'work_department' => $request->phd_department,
                 'new_uni_request_no' => $request->req_no,
                 'new_uni_request_date' => $request->req_date,
-                'is_first_time' => $isFirstTime,
+                'is_first_time' => true,
                 'study_system' => 'فصلي',
-                'has_previous_degree' => ($isFirstTime == 0),
+                'has_previous_degree' => false,
                 'status' => $appStatus,
                 'user_id' => Auth::id(),
             ]);
@@ -1786,7 +1859,7 @@ class ApplicationWizardController extends Controller
             'faculty' => $request->ba_faculty,
             'department' => $request->ba_department,
             'section_name' => $request->ba_specialization ?: null,
-            'general_specialization' => $request->ba_general_specialization ?: $request->ba_faculty,
+            'general_specialization' => $request->filled('ba_general_specialization') ? trim($request->ba_general_specialization) : null,
             'exact_specialization' => $request->ba_department,
             'registration_date' => $request->ba_registration_date,
             'grant_date' => $request->ba_grant_date,
@@ -1857,10 +1930,11 @@ class ApplicationWizardController extends Controller
             'notes' => null,
         ]);
 
-        // 5. Handle File Uploads & Attachments (المرفقات الـ 16 المحددة للدكتوراه السورية)
+        // 5. حفظ المرفقات بالمعرّفات والتسميات والترتيب المعياري الموحد للدكتوراه السورية
         $folder = 'attachments/' . $application->id;
 
-        $uploadAndAttachPhd = function($fileKey, $educationId, $typeId, $notes, $existingKey = null) use ($request, $folder, $existingAttachments) {
+        $uploadAndAttachPhd = function($fileKey, $educationId, $typeId, $existingKey = null) use ($request, $folder, $existingAttachments) {
+            $canonicalNote = LookupAttachmentType::canonicalName((int) $typeId);
             if ($request->hasFile($fileKey)) {
                 $file = $request->file($fileKey);
                 $path = $file->store($folder, 'public');
@@ -1868,65 +1942,63 @@ class ApplicationWizardController extends Controller
                     'education_id' => $educationId,
                     'attachment_type_id' => $typeId,
                     'file_path' => $path,
-                    'notes' => $notes,
+                    'notes' => $canonicalNote,
                 ]);
             } else {
-                // البحث بالأولوية: بالـ ID الجديد أولاً، ثم بالاسم الرمزي، ثم بالنص
                 $oldPath = $existingAttachments[$typeId]
                     ?? ($existingKey && isset($existingAttachments[$existingKey]) ? $existingAttachments[$existingKey] : null)
-                    ?? ($existingAttachments[$notes] ?? null);
+                    ?? ($existingAttachments[$canonicalNote] ?? null);
 
                 if ($oldPath) {
                     EducationAttachment::create([
                         'education_id' => $educationId,
                         'attachment_type_id' => $typeId,
                         'file_path' => $oldPath,
-                        'notes' => $notes,
+                        'notes' => $canonicalNote,
                     ]);
                 }
             }
         };
 
-        // 1. صورة عن الهوية الشخصية (إجباري)
-        $uploadAndAttachPhd('file_national_id', $edPhD->id, 13, 'صورة عن الهوية الشخصية / جواز السفر', 'national_id');
-        // 2. صورة عن شهادة البكالوريا (إجباري)
-        $uploadAndAttachPhd('file_hs_cert', $edHS->id, 1, 'صورة عن شهادة البكالوريا', 'hs_cert');
-        // 3. صورة عن الإجازة الجامعية (إجباري)
-        $uploadAndAttachPhd('file_ba_cert', $edBA->id, 3, 'صورة عن الإجازة الجامعية الأولى', 'ba_cert');
-        // 4. صورة عن شهادة الماجستير (إجباري)
-        $uploadAndAttachPhd('file_ma_cert', $edMA->id, 6, 'صورة عن شهادة الماجستير', 'ma_cert');
-        // 5. صورة عن قرار معادلة الماجستير (إجباري إذا تم اختيار المعادلة المسبقة)
+        // 1. صورة عن الهوية الشخصية أو جواز السفر (1)
+        $uploadAndAttachPhd('file_national_id', $edPhD->id, LookupAttachmentType::ID_OR_PASSPORT, 'national_id');
+        // 2. نسخة مصدقة عن الشهادة الثانوية (2)
+        $uploadAndAttachPhd('file_hs_cert', $edHS->id, LookupAttachmentType::HIGH_SCHOOL_CERT, 'hs_cert');
+        // 3. مصدقة الإجازة الجامعية الأولى (4)
+        $uploadAndAttachPhd('file_ba_cert', $edBA->id, LookupAttachmentType::BACHELOR_CERT, 'ba_cert');
+        // 4. نسخة مصدقة عن شهادة الماجستير (5) + قرار معادلة شهادة الماجستير الشرطي (6)
+        $uploadAndAttachPhd('file_ma_cert', $edMA->id, LookupAttachmentType::MASTER_CERT, 'ma_cert');
         if ($hasMaEquivalence || $request->hasFile('ma_decision_file')) {
-            $uploadAndAttachPhd('ma_decision_file', $edMA->id, 9, 'صورة عن قرار معادلة الماجستير', 'ma_decision');
+            $uploadAndAttachPhd('ma_decision_file', $edMA->id, LookupAttachmentType::MASTER_EQUIVALENCE, 'ma_decision');
         }
-        // 6. صورة عن شهادة الدكتوراه (إجباري)
-        $uploadAndAttachPhd('file_phd_cert', $edPhD->id, 10, 'صورة عن شهادة الدكتوراه السورية المصدقة أصولاً', 'phd_cert');
-        // 7. قرار الجامعة بالتسجيل بدرجة الدكتوراه (إجباري)
-        $uploadAndAttachPhd('file_phd_registration_decision', $edPhD->id, $regDecTypeId, 'قرار الجامعة بالتسجيل بدرجة الدكتوراه', 'phd_registration_decision');
-        // 8. قرار الجامعة بالمناقشة (إجباري)
-        $uploadAndAttachPhd('file_phd_defense_decision', $edPhD->id, $defDecTypeId, 'قرار الجامعة بالمناقشة للدكتوراه', 'phd_defense_decision');
-        // 9. قرار الجامعة بالحصول على الدرجة (إجباري)
-        $uploadAndAttachPhd('file_phd_grant_decision', $edPhD->id, $grantDecTypeId, 'قرار الجامعة بالحصول على درجة الدكتوراه', 'phd_grant_decision');
-        // 10. طلب الجامعة للتعادل (إجباري)
-        $uploadAndAttachPhd('file_uni_request', $edPhD->id, 15, 'طلب الجامعة للتعادل (كتاب طلب التقويم الصادر عن الجامعة)', 'uni_request');
-        // 11. السيرة الذاتية (إجباري)
-        $uploadAndAttachPhd('file_cv', $edPhD->id, 14, 'السيرة الذاتية للمرشح', 'cv');
-        // 12. شهادة ICDL (اختياري)
-        if ($request->hasFile('file_icdl') || isset($existingAttachments[19]) || isset($existingAttachments['icdl'])) {
-            $uploadAndAttachPhd('file_icdl', $edPhD->id, 19, 'شهادة مهارات الحاسوب (ICDL)', 'icdl');
+        // 5. صورة عن شهادة الدكتوراه (9) + قرارات مجلس الجامعة الموحدة للدكتوراه (10)
+        $uploadAndAttachPhd('file_phd_cert', $edPhD->id, LookupAttachmentType::PHD_CERT, 'phd_cert');
+        $uploadAndAttachPhd('file_phd_council_decisions', $edPhD->id, LookupAttachmentType::PHD_COUNCIL_DECISIONS, 'phd_council_decisions');
+        // 6. ملخص أطروحة الدكتوراه (11 - 5MB) + أطروحة الدكتوراه كاملة (12 - 10MB)
+        $uploadAndAttachPhd('file_thesis_summary', $edPhD->id, LookupAttachmentType::PHD_THESIS_SUMMARY, 'thesis_summary');
+        $uploadAndAttachPhd('file_phd_full_thesis', $edPhD->id, LookupAttachmentType::PHD_FULL_THESIS, 'phd_full_thesis');
+        // 7. إيصال الرسم (15) + السيرة الذاتية (17) + طلب الجامعة للتعادل (18)
+        $uploadAndAttachPhd('file_fees_receipt', $edPhD->id, LookupAttachmentType::PHD_FEE_RECEIPT, 'fees_receipt');
+        $uploadAndAttachPhd('file_cv', $edPhD->id, LookupAttachmentType::CANDIDATE_CV, 'cv');
+        $uploadAndAttachPhd('file_uni_request', $edPhD->id, LookupAttachmentType::UNIVERSITY_REQUEST, 'uni_request');
+        // 8. المرفقات الاختيارية الموحدة (ICDL 22 / اللغة الإنكليزية 23 / المكتبة الوطنية 24 / كشف العلامات 13 / أخرى 28)
+        if ($request->hasFile('file_icdl') || isset($existingAttachments[LookupAttachmentType::ICDL_CERT]) || isset($existingAttachments['icdl'])) {
+            $uploadAndAttachPhd('file_icdl', $edPhD->id, LookupAttachmentType::ICDL_CERT, 'icdl');
         }
-        // 13. شهادة اللغة الإنكليزية (اختياري)
-        if ($request->hasFile('file_english_test') || isset($existingAttachments[18]) || isset($existingAttachments['english_test'])) {
-            $uploadAndAttachPhd('file_english_test', $edPhD->id, 18, 'شهادة إتقان اللغة الإنكليزية', 'english_test');
+        if ($request->hasFile('file_english_test') || isset($existingAttachments[LookupAttachmentType::ENGLISH_CERT]) || isset($existingAttachments['english_test'])) {
+            $uploadAndAttachPhd('file_english_test', $edPhD->id, LookupAttachmentType::ENGLISH_CERT, 'english_test');
         }
-        // 14. ملخص عن أطروحة الدكتوراه (إجباري)
-        $uploadAndAttachPhd('file_thesis_summary', $edPhD->id, 12, 'ملخص أطروحة الدكتوراه باللغة العربية', 'thesis_summary');
-        // 15. إيصال دفع 125,000 ل.س (رسم تعادل الدكتوراه) (إجباري)
-        $uploadAndAttachPhd('file_fees_receipt', $edPhD->id, 17, 'إيصال تسديد رسم تعادل الدكتوراه (125,000 ل.س)', 'fees_receipt');
-        // 16. مرفقات أخرى (اختياري)
-        if ($request->hasFile('file_other_attachments') || isset($existingAttachments[23]) || isset($existingAttachments['other_attachments'])) {
-            $uploadAndAttachPhd('file_other_attachments', $edPhD->id, 23, 'مرفقات ووثائق أخرى', 'other_attachments');
+        if ($request->hasFile('file_library_receipt') || isset($existingAttachments[LookupAttachmentType::NATIONAL_LIBRARY_RECEIPT]) || isset($existingAttachments['library_receipt'])) {
+            $uploadAndAttachPhd('file_library_receipt', $edPhD->id, LookupAttachmentType::NATIONAL_LIBRARY_RECEIPT, 'library_receipt');
         }
+        if ($request->hasFile('file_phd_transcript') || isset($existingAttachments[LookupAttachmentType::PHD_TRANSCRIPT]) || isset($existingAttachments['phd_transcript'])) {
+            $uploadAndAttachPhd('file_phd_transcript', $edPhD->id, LookupAttachmentType::PHD_TRANSCRIPT, 'phd_transcript');
+        }
+        if ($request->hasFile('file_other_attachments') || isset($existingAttachments[LookupAttachmentType::OTHER_ATTACHMENTS]) || isset($existingAttachments['other_attachments'])) {
+            $uploadAndAttachPhd('file_other_attachments', $edPhD->id, LookupAttachmentType::OTHER_ATTACHMENTS, 'other_attachments');
+        }
+
+        TransactionFormConfigService::persistCustomInputs('syrian_doctorate', $request, $application, $edPhD);
 
         if ($isAdminEdit) {
             return $this->redirectAfterAdminWizardUpdate($application);
@@ -1960,6 +2032,8 @@ class ApplicationWizardController extends Controller
                 ->with('submitted_app_no', $appNo);
         }
 
+        $request->session()->forget(CandidateEligibilityService::SESSION_KEY);
+
         return redirect()->route('university.dashboard')
             ->with('success', ($isExisting ? 'تم إعادة تعديل وحفظ بيانات ومرفقات الطلب رقم: ' : 'تم تقديم معاملة (' . $requestType . ') بنجاح للطلب رقم: ') . $appNo)
             ->with('submitted_app_id', $application->id)
@@ -1974,6 +2048,7 @@ class ApplicationWizardController extends Controller
         $isAdminEdit = ($adminDraft !== null);
         $countries = LookupCountry::orderByRaw("CASE WHEN name = 'سوريا' THEN 0 ELSE 1 END, name ASC")->get();
         $universities = LookupUniversity::all();
+        $syrianExperienceUniversities = LookupUniversity::where('country_id', 1)->orderBy('name', 'asc')->get();
         $educationLevels = LookupEducationLevel::all();
         $syriaCountry = LookupCountry::where('name', 'سوريا')->first();
         $syriaId = $syriaCountry ? $syriaCountry->id : 1;
@@ -1998,6 +2073,7 @@ class ApplicationWizardController extends Controller
         return compact(
             'countries',
             'universities',
+            'syrianExperienceUniversities',
             'syrianPublicUnis',
             'syrianPrivateUnis',
             'syrianInstitutes',
@@ -2019,17 +2095,14 @@ class ApplicationWizardController extends Controller
             return redirect()->route('university.dashboard')->with('error', '🔒 عذراً! ' . $notice . ' (يمكنك تصفح البيانات والمعاملات والمراسلة فقط).');
         }
 
-        return view('university.apply.foreign_masters_applied', $this->prepareForeignMastersWizardData($request, 'applied'));
-    }
-
-    public function showForeignMastersTheoreticalWizard(Request $request)
-    {
-        if (\App\Models\SiteSetting::get('site_locked', '0') === '1') {
-            $notice = \App\Models\SiteSetting::get('site_notice', 'تقديم الطلبات الجديدة مغلق حالياً لجميع الجامعات بقرار من مجلس التعليم العالي.');
-            return redirect()->route('university.dashboard')->with('error', '🔒 عذراً! ' . $notice . ' (يمكنك تصفح البيانات والمعاملات والمراسلة فقط).');
+        $guard = $this->guardNewWizardGet($request, 'master_external_applied');
+        if ($guard['redirect']) {
+            return $guard['redirect'];
         }
 
-        return view('university.apply.foreign_masters_theoretical', $this->prepareForeignMastersWizardData($request, 'theoretical'));
+        $data = $this->prepareForeignMastersWizardData($request, 'applied');
+        $data['screenedCandidate'] = $guard['screenedCandidate'];
+        return view('university.apply.foreign_masters_applied', $data);
     }
 
     public function showForeignMastersWizard(Request $request)
@@ -2039,19 +2112,14 @@ class ApplicationWizardController extends Controller
             return redirect()->route('university.dashboard')->with('error', '🔒 عذراً! ' . $notice . ' (يمكنك تصفح البيانات والمعاملات والمراسلة فقط).');
         }
 
-        $trackType = in_array($request->query('track'), ['applied', 'theoretical'], true)
-            ? $request->query('track')
-            : null;
-
-        $data = $this->prepareForeignMastersWizardData($request, $trackType ?? 'applied');
-
-        if ($trackType === null && $data['draft']) {
-            $draftType = (string) ($data['draft']->request_type ?? '');
-            $draftExpDays = (int) ($data['draft']->experiences ? $data['draft']->experiences->sum('duration_days') : 0);
-            $data['trackType'] = (str_contains($draftType, 'نظري') || (!str_contains($draftType, 'تطبيقي') && $draftExpDays >= 730))
-                ? 'theoretical'
-                : 'applied';
+        $guard = $this->guardNewWizardGet($request, 'master_external_applied');
+        if ($guard['redirect']) {
+            return $guard['redirect'];
         }
+
+        $data = $this->prepareForeignMastersWizardData($request, 'applied');
+        $data['trackType'] = 'applied';
+        $data['screenedCandidate'] = $guard['screenedCandidate'];
 
         return view('university.apply.foreign_masters', $data);
     }
@@ -2059,11 +2127,6 @@ class ApplicationWizardController extends Controller
     public function submitForeignMastersAppliedWizard(Request $request)
     {
         return $this->submitForeignMastersWizard($request, null, 'applied');
-    }
-
-    public function submitForeignMastersTheoreticalWizard(Request $request)
-    {
-        return $this->submitForeignMastersWizard($request, null, 'theoretical');
     }
 
     public function submitForeignMastersWizard(Request $request, $id = null, ?string $trackOverride = null)
@@ -2112,87 +2175,71 @@ class ApplicationWizardController extends Controller
 
         $isExisting = ($existingApp !== null);
 
-        $resolvedTrack = in_array($trackOverride, ['applied', 'theoretical'], true)
-            ? $trackOverride
-            : (in_array($request->input('wizard_track'), ['applied', 'theoretical'], true)
-                ? $request->input('wizard_track')
-                : null);
-
-        if ($resolvedTrack === null) {
-            if ($request->input('study_mode') === 'theoretical' || $request->input('has_syrian_experience') === 'yes') {
-                $resolvedTrack = 'theoretical';
-            } elseif ($existingApp && str_contains((string) $existingApp->request_type, 'نظري')) {
-                $resolvedTrack = 'theoretical';
-            } else {
-                $resolvedTrack = 'applied';
-            }
+        $foreignMasterGuardCode = ($request->input('track_type') === 'theoretical' || $trackOverride === 'theoretical')
+            ? 'master_external_theoretical'
+            : 'master_external_applied';
+        if ($guardRedirect = $this->guardNewWizardPost($request, $foreignMasterGuardCode, (int) $uniId, $isAdminEdit, $isExisting)) {
+            return $guardRedirect;
         }
-        $isTheoreticalTrack = ($resolvedTrack === 'theoretical');
+
+        $resolvedTrack = 'applied';
+        $isTheoreticalTrack = false;
         $isResidenceExempt = $request->boolean('is_residence_exempt');
 
         $existingFilesMap = [];
         if ($existingApp) {
             foreach ($existingApp->educations as $ed) {
                 foreach ($ed->attachments as $att) {
-                    $note = (string) ($att->notes ?? '');
-                    $tid  = (int) ($att->attachment_type_id ?? 0);
-
-                    if (str_contains($note, 'معادلة الشهادة الثانوية') || str_contains($note, 'معادلة الثانوية') || $tid === 2 || ($tid === 16 && str_contains($note, 'ثانوية'))) {
-                        $existingFilesMap['file_hs_decision'] = true;
-                    } elseif ($tid === 1 || (str_contains($note, 'ثانوية') && !str_contains($note, 'معادلة'))) {
-                        $existingFilesMap['file_secondary_cert'] = true;
-                    }
-                    if (str_contains($note, 'معادلة الإجازة') || str_contains($note, 'معادلة البكالوريوس')) {
-                        $existingFilesMap['file_ba_decision'] = true;
-                    } elseif (str_contains($note, 'إجازة') || str_contains($note, 'بكالوريوس') || $tid === 3 || $tid === 2) {
-                        $existingFilesMap['file_bachelor_cert'] = true;
-                    }
-                    if ($tid === 6 || ($tid === 4 && !str_contains($note, 'معادلة')) || (str_contains($note, 'شهادة الماجستير') && !str_contains($note, 'ملخص'))) {
-                        $existingFilesMap['file_master_cert'] = true;
-                    }
-                    if (str_contains($note, 'التسجيل') || str_contains($note, 'الحصول على الدرجة') || str_contains($note, 'المناقشة') || $tid === 7 || ($tid === 8 && str_contains($note, 'تسجيل'))) {
-                        $existingFilesMap['file_reg_defense_doc'] = true;
-                    }
-                    if (str_contains($note, 'ملخص') || ($tid === 8 && !str_contains($note, 'تسجيل')) || ($tid === 6 && str_contains($note, 'ملخص'))) {
-                        $existingFilesMap['file_thesis_abstract'] = true;
-                    }
-                    if (str_contains($note, 'السيرة الذاتية') || ($tid === 14 && !str_contains($note, 'رسم') && !str_contains($note, 'رسوم') && !str_contains($note, 'إيصال'))) {
-                        $existingFilesMap['file_cv'] = true;
-                    }
-                    if (str_contains($note, 'رسوم') || str_contains($note, 'رسم') || str_contains($note, 'إيصال تسديد') || $tid === 16 || $tid === 17 || ($tid === 14 && str_contains($note, 'إيصال'))) {
-                        $existingFilesMap['file_fees_receipt'] = true;
-                    }
-                    if (str_contains($note, 'جواز السفر') || (str_contains($note, 'جواز') && !str_contains($note, 'الهجرة'))) {
-                        $existingFilesMap['file_passport'] = true;
-                    } elseif (str_contains($note, 'الهوية') || str_contains($note, 'هوية') || str_contains($note, 'إثبات الشخصية') || ($tid === 13 && !str_contains($note, 'إنكليزية') && !str_contains($note, 'اللغة'))) {
-                        $existingFilesMap['file_national_id'] = true;
-                    }
-                    if ($tid === 24 || str_contains($note, 'الهجرة والجوازات') || str_contains($note, 'حركة الهجرة') || str_contains($note, 'بيان حركة')) {
-                        $existingFilesMap['file_immigration_movement'] = true;
-                    }
-                    if ($tid === 19 || str_contains($note, 'ICDL') || str_contains($note, 'الحاسوب')) {
-                        $existingFilesMap['file_icdl_cert'] = true;
-                    }
-                    if ($tid === 18 || str_contains($note, 'الإنكليزية') || str_contains($note, 'إنكليزية') || str_contains($note, 'الأجنبية')) {
-                        $existingFilesMap['file_english_cert'] = true;
-                    }
-                    if (str_contains($note, 'كشف علامات') || ($tid === 5 && !str_contains($note, 'ملخص'))) {
-                        $existingFilesMap['file_master_transcript'] = true;
-                    }
-                    if ($tid === 20 || $tid === 9 || str_contains($note, 'خبرة')) {
-                        $existingFilesMap['file_experience_cert'] = true;
-                    }
-                    if (str_contains($note, 'عقود') || str_contains($note, 'العقود') || $tid === 10) {
-                        $existingFilesMap['file_private_uni_contracts'] = true;
-                    }
-                    if (str_contains($note, 'رواتب') || str_contains($note, 'تحويل') || str_contains($note, 'إيصالات التحويل') || $tid === 11) {
-                        $existingFilesMap['file_salary_receipts'] = true;
-                    }
-                    if (str_contains($note, 'طلب الجامعة') || str_contains($note, 'كتاب طلب التقويم') || str_contains($note, 'طلب التقويم')) {
-                        $existingFilesMap['file_uni_request'] = true;
-                    }
-                    if ($tid === 23 || str_contains($note, 'أخرى') || str_contains($note, 'اخرى')) {
-                        $existingFilesMap['file_other_attachments'] = true;
+                    $tid = (int) ($att->attachment_type_id ?? 0);
+                    switch ($tid) {
+                        case LookupAttachmentType::ID_OR_PASSPORT:
+                            $existingFilesMap['file_national_id'] = true;
+                            break;
+                        case LookupAttachmentType::HIGH_SCHOOL_CERT:
+                            $existingFilesMap['file_secondary_cert'] = true;
+                            break;
+                        case LookupAttachmentType::HIGH_SCHOOL_EQUIVALENCE:
+                            $existingFilesMap['file_hs_decision'] = true;
+                            break;
+                        case LookupAttachmentType::BACHELOR_CERT:
+                            $existingFilesMap['file_bachelor_cert'] = true;
+                            break;
+                        case LookupAttachmentType::MASTER_CERT:
+                            $existingFilesMap['file_master_cert'] = true;
+                            break;
+                        case LookupAttachmentType::MASTER_COUNCIL_DECISIONS:
+                            $existingFilesMap['file_reg_defense_doc'] = true;
+                            break;
+                        case LookupAttachmentType::MASTER_THESIS_SUMMARY:
+                            $existingFilesMap['file_thesis_abstract'] = true;
+                            break;
+                        case LookupAttachmentType::MASTER_FEE_RECEIPT:
+                            $existingFilesMap['file_fees_receipt'] = true;
+                            break;
+                        case LookupAttachmentType::CANDIDATE_CV:
+                            $existingFilesMap['file_cv'] = true;
+                            break;
+                        case LookupAttachmentType::UNIVERSITY_REQUEST:
+                            $existingFilesMap['file_uni_request'] = true;
+                            break;
+                        case LookupAttachmentType::PASSPORT_WITH_STAMPS:
+                            $existingFilesMap['file_passport'] = true;
+                            break;
+                        case LookupAttachmentType::IMMIGRATION_MOVEMENT:
+                            $existingFilesMap['file_immigration_movement'] = true;
+                            break;
+                        case LookupAttachmentType::ICDL_CERT:
+                            $existingFilesMap['file_icdl_cert'] = true;
+                            break;
+                        case LookupAttachmentType::ENGLISH_CERT:
+                            $existingFilesMap['file_english_cert'] = true;
+                            break;
+                        case LookupAttachmentType::NATIONAL_LIBRARY_RECEIPT:
+                            $existingFilesMap['file_library_receipt'] = true;
+                            break;
+                        case LookupAttachmentType::OTHER_ATTACHMENTS:
+                            $existingFilesMap['file_other_attachments'] = true;
+                            break;
                     }
                 }
             }
@@ -2216,7 +2263,7 @@ class ApplicationWizardController extends Controller
         if ($isDraft || $isAdminEdit) {
             $rules = [
                 'full_name' => $isAdminEdit ? 'required|string|max:255' : 'nullable|string|max:255',
-                'national_id' => 'nullable|string|max:50',
+                'national_id' => $isAdminEdit ? 'nullable|string|max:50' : $this->nationalIdOrPassportRule(false),
                 'father_name' => 'nullable|string|max:255',
                 'mother_name' => 'nullable|string|max:255',
                 'nationality_id' => 'nullable',
@@ -2229,8 +2276,6 @@ class ApplicationWizardController extends Controller
 
                 'req_no' => 'nullable|string|max:100',
                 'req_date' => 'nullable',
-                'work_faculty' => 'nullable|string|max:255',
-                'work_department' => 'nullable|string|max:255',
 
                 'hs_country_id' => 'nullable',
                 'hs_country_other' => 'nullable|string|max:255',
@@ -2274,6 +2319,17 @@ class ApplicationWizardController extends Controller
                 'syrian_exp_from' => 'nullable',
                 'syrian_exp_to' => 'nullable',
                 'syrian_exp_universities' => 'nullable|string',
+                'experiences' => 'nullable|array',
+                'experiences.*.university_id' => 'nullable|integer|exists:lookup_universities,id',
+                'experiences.*.faculty' => 'nullable|string|max:255',
+                'experiences.*.department' => 'nullable|string|max:255',
+                'experiences.*.general_specialization' => 'nullable|string|max:255',
+                'experiences.*.institution_name' => 'nullable|string|max:255',
+                'experiences.*.role_or_subject' => 'nullable|string|max:255',
+                'experiences.*.start_date' => 'nullable|date',
+                'experiences.*.end_date' => 'nullable|date',
+                'experiences.*.duration_days' => 'nullable',
+                'experiences.*.notes' => 'nullable|string',
 
                 'is_residence_exempt' => 'nullable|boolean',
                 'residences' => 'nullable|array',
@@ -2313,7 +2369,7 @@ class ApplicationWizardController extends Controller
                 'father_name' => 'required|string|max:255',
                 'mother_name' => 'required|string|max:255',
                 'nationality_id' => 'required|exists:lookup_countries,id',
-                'national_id' => 'required|string|max:50',
+                'national_id' => $this->nationalIdOrPassportRule(true),
                 'dob' => 'required|date',
                 'phone' => 'nullable|string|max:50',
                 'mobile' => 'required|string|max:50',
@@ -2322,8 +2378,6 @@ class ApplicationWizardController extends Controller
                 'gender' => 'required|string|in:ذكر,أنثى',
                 'req_no' => 'required|string|max:100',
                 'req_date' => 'required|date',
-                'work_faculty' => 'nullable|string|max:255',
-                'work_department' => 'nullable|string|max:255',
 
                 // Step 2: High School
                 'hs_country_id' => 'required|exists:lookup_countries,id',
@@ -2412,7 +2466,7 @@ class ApplicationWizardController extends Controller
                 'file_english_cert' => 'nullable|file|mimes:pdf|max:2048',
                 'file_master_transcript' => 'nullable|file|mimes:pdf|max:2048',
                 'file_library_receipt' => 'nullable|file|mimes:pdf|max:2048',
-                'file_uni_request' => 'nullable|file|mimes:pdf|max:2048',
+                'file_uni_request' => !empty($existingFilesMap['file_uni_request']) ? 'nullable|file|mimes:pdf|max:2048' : 'required|file|mimes:pdf|max:2048',
                 'file_other_attachments' => 'nullable|file|mimes:pdf|max:2048',
                 // مرفقات المسار النظري الإلزامية (إيصالات التحويل + العقود + شهادة الخبرة)
                 'file_salary_receipts' => ($isTheoreticalTrack && empty($existingFilesMap['file_salary_receipts'])) ? 'required|file|mimes:pdf|max:2048' : 'nullable|file|mimes:pdf|max:2048',
@@ -2420,12 +2474,17 @@ class ApplicationWizardController extends Controller
                 'file_experience_cert' => ($isTheoreticalTrack && empty($existingFilesMap['file_experience_cert'])) ? 'required|file|mimes:pdf|max:2048' : 'nullable|file|mimes:pdf|max:2048',
             ];
 
-            $messages = [
+            if ($isTheoreticalTrack) {
+                $rules = array_merge($rules, $this->theoreticalExperienceValidationRules());
+            }
+
+            $messages = array_merge([
                 'full_name.required' => 'يرجى إدخال الاسم والكنية للمرشح.',
                 'father_name.required' => 'يرجى إدخال اسم الأب.',
                 'mother_name.required' => 'يرجى إدخال اسم الأم.',
                 'nationality_id.required' => 'يرجى اختيار جنسية المرشح.',
                 'national_id.required' => 'يرجى إدخال الرقم الوطني أو رقم جواز السفر.',
+                'national_id.regex' => 'يرجى إدخال الرقم الوطني (11 رقماً) أو رقم جواز السفر (أحرف إنكليزية وأرقام دون مسافات، من 5 إلى 20 خانة).',
                 'dob.required' => 'يرجى إدخال تاريخ الميلاد.',
                 'mobile.required' => 'يرجى إدخال رقم الموبايل.',
                 'email.required' => 'يرجى إدخال البريد الإلكتروني.',
@@ -2463,12 +2522,17 @@ class ApplicationWizardController extends Controller
                 'file_cv.required' => 'يرجى إرفاق السيرة الذاتية للمرشح كمتطلب إلزامي.',
                 'file_thesis_abstract.required' => 'يرجى إرفاق ملخص عن رسالة الماجستير باللغة العربية.',
                 'file_thesis_abstract.max' => 'حجم ملف ملخص رسالة الماجستير يجب ألا يتجاوز 5 ميغابايت.',
+                'file_uni_request.required' => 'يرجى إرفاق طلب تقييم الجامعة للمرشح كمتطلب إلزامي (PDF).',
+                'file_uni_request.max' => 'حجم ملف طلب تقييم الجامعة للمرشح يجب ألا يتجاوز 2 ميغابايت.',
                 'file_salary_receipts.required' => 'يرجى إرفاق إيصالات التحويل / الرواتب لمسار الماجستير النظري الخارجي.',
                 'file_private_uni_contracts.required' => 'يرجى إرفاق العقود مع الجامعات لمسار الماجستير النظري الخارجي.',
                 'file_experience_cert.required' => 'يرجى إرفاق شهادة الخبرة التدريسية لمسار الماجستير النظري الخارجي.',
                 'max' => 'حجم الملف المرفق يجب ألا يتجاوز 2 ميغابايت.',
-            ];
+            ], $this->theoreticalExperienceValidationMessages());
         }
+
+        $rules = TransactionFormConfigService::applyToValidationRules('foreign_masters_applied', $rules, $request, $existingApp, $isDraft || $isAdminEdit);
+        $messages = array_merge($messages, TransactionFormConfigService::dynamicValidationMessages('foreign_masters_applied'));
 
         $request->validate($rules, $messages);
 
@@ -2550,37 +2614,28 @@ class ApplicationWizardController extends Controller
 
         if ($isTheoreticalTrack) {
             if (is_array($experiencesInput)) {
-                foreach ($experiencesInput as $exp) {
-                    if (!empty($exp['institution_name']) && !empty($exp['start_date']) && !empty($exp['end_date'])) {
-                        $startDate = \Carbon\Carbon::parse($exp['start_date']);
-                        $endDate = \Carbon\Carbon::parse($exp['end_date']);
-                        $durationDays = $endDate->gte($startDate) ? (int) $startDate->diffInDays($endDate) : 0;
-                        $totalExpDays += $durationDays;
-                        $validExperiences[] = [
-                            'institution_name' => trim($exp['institution_name']),
-                            'role_or_subject'  => !empty($exp['role_or_subject']) ? trim($exp['role_or_subject']) : null,
-                            'start_date'       => $exp['start_date'],
-                            'end_date'         => $exp['end_date'],
-                            'duration_days'    => $durationDays,
-                            'notes'            => !empty($exp['notes']) ? trim($exp['notes']) : null,
-                        ];
-                    }
-                }
+                $parsedExp = $this->parseStructuredExperiences($experiencesInput);
+                $validExperiences = $parsedExp['items'];
+                $totalExpDays = $parsedExp['total_days'];
             }
 
             if (empty($validExperiences) && $request->input('has_syrian_experience') === 'yes') {
                 if ($request->filled('syrian_exp_from') && $request->filled('syrian_exp_to')) {
                     $startDate = \Carbon\Carbon::parse($request->syrian_exp_from . '-01-01');
                     $endDate = \Carbon\Carbon::parse($request->syrian_exp_to . '-12-31');
-                    $durationDays = $endDate->gte($startDate) ? (int) $startDate->diffInDays($endDate) : 0;
+                    $durationDays = $endDate->gt($startDate) ? (int) $startDate->diffInDays($endDate) : 0;
                     $totalExpDays += $durationDays;
                     $validExperiences[] = [
-                        'institution_name' => $request->syrian_exp_universities ?: 'جامعة سورية',
-                        'role_or_subject'  => 'تدريس جامعي',
-                        'start_date'       => $startDate->format('Y-m-d'),
-                        'end_date'         => $endDate->format('Y-m-d'),
-                        'duration_days'    => $durationDays,
-                        'notes'            => null,
+                        'university_id'          => null,
+                        'faculty'                => null,
+                        'department'             => null,
+                        'general_specialization' => null,
+                        'institution_name'       => $request->syrian_exp_universities ?: 'جامعة سورية',
+                        'role_or_subject'        => 'تدريس جامعي',
+                        'start_date'             => $startDate->format('Y-m-d'),
+                        'end_date'               => $endDate->format('Y-m-d'),
+                        'duration_days'          => $durationDays,
+                        'notes'                  => null,
                     ];
                 } elseif ($request->filled('syrian_exp_years') && (int)$request->syrian_exp_years >= 2) {
                     $totalExpDays = (int)$request->syrian_exp_years * 365;
@@ -2594,9 +2649,9 @@ class ApplicationWizardController extends Controller
             }
         }
 
-        $hasExp = $isTheoreticalTrack;
-        $requestType = $hasExp ? 'ماجستير خارجي - نظري' : 'ماجستير خارجي - تطبيقي';
-        $appNo = $isExisting ? $existingApp->application_no : (($hasExp ? 'MA-FOR-TH-' : 'MA-FOR-AP-') . rand(100000, 999999));
+        $hasExp = false;
+        $requestType = 'ماجستير خارجي - تطبيقي';
+        $appNo = $isExisting ? $existingApp->application_no : ('MA-FOR-AP-' . rand(100000, 999999));
 
         $wasAwaitingDocs = !$isAdminEdit && ($isExisting && in_array($existingApp->status, ['بانتظار الوثائق', 'بانتظار استكمال الوثائق', 'بانتظار الوثائق الناقصة', 3]));
         $statusToSet = $isAdminEdit
@@ -2609,8 +2664,8 @@ class ApplicationWizardController extends Controller
                 'candidate_id' => $candidate->id,
                 'request_type' => $requestType,
                 'work_university_id' => $uniId,
-                'work_faculty' => $request->work_faculty,
-                'work_department' => $request->work_department,
+                'work_faculty' => null,
+                'work_department' => null,
                 'new_uni_request_no' => $request->req_no,
                 'new_uni_request_date' => $request->filled('req_date') ? $request->req_date : optional($existingApp)->new_uni_request_date,
                 'status' => $statusToSet,
@@ -2621,11 +2676,13 @@ class ApplicationWizardController extends Controller
         } else {
             $application = Application::create([
                 'candidate_id' => $candidate->id,
+                'service_type_id' => $this->resolveServiceTypeId('master_external_applied'),
+                'application_purpose' => 'new',
                 'application_no' => $appNo,
                 'request_type' => $requestType,
                 'work_university_id' => $uniId,
-                'work_faculty' => $request->work_faculty,
-                'work_department' => $request->work_department,
+                'work_faculty' => null,
+                'work_department' => null,
                 'new_uni_request_no' => $request->req_no,
                 'new_uni_request_date' => $request->filled('req_date') ? $request->req_date : null,
                 'is_first_time' => true,
@@ -2676,16 +2733,9 @@ class ApplicationWizardController extends Controller
         $baCountryId = ($request->filled('ba_country_id') && is_numeric($request->ba_country_id)) ? $request->ba_country_id : (optional($existingBaEd)->country_id ?? $syriaId);
 
         $baUniId = null;
-        if (($request->input('ba_university_id') === 'other' || !$request->filled('ba_university_id')) && $request->filled('ba_university_other')) {
-            $createdBaUni = \App\Models\LookupUniversity::firstOrCreate([
-                'name' => trim($request->ba_university_other),
-            ], [
-                'country_id' => $baCountryId,
-            ]);
-            $baUniId = $createdBaUni->id;
-        } elseif ($request->filled('ba_university_id') && is_numeric($request->ba_university_id)) {
-            $baUniId = $request->ba_university_id;
-        } else {
+        if ($baCountryId == $syriaId && $request->filled('ba_university_id') && is_numeric($request->ba_university_id)) {
+            $baUniId = (int) $request->ba_university_id;
+        } elseif ($baCountryId == $syriaId && !$request->filled('ba_university_other')) {
             $baUniId = optional($existingBaEd)->university_id;
         }
 
@@ -2735,18 +2785,10 @@ class ApplicationWizardController extends Controller
 
         $maCountryId = ($request->filled('ma_country_id') && is_numeric($request->ma_country_id)) ? $request->ma_country_id : optional($existingMaEd)->country_id;
 
+        // الجامعات الخارجية تُخزن نصياً في university_other دون تلويث جدول الجامعات السورية lookup_universities
         $maUniId = null;
-        if ($request->filled('ma_university_other')) {
-            $createdMaUni = \App\Models\LookupUniversity::firstOrCreate([
-                'name' => trim($request->ma_university_other),
-            ], [
-                'country_id' => $maCountryId,
-            ]);
-            $maUniId = $createdMaUni->id;
-        } elseif ($request->filled('ma_university_id') && is_numeric($request->ma_university_id)) {
-            $maUniId = $request->ma_university_id;
-        } else {
-            $maUniId = optional($existingMaEd)->university_id;
+        if ($maCountryId == $syriaId && $request->filled('ma_university_id') && is_numeric($request->ma_university_id)) {
+            $maUniId = (int) $request->ma_university_id;
         }
 
         $maEd = Education::updateOrCreate(
@@ -2782,14 +2824,18 @@ class ApplicationWizardController extends Controller
             ApplicationExperience::where('application_id', $application->id)->delete();
             foreach ($validExperiences as $vExp) {
                 ApplicationExperience::create([
-                    'application_id'   => $application->id,
-                    'education_id'     => $maEd->id,
-                    'institution_name' => $vExp['institution_name'],
-                    'role_or_subject'  => $vExp['role_or_subject'],
-                    'start_date'       => $vExp['start_date'],
-                    'end_date'         => $vExp['end_date'],
-                    'duration_days'    => $vExp['duration_days'],
-                    'notes'            => $vExp['notes'],
+                    'application_id'         => $application->id,
+                    'education_id'           => $maEd->id,
+                    'university_id'          => $vExp['university_id'] ?? null,
+                    'faculty'                => $vExp['faculty'] ?? null,
+                    'department'             => $vExp['department'] ?? null,
+                    'general_specialization' => $vExp['general_specialization'] ?? null,
+                    'institution_name'       => $vExp['institution_name'],
+                    'role_or_subject'        => $vExp['role_or_subject'],
+                    'start_date'             => $vExp['start_date'],
+                    'end_date'               => $vExp['end_date'],
+                    'duration_days'          => $vExp['duration_days'],
+                    'notes'                  => $vExp['notes'],
                 ]);
             }
         } elseif (!$isTheoreticalTrack && ($request->boolean('experiences_submitted_flag') || $request->has('experiences'))) {
@@ -2815,77 +2861,50 @@ class ApplicationWizardController extends Controller
             }
         }
 
-        // 5. Attachment File Uploads (متطابق مع جدول lookup_attachment_types)
-        $feeNote = $isTheoreticalTrack
-            ? 'إيصال تسديد رسم تعادل الماجستير النظري الخارجي (125,000 ل.س)'
-            : 'إيصال تسديد رسم تعادل الماجستير التطبيقي الخارجي (100,000 ل.س)';
-        $feeTypeId = $isTheoreticalTrack ? 17 : 16;
-
+        // 5. Attachment File Uploads (بالأرقام والأسماء المعيارية الموحدة 1 - 28)
         $fileInputs = [
-            'file_national_id'           => ['id' => 13, 'notes' => 'صورة عن الهوية الشخصية', 'ed_id' => $maEd->id],
-            'file_secondary_cert'        => ['id' => 1,  'notes' => 'صورة عن شهادة البكالوريا (الثانوية العامة)', 'ed_id' => $hsEd->id],
-            'file_hs_decision'           => ['id' => 2,  'notes' => 'قرار معادلة الشهادة الثانوية غير السورية', 'ed_id' => $hsEd->id],
-            'file_bachelor_cert'         => ['id' => 3,  'notes' => 'نسخة مصدقة عن الإجازة الجامعية الأولى', 'ed_id' => $baEd->id],
-            'file_ba_decision'           => ['id' => 4,  'notes' => 'قرار معادلة الإجازة الجامعية الأولى غير السورية', 'ed_id' => $baEd->id],
-            'file_prev_qual_cert'        => ['id' => 5,  'notes' => 'الشهادة قبل المؤهل العلمي الأخير', 'ed_id' => $maEd->id],
-            'file_master_cert'           => ['id' => 6,  'notes' => 'شهادة الماجستير الخارجي مع الترجمة والتصديق', 'ed_id' => $maEd->id],
-            'file_reg_defense_doc'       => ['id' => 7,  'notes' => 'قرارات التسجيل بالدرجة وقرار الحصول على الدرجة', 'ed_id' => $maEd->id],
-            'file_fees_receipt'          => ['id' => $feeTypeId, 'notes' => $feeNote, 'ed_id' => $maEd->id],
-            'file_passport'              => ['id' => 13, 'notes' => 'صورة جواز السفر مع صفحات الأختام والإقامة', 'ed_id' => $maEd->id],
-            'file_immigration_movement'  => ['id' => 24, 'notes' => 'بيان حركة من الهجرة والجوازات', 'ed_id' => $maEd->id],
-            'file_cv'                    => ['id' => 14, 'notes' => 'السيرة الذاتية للمرشح', 'ed_id' => $maEd->id],
-            'file_thesis_abstract'       => ['id' => 8,  'notes' => 'ملخص عن رسالة الماجستير باللغة العربية', 'ed_id' => $maEd->id],
-            'file_icdl_cert'             => ['id' => 19, 'notes' => 'شهادة قيادة الحاسوب (ICDL)', 'ed_id' => $maEd->id],
-            'file_english_cert'          => ['id' => 18, 'notes' => 'شهادة اللغة الإنكليزية', 'ed_id' => $maEd->id],
-            'file_master_transcript'     => ['id' => 5,  'notes' => 'كشف علامات الماجستير', 'ed_id' => $maEd->id],
-            'file_experience_cert'       => ['id' => 20, 'notes' => 'شهادة الخبرة التدريسية داخل سوريا', 'ed_id' => $maEd->id],
-            'file_private_uni_contracts' => ['id' => 21, 'notes' => 'العقود مع الجامعات الخاصة', 'ed_id' => $maEd->id],
-            'file_salary_receipts'       => ['id' => 21, 'notes' => 'إيصالات التحويل والرواتب المصدقة', 'ed_id' => $maEd->id],
-            'file_library_receipt'       => ['id' => 22, 'notes' => 'إيصال إيداع الأطروحة لدى المكتبة الوطنية', 'ed_id' => $maEd->id],
-            'file_uni_request'           => ['id' => 15, 'notes' => 'طلب الجامعة للتعادل (كتاب طلب التقويم الصادر عن الجامعة)', 'ed_id' => $maEd->id],
+            'file_national_id'           => ['id' => LookupAttachmentType::ID_OR_PASSPORT,          'ed_id' => $maEd->id],
+            'file_secondary_cert'        => ['id' => LookupAttachmentType::HIGH_SCHOOL_CERT,        'ed_id' => $hsEd->id],
+            'file_hs_decision'           => ['id' => LookupAttachmentType::HIGH_SCHOOL_EQUIVALENCE, 'ed_id' => $hsEd->id],
+            'file_bachelor_cert'         => ['id' => LookupAttachmentType::BACHELOR_CERT,           'ed_id' => $baEd->id],
+            'file_master_cert'           => ['id' => LookupAttachmentType::MASTER_CERT,             'ed_id' => $maEd->id],
+            'file_reg_defense_doc'       => ['id' => LookupAttachmentType::MASTER_COUNCIL_DECISIONS,'ed_id' => $maEd->id],
+            'file_thesis_abstract'       => ['id' => LookupAttachmentType::MASTER_THESIS_SUMMARY,   'ed_id' => $maEd->id],
+            'file_fees_receipt'          => ['id' => LookupAttachmentType::MASTER_FEE_RECEIPT,      'ed_id' => $maEd->id],
+            'file_cv'                    => ['id' => LookupAttachmentType::CANDIDATE_CV,            'ed_id' => $maEd->id],
+            'file_uni_request'           => ['id' => LookupAttachmentType::UNIVERSITY_REQUEST,      'ed_id' => $maEd->id],
+            'file_passport'              => ['id' => LookupAttachmentType::PASSPORT_WITH_STAMPS,    'ed_id' => $maEd->id],
+            'file_immigration_movement'  => ['id' => LookupAttachmentType::IMMIGRATION_MOVEMENT,    'ed_id' => $maEd->id],
+            'file_icdl_cert'             => ['id' => LookupAttachmentType::ICDL_CERT,               'ed_id' => $maEd->id],
+            'file_english_cert'          => ['id' => LookupAttachmentType::ENGLISH_CERT,            'ed_id' => $maEd->id],
+            'file_library_receipt'       => ['id' => LookupAttachmentType::NATIONAL_LIBRARY_RECEIPT,'ed_id' => $maEd->id],
+            'file_other_attachments'     => ['id' => LookupAttachmentType::OTHER_ATTACHMENTS,       'ed_id' => $maEd->id],
         ];
 
         foreach ($fileInputs as $inputKey => $meta) {
             $typeId = $meta['id'];
-            $note = $meta['notes'];
+            $note = LookupAttachmentType::canonicalName($typeId);
             $targetEdId = $meta['ed_id'] ?? $maEd->id;
             if ($request->hasFile($inputKey)) {
                 $file = $request->file($inputKey);
                 $cleanCandidate = trim(preg_replace('/\s+/', '_', preg_replace('/[^\p{L}\p{N}\s\-_]/u', '', $candidate->full_name)));
-                $keySuffix = '_' . $inputKey;
-                $filename = 'MA_FOR_' . $appNo . '_Type' . $typeId . $keySuffix . '_' . ($cleanCandidate ?: 'Candidate') . '.' . $file->getClientOriginalExtension();
+                $filename = 'MA_FOR_' . $appNo . '_Type' . $typeId . '_' . $inputKey . '_' . ($cleanCandidate ?: 'Candidate') . '.' . $file->getClientOriginalExtension();
                 $path = $file->storeAs('attachments', $filename, 'public');
 
-                $matchCriteria = [
-                    'education_id' => $targetEdId,
-                    'attachment_type_id' => $typeId,
-                ];
-                if (in_array($typeId, [5, 13, 15, 21, 23], true)) {
-                    $matchCriteria['notes'] = $note;
-                }
-
                 EducationAttachment::updateOrCreate(
-                    $matchCriteria,
+                    [
+                        'education_id'       => $targetEdId,
+                        'attachment_type_id' => $typeId,
+                    ],
                     [
                         'file_path' => $path,
-                        'notes' => $note,
+                        'notes'     => $note,
                     ]
                 );
             }
         }
 
-        if ($request->hasFile('file_other_attachments')) {
-            $file = $request->file('file_other_attachments');
-            $filename = 'MA_FOR_' . $appNo . '_Other_' . time() . '.' . $file->getClientOriginalExtension();
-            $path = $file->storeAs('attachments', $filename, 'public');
-
-            EducationAttachment::create([
-                'education_id' => $maEd->id,
-                'attachment_type_id' => 23,
-                'file_path' => $path,
-                'notes' => 'مرفقات ووثائق داعمة أخرى',
-            ]);
-        }
+        TransactionFormConfigService::persistCustomInputs('foreign_masters_applied', $request, $application);
 
         if ($isAdminEdit) {
             return $this->redirectAfterAdminWizardUpdate($application);
@@ -2921,6 +2940,8 @@ class ApplicationWizardController extends Controller
                 ->with('submitted_app_id', $application->id)
                 ->with('submitted_app_no', $appNo);
         }
+
+        $request->session()->forget(CandidateEligibilityService::SESSION_KEY);
 
         return redirect()->route('university.dashboard')
             ->with('success', ($isExisting ? 'تم إعادة تعديل وحفظ بيانات ومرفقات معاملة الماجستير الخارجي رقم: ' : 'تم تقديم معاملة الماجستير الخارجي (' . $requestType . ') بنجاح للطلب رقم: ') . $appNo)
@@ -2979,7 +3000,14 @@ class ApplicationWizardController extends Controller
             return redirect()->route('university.dashboard')->with('error', '🔒 عذراً! ' . $notice . ' (يمكنك تصفح البيانات والمعاملات والمراسلة فقط).');
         }
 
-        return view('university.apply.foreign_doctorate', $this->prepareForeignDoctorateWizardData($request));
+        $guard = $this->guardNewWizardGet($request, 'phd_external_theoretical');
+        if ($guard['redirect']) {
+            return $guard['redirect'];
+        }
+
+        $data = $this->prepareForeignDoctorateWizardData($request);
+        $data['screenedCandidate'] = $guard['screenedCandidate'];
+        return view('university.apply.foreign_doctorate', $data);
     }
 
     /**
@@ -3033,6 +3061,9 @@ class ApplicationWizardController extends Controller
         }
 
         $isExisting = ($existingApp !== null);
+        if ($guardRedirect = $this->guardNewWizardPost($request, 'phd_external_theoretical', (int) $uniId, $isAdminEdit, $isExisting)) {
+            return $guardRedirect;
+        }
         $wasAwaitingDocs = !$isAdminEdit && ($existingApp && (
             $existingApp->status_id == 3 || 
             in_array($existingApp->status, ['بانتظار الوثائق', 'بانتظار استكمال الوثائق', 'بانتظار تصحيح الوثائق', 'بانتظار الوثائق الناقصة', 3])
@@ -3049,40 +3080,74 @@ class ApplicationWizardController extends Controller
         $syriaId = $syriaCountry ? $syriaCountry->id : 1;
         $currentYear = date('Y');
 
-        // خريطة المرفقات المرفوعة مسبقاً لمنع المطالبة بها مجدداً في المسودات
+        // خريطة المرفقات المرفوعة مسبقاً بالمعرّفات المعيارية الموحدة (1 - 28)
         $existingFilesMap = [];
         if ($existingApp && $existingApp->educations) {
             foreach ($existingApp->educations as $ed) {
                 foreach ($ed->attachments as $att) {
                     $typeId = (int)$att->attachment_type_id;
-                    $note = $att->notes ?? '';
-
-                    if ($typeId === 1 || (str_contains($note, 'ثانوية') && !str_contains($note, 'معادلة'))) $existingFilesMap['file_secondary_cert'] = true;
-                    if ($typeId === 2 || str_contains($note, 'معادلة الشهادة الثانوية') || str_contains($note, 'معادلة درجة البكالوريا')) $existingFilesMap['file_hs_decision'] = true;
-                    if ($typeId === 3 || (str_contains($note, 'الإجازة') && !str_contains($note, 'معادلة'))) $existingFilesMap['file_bachelor_cert'] = true;
-                    if ($typeId === 6 || (str_contains($note, 'شهادة الماجستير') && !str_contains($note, 'معادلة') && !str_contains($note, 'ملخص'))) $existingFilesMap['file_master_cert'] = true;
-                    if ($typeId === 9 || str_contains($note, 'معادلة شهادة الماجستير')) $existingFilesMap['file_ma_decision'] = true;
-                    if ($typeId === 10 || (str_contains($note, 'شهادة الدكتوراه') && !str_contains($note, 'ملخص') && !str_contains($note, 'كاملة'))) $existingFilesMap['file_phd_cert'] = true;
-                    if ($typeId === 11 || str_contains($note, 'مجلس') || str_contains($note, 'تواريخ التسجيل والمناقشة')) $existingFilesMap['file_phd_council_decisions'] = true;
-                    if ($typeId === 14 || str_contains($note, 'السيرة')) $existingFilesMap['file_cv'] = true;
-                    if ($typeId === 17 || str_contains($note, '125,000') || str_contains($note, 'رسم تعادل الدكتوراه')) $existingFilesMap['file_fees_receipt'] = true;
-                    if ($typeId === 22 || str_contains($note, 'المكتبة الوطنية')) $existingFilesMap['file_library_receipt'] = true;
-                    if ($typeId === 5 && (str_contains($note, 'الدكتوراه') || str_contains($note, 'كشف علامات الدكتوراه'))) $existingFilesMap['file_phd_transcript'] = true;
-                    if ($typeId === 19 || str_contains($note, 'ICDL')) $existingFilesMap['file_icdl_cert'] = true;
-                    if ($typeId === 18 || str_contains($note, 'الإنكليزية') || str_contains($note, 'إنكليزية')) $existingFilesMap['file_english_cert'] = true;
-                    if ($typeId === 13) {
-                        if (str_contains($note, 'صفحات الأختام') || str_contains($note, 'جواز السفر مع')) {
-                            $existingFilesMap['file_passport'] = true;
-                        } else {
+                    switch ($typeId) {
+                        case LookupAttachmentType::ID_OR_PASSPORT:
                             $existingFilesMap['file_national_id'] = true;
-                        }
-                    } elseif (str_contains($note, 'هوية') || str_contains($note, 'إثبات الشخصية')) {
-                        $existingFilesMap['file_national_id'] = true;
-                    } elseif (str_contains($note, 'صفحات الأختام')) {
-                        $existingFilesMap['file_passport'] = true;
+                            break;
+                        case LookupAttachmentType::HIGH_SCHOOL_CERT:
+                            $existingFilesMap['file_secondary_cert'] = true;
+                            break;
+                        case LookupAttachmentType::HIGH_SCHOOL_EQUIVALENCE:
+                            $existingFilesMap['file_hs_decision'] = true;
+                            break;
+                        case LookupAttachmentType::BACHELOR_CERT:
+                            $existingFilesMap['file_bachelor_cert'] = true;
+                            break;
+                        case LookupAttachmentType::MASTER_CERT:
+                            $existingFilesMap['file_master_cert'] = true;
+                            break;
+                        case LookupAttachmentType::MASTER_EQUIVALENCE:
+                            $existingFilesMap['file_ma_decision'] = true;
+                            break;
+                        case LookupAttachmentType::PHD_CERT:
+                            $existingFilesMap['file_phd_cert'] = true;
+                            break;
+                        case LookupAttachmentType::PHD_COUNCIL_DECISIONS:
+                            $existingFilesMap['file_phd_council_decisions'] = true;
+                            break;
+                        case LookupAttachmentType::PHD_THESIS_SUMMARY:
+                            $existingFilesMap['file_thesis_summary'] = true;
+                            break;
+                        case LookupAttachmentType::PHD_FULL_THESIS:
+                            $existingFilesMap['file_phd_full_thesis'] = true;
+                            break;
+                        case LookupAttachmentType::PHD_TRANSCRIPT:
+                            $existingFilesMap['file_phd_transcript'] = true;
+                            break;
+                        case LookupAttachmentType::PHD_FEE_RECEIPT:
+                            $existingFilesMap['file_fees_receipt'] = true;
+                            break;
+                        case LookupAttachmentType::CANDIDATE_CV:
+                            $existingFilesMap['file_cv'] = true;
+                            break;
+                        case LookupAttachmentType::UNIVERSITY_REQUEST:
+                            $existingFilesMap['file_uni_request'] = true;
+                            break;
+                        case LookupAttachmentType::PASSPORT_WITH_STAMPS:
+                            $existingFilesMap['file_passport'] = true;
+                            break;
+                        case LookupAttachmentType::IMMIGRATION_MOVEMENT:
+                            $existingFilesMap['file_immigration_movement'] = true;
+                            break;
+                        case LookupAttachmentType::ICDL_CERT:
+                            $existingFilesMap['file_icdl_cert'] = true;
+                            break;
+                        case LookupAttachmentType::ENGLISH_CERT:
+                            $existingFilesMap['file_english_cert'] = true;
+                            break;
+                        case LookupAttachmentType::NATIONAL_LIBRARY_RECEIPT:
+                            $existingFilesMap['file_library_receipt'] = true;
+                            break;
+                        case LookupAttachmentType::OTHER_ATTACHMENTS:
+                            $existingFilesMap['file_other_attachments'] = true;
+                            break;
                     }
-                    if ($typeId === 24 || str_contains($note, 'حركة الهجرة والجوازات')) $existingFilesMap['file_immigration_movement'] = true;
-                    if ($typeId === 23 || str_contains($note, 'مرفقات ووثائق أخرى')) $existingFilesMap['file_other_attachments'] = true;
                 }
             }
         }
@@ -3099,7 +3164,7 @@ class ApplicationWizardController extends Controller
         if ($isDraft || $isAdminEdit) {
             $rules = [
                 'full_name'           => $isAdminEdit ? 'required|string|max:255' : 'nullable|string|max:255',
-                'national_id'         => 'nullable|string|max:50',
+                'national_id'         => $isAdminEdit ? 'nullable|string|max:50' : $this->nationalIdOrPassportRule(false),
                 'ba_university_id'    => 'nullable|string|max:50',
                 'ba_university_other' => 'nullable|string|max:255',
                 'ma_university_id'    => 'nullable|string|max:50',
@@ -3112,14 +3177,20 @@ class ApplicationWizardController extends Controller
                 'file_national_id', 'file_secondary_cert', 'file_hs_decision',
                 'file_bachelor_cert', 'file_master_cert', 'file_ma_decision',
                 'file_phd_cert', 'file_phd_council_decisions', 'file_cv',
-                'file_fees_receipt', 'file_library_receipt', 'file_phd_transcript',
-                'file_icdl_cert', 'file_english_cert', 'file_passport',
-                'file_immigration_movement', 'file_other_attachments',
+                'file_uni_request', 'file_fees_receipt', 'file_library_receipt',
+                'file_phd_transcript', 'file_icdl_cert', 'file_english_cert',
+                'file_passport', 'file_immigration_movement', 'file_other_attachments',
             ];
             foreach ($allFiles as $fKey) {
                 $rules[$fKey] = 'nullable|file|mimes:pdf|max:2048';
             }
-            $messages = [];
+            $rules['file_thesis_summary'] = 'nullable|file|mimes:pdf|max:5120';
+            $rules['file_phd_full_thesis'] = 'nullable|file|mimes:pdf|max:10240';
+            $messages = [
+                'national_id.regex' => 'يرجى إدخال الرقم الوطني (11 رقماً) أو رقم جواز السفر (أحرف إنكليزية وأرقام دون مسافات، من 5 إلى 20 خانة).',
+                'file_thesis_summary.max' => 'حجم ملف ملخص أطروحة الدكتوراه يجب ألا يتجاوز 5 ميغابايت.',
+                'file_phd_full_thesis.max' => 'حجم ملف أطروحة الدكتوراه يجب ألا يتجاوز 10 ميغابايت.',
+            ];
         } else {
             $isHsForeign = ($request->filled('hs_country_id') && $request->hs_country_id != $syriaId);
             $baIsSyria = ($request->ba_country_id == $syriaId);
@@ -3135,7 +3206,7 @@ class ApplicationWizardController extends Controller
                 'father_name'      => 'required|string|max:255',
                 'mother_name'      => 'required|string|max:255',
                 'nationality_id'   => 'required|exists:lookup_countries,id',
-                'national_id'      => ['required', 'regex:/^[0-9]{11}$/'],
+                'national_id'      => $this->nationalIdOrPassportRule(true),
                 'dob'              => 'required|date|before_or_equal:today',
                 'gender'           => 'required|in:ذكر,أنثى',
                 'mobile'           => 'required|string|max:50',
@@ -3146,12 +3217,12 @@ class ApplicationWizardController extends Controller
                 'work_faculty'     => 'required|string|max:255',
                 'work_department'  => 'required|string|max:255',
 
-                // ب. الثانوية العامة
+                // ب. الثانوية العامة (دون اشتراط قرار معادلة نهائياً للدكتوراه)
                 'hs_country_id'    => 'required|exists:lookup_countries,id',
                 'hs_type'          => 'required|string|max:100',
                 'hs_grant_date'    => 'required|numeric|digits:4|max:' . $currentYear,
-                'hs_decision_no'   => $isHsForeign ? 'required|string|max:100' : 'nullable',
-                'hs_decision_date' => $isHsForeign ? 'required|date|after_or_equal:' . $hsYearDate . '|before_or_equal:today' : 'nullable',
+                'hs_decision_no'   => 'nullable|string|max:100',
+                'hs_decision_date' => 'nullable|date',
 
                 // ج. الإجازة الجامعية الأولى (بدون قرار معادلة نهائياً + قائمة الجامعات داخل سوريا)
                 'ba_country_id'             => 'required|exists:lookup_countries,id',
@@ -3163,9 +3234,9 @@ class ApplicationWizardController extends Controller
                 'ba_rank'                   => 'required|in:ممتاز,جيد جداً,جيد,مقبول',
                 'ba_grant_date'             => 'required|date|after:' . $hsYearDate . '|before_or_equal:today',
 
-                // د. درجة الماجستير (تاريخ الحصول على الدرجة فقط + checkbox معادلة اختياري + قائمة الجامعات داخل سوريا)
+                // د. درجة الماجستير (في سوريا: الجامعات الحكومية والخاصة المعتمدة)
                 'ma_country_id'             => 'required|exists:lookup_countries,id',
-                'ma_university_id'          => $maIsOther ? 'nullable' : 'required|exists:lookup_universities,id',
+                'ma_university_id'          => $maIsOther ? 'nullable' : ['required', Rule::in(LookupUniversity::syrianAll()->pluck('id')->all())],
                 'ma_university_other'       => $maIsOther ? 'required|string|max:255' : 'nullable|string|max:255',
                 'ma_faculty'                => 'required|string|max:255',
                 'ma_department'             => 'required|string|max:255',
@@ -3210,17 +3281,20 @@ class ApplicationWizardController extends Controller
                 'residences.*.exit_airport'  => $requiresResidence ? 'required|string|max:255' : 'nullable|string|max:255',
                 'residences.*.page_number'   => $requiresResidence ? 'required|string|max:50' : 'nullable|string|max:50',
 
-                // ز. المرفقات الثبوتية (الـ 16 بنداً المعتمدة للدكتوراه الخارجية)
+                // ز. المرفقات الثبوتية الموحدة للدكتوراه الخارجية
                 'file_national_id'           => !empty($existingFilesMap['file_national_id']) ? 'nullable|file|mimes:pdf|max:2048' : 'required|file|mimes:pdf|max:2048',
                 'file_secondary_cert'        => !empty($existingFilesMap['file_secondary_cert']) ? 'nullable|file|mimes:pdf|max:2048' : 'required|file|mimes:pdf|max:2048',
-                'file_hs_decision'           => ($isHsForeign && empty($existingFilesMap['file_hs_decision'])) ? 'required|file|mimes:pdf|max:2048' : 'nullable|file|mimes:pdf|max:2048',
+                'file_hs_decision'           => 'nullable|file|mimes:pdf|max:2048',
                 'file_bachelor_cert'         => !empty($existingFilesMap['file_bachelor_cert']) ? 'nullable|file|mimes:pdf|max:2048' : 'required|file|mimes:pdf|max:2048',
                 'file_master_cert'           => !empty($existingFilesMap['file_master_cert']) ? 'nullable|file|mimes:pdf|max:2048' : 'required|file|mimes:pdf|max:2048',
                 'file_ma_decision'           => ($hasMaEquivalence && empty($existingFilesMap['file_ma_decision'])) ? 'required|file|mimes:pdf|max:2048' : 'nullable|file|mimes:pdf|max:2048',
                 'file_phd_cert'              => !empty($existingFilesMap['file_phd_cert']) ? 'nullable|file|mimes:pdf|max:2048' : 'required|file|mimes:pdf|max:2048',
                 'file_phd_council_decisions' => !empty($existingFilesMap['file_phd_council_decisions']) ? 'nullable|file|mimes:pdf|max:2048' : 'required|file|mimes:pdf|max:2048',
-                'file_cv'                    => !empty($existingFilesMap['file_cv']) ? 'nullable|file|mimes:pdf|max:2048' : 'required|file|mimes:pdf|max:2048',
+                'file_thesis_summary'        => !empty($existingFilesMap['file_thesis_summary']) ? 'nullable|file|mimes:pdf|max:5120' : 'required|file|mimes:pdf|max:5120',
+                'file_phd_full_thesis'       => !empty($existingFilesMap['file_phd_full_thesis']) ? 'nullable|file|mimes:pdf|max:10240' : 'required|file|mimes:pdf|max:10240',
                 'file_fees_receipt'          => !empty($existingFilesMap['file_fees_receipt']) ? 'nullable|file|mimes:pdf|max:2048' : 'required|file|mimes:pdf|max:2048',
+                'file_cv'                    => !empty($existingFilesMap['file_cv']) ? 'nullable|file|mimes:pdf|max:2048' : 'required|file|mimes:pdf|max:2048',
+                'file_uni_request'           => !empty($existingFilesMap['file_uni_request']) ? 'nullable|file|mimes:pdf|max:2048' : 'required|file|mimes:pdf|max:2048',
 
                 // اختيارية
                 'file_library_receipt'       => 'nullable|file|mimes:pdf|max:2048',
@@ -3237,7 +3311,7 @@ class ApplicationWizardController extends Controller
             $messages = [
                 'full_name.required'              => 'يرجى إدخال الاسم والكنية للمرشح.',
                 'national_id.required'            => 'يرجى إدخال الرقم الوطني أو رقم جواز السفر.',
-                'national_id.regex'               => 'يجب أن يتكون الرقم الوطني من 11 خانة رقمية حصراً دون أي أحرف أو مسافات.',
+                'national_id.regex'               => 'يرجى إدخال الرقم الوطني (11 رقماً) أو رقم جواز السفر (أحرف إنكليزية وأرقام دون مسافات، من 5 إلى 20 خانة).',
                 'req_no.required'                 => 'يرجى إدخال رقم كتاب ترشيح الجامعة الخاصة.',
                 'req_no.numeric'                  => 'رقم كتاب ترشيح الجامعة يجب أن يكون رقماً فقط.',
                 'req_date.before_or_equal'        => 'تاريخ كتاب الجامعة لا يمكن أن يكون تاريخاً مستقبلياً.',
@@ -3253,6 +3327,7 @@ class ApplicationWizardController extends Controller
                 'ma_grant_date.after'             => 'تاريخ منح درجة الماجستير يجب أن يكون لاحقاً لتاريخ الحصول على الإجازة الجامعية الأولى.',
                 'ma_grant_date.before_or_equal'   => 'تاريخ منح درجة الماجستير لا يمكن أن يكون في المستقبل.',
 
+                'phd_study_language.required'     => 'يرجى إدخال لغة الدراسة والبحث لدرجة الدكتوراه.',
                 'phd_registration_date.after'     => 'تاريخ التسجيل بالدكتوراه يجب أن يكون لاحقاً لتاريخ الحصول على درجة الماجستير.',
                 'phd_defense_date.after'          => 'تاريخ مناقشة الأطروحة يجب أن يكون بعد تاريخ التسجيل بالدرجة.',
                 'phd_grant_date.after_or_equal'   => 'تاريخ منح الدكتوراه يجب أن يكون في نفس يوم المناقشة أو بعده، ولا يمكن أن يسبق المناقشة.',
@@ -3265,21 +3340,28 @@ class ApplicationWizardController extends Controller
                 'residences.required'             => 'يرجى إضافة حركة إقامة واحدة على الأقل، أو تفعيل خيار الإعفاء من شرط الإقامة للتخصص النظري.',
                 'residences.*.exit_date.after_or_equal' => 'تاريخ المغادرة لحركة الإقامة يجب أن يكون مساوياً لتاريخ الدخول أو بعده.',
 
-                'file_national_id.required'           => 'يرجى إرفاق صورة عن الهوية الشخصية أو جواز السفر كمتطلب إلزامي.',
-                'file_secondary_cert.required'        => 'يرجى إرفاق صورة عن شهادة البكالوريا.',
-                'file_hs_decision.required'           => 'يرجى إرفاق قرار معادلة درجة البكالوريا من وزارة التربية.',
-                'file_bachelor_cert.required'         => 'يرجى إرفاق الإجازة الجامعية مصدقة أصولاً.',
-                'file_master_cert.required'           => 'يرجى إرفاق شهادة الماجستير مصدقة أصولاً.',
-                'file_ma_decision.required'           => 'يرجى إرفاق قرار معادلة شهادة الماجستير.',
-                'file_phd_cert.required'              => 'يرجى إرفاق شهادة الدكتوراه مصدقة ومترجمة أصولاً.',
-                'file_phd_council_decisions.required' => 'يرجى إرفاق وثيقة قرارات التسجيل والمناقشة والمنح لدرجة الدكتوراه.',
-                'file_cv.required'                    => 'يرجى إرفاق السيرة الذاتية للمرشح.',
-                'file_fees_receipt.required'          => 'يرجى إرفاق إيصال الدفع 125 ألف ل.س.',
-                'file_passport.required'              => 'يرجى إرفاق جواز السفر مع صفحات الأختام.',
-                'file_immigration_movement.required'  => 'يرجى إرفاق وثيقة حركة الهجرة والجوازات.',
+                'file_national_id.required'           => 'يرجى إرفاق صورة عن الهوية الشخصية أو جواز السفر (PDF).',
+                'file_secondary_cert.required'        => 'يرجى إرفاق نسخة مصدقة عن الشهادة الثانوية (PDF).',
+                'file_bachelor_cert.required'         => 'يرجى إرفاق مصدقة الإجازة الجامعية الأولى (PDF).',
+                'file_master_cert.required'           => 'يرجى إرفاق نسخة مصدقة عن شهادة الماجستير (PDF).',
+                'file_ma_decision.required'           => 'يرجى إرفاق صورة عن قرار معادلة شهادة الماجستير (PDF).',
+                'file_phd_cert.required'              => 'يرجى إرفاق صورة عن شهادة الدكتوراه (PDF).',
+                'file_phd_council_decisions.required' => 'يرجى إرفاق صور عن قرارات مجلس الجامعة في التسجيل والمناقشة والمنح لدرجة الدكتوراه (PDF).',
+                'file_thesis_summary.required'        => 'يرجى إرفاق ملخص أطروحة الدكتوراه (PDF).',
+                'file_thesis_summary.max'             => 'حجم ملف ملخص أطروحة الدكتوراه يجب ألا يتجاوز 5 ميغابايت.',
+                'file_phd_full_thesis.required'       => 'يرجى إرفاق أطروحة الدكتوراه كاملة (PDF).',
+                'file_phd_full_thesis.max'            => 'حجم ملف أطروحة الدكتوراه يجب ألا يتجاوز 10 ميغابايت.',
+                'file_cv.required'                    => 'يرجى إرفاق السيرة الذاتية للمرشح (PDF).',
+                'file_uni_request.required'           => 'يرجى إرفاق طلب الجامعة للتعادل (كتاب طلب التقويم الصادر عن الجامعة) بصيغة PDF.',
+                'file_fees_receipt.required'          => 'يرجى إرفاق إيصال تسديد رسم تعادل الدكتوراه (20,000 ل.س جديدة) بصيغة PDF.',
+                'file_passport.required'              => 'يرجى إرفاق جواز السفر مع صفحات الأختام (PDF).',
+                'file_immigration_movement.required'  => 'يرجى إرفاق بيان حركة من الهجرة والجوازات (PDF).',
                 'max'                                 => 'حجم الملف المرفق يجب ألا يتجاوز 2 ميغابايت.',
             ];
         }
+
+        $rules = TransactionFormConfigService::applyToValidationRules('foreign_doctorate', $rules, $request, $existingApp, $isDraft || $isAdminEdit);
+        $messages = array_merge($messages, TransactionFormConfigService::dynamicValidationMessages('foreign_doctorate'));
 
         $request->validate($rules, $messages);
 
@@ -3389,6 +3471,8 @@ class ApplicationWizardController extends Controller
             $application = $existingApp;
         } else {
             $appData['application_no'] = $appNo;
+            $appData['service_type_id'] = $this->resolveServiceTypeId('phd_external_theoretical');
+            $appData['application_purpose'] = 'new';
             $application = Application::create($appData);
         }
 
@@ -3396,14 +3480,8 @@ class ApplicationWizardController extends Controller
         // 5. حفظ المراحل التعليمية الأربعة (Educations)
         // =========================================================================
 
-        // 1. الثانوية العامة (Level 4)
+        // 1. الثانوية العامة (Level 4) — دون قرار معادلة للدكتوراه
         $hsCountryId = ($request->filled('hs_country_id') && is_numeric($request->hs_country_id)) ? (int) $request->hs_country_id : $syriaId;
-        $isHsForeignSave = ($hsCountryId != $syriaId);
-        $hsDecNotes = [];
-        if ($isHsForeignSave) {
-            if ($request->filled('hs_decision_no')) $hsDecNotes[] = 'رقم قرار معادلة الثانوية: ' . $request->hs_decision_no;
-            if ($request->filled('hs_decision_date')) $hsDecNotes[] = 'تاريخ القرار: ' . $request->hs_decision_date;
-        }
 
         $highSchoolEd = Education::updateOrCreate(
             ['application_id' => $application->id, 'education_level_id' => 4],
@@ -3413,27 +3491,20 @@ class ApplicationWizardController extends Controller
                 'specialization'            => $request->hs_type ?? 'علمي',
                 'graduation_year'           => $request->hs_grant_date,
                 'grant_date'                => $request->filled('hs_grant_date') ? ($request->hs_grant_date . '-06-30') : null,
-                'equivalence_decision_no'   => $isHsForeignSave ? $request->hs_decision_no : null,
-                'equivalence_decision_date' => $isHsForeignSave ? $request->hs_decision_date : null,
-                'notes'                     => !empty($hsDecNotes) ? implode(' | ', $hsDecNotes) : null,
+                'equivalence_decision_no'   => null,
+                'equivalence_decision_date' => null,
+                'notes'                     => null,
             ]
         );
 
-        // 2. الإجازة الجامعية الأولى (Level 1) — بدون قرار معادلة نهائياً + اختيار جامعة سورية من القائمة المنسدلة
+        // 2. الإجازة الجامعية الأولى (Level 1) — الجامعات السورية من lookup_universities، والخارجية نصياً في university_other فقط
         $baCountryId = ($request->filled('ba_country_id') && is_numeric($request->ba_country_id)) ? (int) $request->ba_country_id : $syriaId;
         $baUniId = null;
         $baUniOther = null;
         if ($baCountryId == $syriaId && $request->input('ba_university_id') !== 'other' && is_numeric($request->ba_university_id)) {
             $baUniId = (int) $request->ba_university_id;
         } elseif ($request->filled('ba_university_other')) {
-            $baUniName = trim($request->ba_university_other);
-            $createdBaUni = \App\Models\LookupUniversity::firstOrCreate([
-                'name' => $baUniName,
-            ], [
-                'country_id' => $baCountryId,
-            ]);
-            $baUniId = $createdBaUni->id;
-            $baUniOther = $baUniName;
+            $baUniOther = trim($request->ba_university_other);
         }
 
         $bachelorEd = Education::updateOrCreate(
@@ -3457,21 +3528,14 @@ class ApplicationWizardController extends Controller
             ]
         );
 
-        // 3. درجة الماجستير (Level 2) — تاريخ الحصول على الدرجة فقط + checkbox معادلة اختياري + اختيار جامعة سورية من القائمة
+        // 3. درجة الماجستير (Level 2) — الجامعات السورية (الحكومية والخاصة) من lookup_universities، والخارجية نصياً في university_other فقط
         $maCountryId = ($request->filled('ma_country_id') && is_numeric($request->ma_country_id)) ? (int) $request->ma_country_id : $syriaId;
         $maUniId = null;
         $maUniOther = null;
         if ($maCountryId == $syriaId && $request->input('ma_university_id') !== 'other' && is_numeric($request->ma_university_id)) {
             $maUniId = (int) $request->ma_university_id;
         } elseif ($request->filled('ma_university_other')) {
-            $maUniName = trim($request->ma_university_other);
-            $createdMaUni = \App\Models\LookupUniversity::firstOrCreate([
-                'name' => $maUniName,
-            ], [
-                'country_id' => $maCountryId,
-            ]);
-            $maUniId = $createdMaUni->id;
-            $maUniOther = $maUniName;
+            $maUniOther = trim($request->ma_university_other);
         }
 
         $maDecNotes = [];
@@ -3503,17 +3567,9 @@ class ApplicationWizardController extends Controller
             ]
         );
 
-        // 4. الدكتوراه الخارجية (Level 3)
+        // 4. الدكتوراه الخارجية (Level 3) — تُخزن نصياً في university_other دون إضافة جامعات غير سورية لجدول lookup_universities
         $phdCountryId = ($request->filled('phd_country_id') && is_numeric($request->phd_country_id)) ? $request->phd_country_id : null;
         $phdUniId = null;
-        if ($request->filled('phd_university_other')) {
-            $createdPhdUni = \App\Models\LookupUniversity::firstOrCreate([
-                'name' => trim($request->phd_university_other),
-            ], [
-                'country_id' => $phdCountryId,
-            ]);
-            $phdUniId = $createdPhdUni->id;
-        }
 
         $phdEd = Education::updateOrCreate(
             ['application_id' => $application->id, 'education_level_id' => 3],
@@ -3569,50 +3625,46 @@ class ApplicationWizardController extends Controller
         }
 
         // =========================================================================
-        // 7. رفع وحفظ المرفقات وفق جدول lookup_attachment_types (16 بنداً + قرار معادلة الماجستير الشرطي)
+        // 7. رفع وحفظ المرفقات وفق جدول lookup_attachment_types الموحد (1 - 28)
         // =========================================================================
         $fileInputs = [
-            'file_national_id'           => ['id' => 13, 'notes' => 'صورة عن الهوية الشخصية / إثبات الشخصية', 'ed_id' => $phdEd->id],
-            'file_secondary_cert'        => ['id' => 1,  'notes' => 'نسخة مصدقة عن شهادة البكالوريا', 'ed_id' => $highSchoolEd->id],
-            'file_hs_decision'           => ['id' => 2,  'notes' => 'قرار معادلة درجة البكالوريا من وزارة التربية', 'ed_id' => $highSchoolEd->id],
-            'file_bachelor_cert'         => ['id' => 3,  'notes' => 'الإجازة الجامعية مصدقة أصولاً', 'ed_id' => $bachelorEd->id],
-            'file_master_cert'           => ['id' => 6,  'notes' => 'شهادة الماجستير مصدقة أصولاً', 'ed_id' => $masterEd->id],
-            'file_ma_decision'           => ['id' => 9,  'notes' => 'قرار معادلة شهادة الماجستير', 'ed_id' => $masterEd->id],
-            'file_phd_cert'              => ['id' => 10, 'notes' => 'شهادة الدكتوراه مصدقة ومترجمة أصولاً', 'ed_id' => $phdEd->id],
-            'file_phd_council_decisions' => ['id' => 11, 'notes' => 'قرارات التسجيل والمناقشة والمنح لدرجة الدكتوراه', 'ed_id' => $phdEd->id],
-            'file_cv'                    => ['id' => 14, 'notes' => 'السيرة الذاتية للمرشح', 'ed_id' => $phdEd->id],
-            'file_fees_receipt'          => ['id' => 17, 'notes' => 'إيصال الدفع 125 ألف (رسم تعادل الدكتوراه 125,000 ل.س)', 'ed_id' => $phdEd->id],
-            'file_library_receipt'       => ['id' => 22, 'notes' => 'إيصال المكتبة الوطنية', 'ed_id' => $phdEd->id],
-            'file_phd_transcript'        => ['id' => 5,  'notes' => 'كشف علامات الدكتوراه', 'ed_id' => $phdEd->id],
-            'file_icdl_cert'             => ['id' => 19, 'notes' => 'شهادة قيادة الحاسوب (ICDL)', 'ed_id' => $phdEd->id],
-            'file_english_cert'          => ['id' => 18, 'notes' => 'شهادة اللغة الإنكليزية', 'ed_id' => $phdEd->id],
-            'file_passport'              => ['id' => 13, 'notes' => 'صورة جواز السفر مع صفحات الأختام والإقامة', 'ed_id' => $phdEd->id],
-            'file_immigration_movement'  => ['id' => 24, 'notes' => 'وثيقة حركة الهجرة والجوازات', 'ed_id' => $phdEd->id],
-            'file_other_attachments'     => ['id' => 23, 'notes' => 'مرفقات ووثائق أخرى', 'ed_id' => $phdEd->id],
+            'file_national_id'           => ['id' => LookupAttachmentType::ID_OR_PASSPORT,          'ed_id' => $phdEd->id],
+            'file_secondary_cert'        => ['id' => LookupAttachmentType::HIGH_SCHOOL_CERT,        'ed_id' => $highSchoolEd->id],
+            'file_bachelor_cert'         => ['id' => LookupAttachmentType::BACHELOR_CERT,           'ed_id' => $bachelorEd->id],
+            'file_master_cert'           => ['id' => LookupAttachmentType::MASTER_CERT,             'ed_id' => $masterEd->id],
+            'file_ma_decision'           => ['id' => LookupAttachmentType::MASTER_EQUIVALENCE,      'ed_id' => $masterEd->id],
+            'file_phd_cert'              => ['id' => LookupAttachmentType::PHD_CERT,                'ed_id' => $phdEd->id],
+            'file_phd_council_decisions' => ['id' => LookupAttachmentType::PHD_COUNCIL_DECISIONS,   'ed_id' => $phdEd->id],
+            'file_thesis_summary'        => ['id' => LookupAttachmentType::PHD_THESIS_SUMMARY,      'ed_id' => $phdEd->id],
+            'file_phd_full_thesis'       => ['id' => LookupAttachmentType::PHD_FULL_THESIS,         'ed_id' => $phdEd->id],
+            'file_fees_receipt'          => ['id' => LookupAttachmentType::PHD_FEE_RECEIPT,         'ed_id' => $phdEd->id],
+            'file_cv'                    => ['id' => LookupAttachmentType::CANDIDATE_CV,            'ed_id' => $phdEd->id],
+            'file_uni_request'           => ['id' => LookupAttachmentType::UNIVERSITY_REQUEST,      'ed_id' => $phdEd->id],
+            'file_passport'              => ['id' => LookupAttachmentType::PASSPORT_WITH_STAMPS,    'ed_id' => $phdEd->id],
+            'file_immigration_movement'  => ['id' => LookupAttachmentType::IMMIGRATION_MOVEMENT,    'ed_id' => $phdEd->id],
+            'file_icdl_cert'             => ['id' => LookupAttachmentType::ICDL_CERT,               'ed_id' => $phdEd->id],
+            'file_english_cert'          => ['id' => LookupAttachmentType::ENGLISH_CERT,            'ed_id' => $phdEd->id],
+            'file_library_receipt'       => ['id' => LookupAttachmentType::NATIONAL_LIBRARY_RECEIPT,'ed_id' => $phdEd->id],
+            'file_phd_transcript'        => ['id' => LookupAttachmentType::PHD_TRANSCRIPT,          'ed_id' => $phdEd->id],
+            'file_other_attachments'     => ['id' => LookupAttachmentType::OTHER_ATTACHMENTS,       'ed_id' => $phdEd->id],
         ];
 
         foreach ($fileInputs as $inputKey => $meta) {
             $typeId = $meta['id'];
-            $note = $meta['notes'];
+            $note = LookupAttachmentType::canonicalName($typeId);
             $targetEdId = $meta['ed_id'] ?? $phdEd->id;
 
             if ($request->hasFile($inputKey)) {
                 $file = $request->file($inputKey);
                 $cleanCandidate = trim(preg_replace('/\s+/', '_', preg_replace('/[^\p{L}\p{N}\s\-_]/u', '', $candidate->full_name)));
-                $keySuffix = in_array($typeId, [5, 13], true) ? ('_' . $inputKey) : '';
-                $filename = 'PHD_EXT_' . $appNo . '_Type' . $typeId . $keySuffix . '_' . ($cleanCandidate ?: 'Candidate') . '.' . $file->getClientOriginalExtension();
+                $filename = 'PHD_EXT_' . $appNo . '_Type' . $typeId . '_' . $inputKey . '_' . ($cleanCandidate ?: 'Candidate') . '.' . $file->getClientOriginalExtension();
                 $path = $file->storeAs('attachments', $filename, 'public');
 
-                $matchCriteria = [
-                    'education_id'       => $targetEdId,
-                    'attachment_type_id' => $typeId,
-                ];
-                if (in_array($typeId, [5, 13], true)) {
-                    $matchCriteria['notes'] = $note;
-                }
-
                 EducationAttachment::updateOrCreate(
-                    $matchCriteria,
+                    [
+                        'education_id'       => $targetEdId,
+                        'attachment_type_id' => $typeId,
+                    ],
                     [
                         'file_path' => $path,
                         'notes'     => $note,
@@ -3623,6 +3675,8 @@ class ApplicationWizardController extends Controller
                 );
             }
         }
+
+        TransactionFormConfigService::persistCustomInputs('foreign_doctorate', $request, $application);
 
         // =========================================================================
         // 8. الرد وإعادة التوجيه
@@ -3638,6 +3692,8 @@ class ApplicationWizardController extends Controller
 
         $application->notifyUniversityOfStatusChange('تحت التدقيق الأولي');
 
+        $request->session()->forget(CandidateEligibilityService::SESSION_KEY);
+
         return redirect()->route('university.dashboard')
             ->with('success', ($isExisting ? 'تم إعادة تعديل وحفظ بيانات ومرفقات معاملة الدكتوراه الخارجية رقم: ' : 'تم تقديم معاملة تعادل الدكتوراه غير السورية بنجاح للطلب رقم: ') . $appNo)
             ->with('submitted_app_id', $application->id)
@@ -3648,21 +3704,9 @@ class ApplicationWizardController extends Controller
     {
         $isAdminEdit = ($adminDraft !== null);
         $countries = LookupCountry::orderByRaw("CASE WHEN name = 'سوريا' THEN 0 ELSE 1 END, name ASC")->get();
-        $universities = LookupUniversity::all();
-        $govUniversities = LookupUniversity::whereIn('name', [
-            'جامعة دمشق',
-            'جامعة حلب',
-            'جامعة تشرين',
-            'جامعة البعث',
-            'جامعة الفرات',
-            'جامعة حماة',
-            'جامعة طرطوس',
-            'جامعة إدلب',
-        ])->get();
-
-        if ($govUniversities->isEmpty()) {
-            $govUniversities = $universities;
-        }
+        // الجامعات الحكومية السورية التسع فقط (country_id = 1, type = 'حكومية')
+        $govUniversities = LookupUniversity::syrianPublic();
+        $universities = $govUniversities;
 
         $unreadNotifications = $isAdminEdit ? collect() : $this->getUnreadNotifications();
         $draft = $adminDraft;
@@ -3686,7 +3730,7 @@ class ApplicationWizardController extends Controller
         }
 
         $syriaCountry = LookupCountry::where('name', 'سوريا')->first();
-        $syriaId = $syriaCountry ? $syriaCountry->id : 1;
+        $syriaId = $syriaCountry ? (int) $syriaCountry->id : LookupUniversity::SYRIA_COUNTRY_ID;
         $adminSubmitRoute = $isAdminEdit ? route('admin.applications.wizard_update', $draft->id) : null;
         $adminWizardTrack = $isAdminEdit ? 'faculty_permission' : null;
 
@@ -3712,7 +3756,14 @@ class ApplicationWizardController extends Controller
             return redirect()->route('university.dashboard')->with('error', '🔒 عذراً! ' . $notice . ' (يمكنك تصفح البيانات والمعاملات والمراسلة فقط).');
         }
 
-        return view('university.apply.faculty_permission', $this->prepareFacultyPermissionWizardData($request));
+        $guard = $this->guardNewWizardGet($request, 'permission_request');
+        if ($guard['redirect']) {
+            return $guard['redirect'];
+        }
+
+        $data = $this->prepareFacultyPermissionWizardData($request);
+        $data['screenedCandidate'] = $guard['screenedCandidate'];
+        return view('university.apply.faculty_permission', $data);
     }
 
     public function submitFacultyPermissionWizard(Request $request)
@@ -3760,6 +3811,9 @@ class ApplicationWizardController extends Controller
         }
 
         $isExisting = ($existingApp !== null);
+        if ($guardRedirect = $this->guardNewWizardPost($request, 'permission_request', (int) $uniId, $isAdminEdit, $isExisting)) {
+            return $guardRedirect;
+        }
 
         // Fallback لاسترجاع بيانات الجامعات والشهادات المحفوظة مسبقاً إذا لم يتم إرسالها بالطلب
         $existingPhdEdu = null;
@@ -3788,26 +3842,35 @@ class ApplicationWizardController extends Controller
             ]);
         }
 
-        // Check which files already exist in DB
+        // Check which files already exist in DB (وفق المعرّفات المعيارية 1 - 28)
         $existingFilesMap = [];
         if ($existingApp) {
             foreach ($existingApp->educations as $ed) {
                 foreach ($ed->attachments as $att) {
-                    if ($att->attachment_type_id == 23 || ($att->notes && (str_contains($att->notes, 'أخرى') || str_contains($att->notes, 'داعمة')))) {
-                        $existingFilesMap['file_other_attachments'] = true;
-                    } elseif ($att->attachment_type_id == 7 || ($att->notes && (str_contains($att->notes, 'طلب تقويم') || str_contains($att->notes, 'كتاب ترشيح') || str_contains($att->notes, 'كتاب الجامعة')))) {
-                        $existingFilesMap['file_uni_request'] = true;
-                    } elseif ($att->attachment_type_id == 8 || ($att->notes && (str_contains($att->notes, 'شهادة الدكتوراه') || str_contains($att->notes, 'مصدقة الدكتوراه')))) {
-                        $existingFilesMap['file_phd_cert'] = true;
-                    } elseif ($att->attachment_type_id == 9 || ($att->notes && (str_contains($att->notes, 'بيان وضع') || str_contains($att->notes, 'بطاقة ذاتية')))) {
-                        $existingFilesMap['file_service_statement'] = true;
-                    } elseif ($att->attachment_type_id == 10 || ($att->notes && (str_contains($att->notes, 'إيصال') || str_contains($att->notes, '125,000') || str_contains($att->notes, 'رسم تعادل')))) {
-                        $existingFilesMap['file_payment'] = true;
-                    } elseif ($att->attachment_type_id == 11 || $att->attachment_type_id == 13 || ($att->notes && (str_contains($att->notes, 'هوية') || str_contains($att->notes, 'الهوية الشخصية') || str_contains($att->notes, 'إثبات الشخصية')))) {
-                        $existingFilesMap['file_id_card'] = true;
-                        $existingFilesMap['file_national_id'] = true;
-                    } elseif ($att->attachment_type_id == 12 || ($att->notes && (str_contains($att->notes, 'شهادة الماجستير') || str_contains($att->notes, 'مصدقة الماجستير')))) {
-                        $existingFilesMap['file_ma_cert'] = true;
+                    $tId = (int) ($att->attachment_type_id ?? 0);
+                    switch ($tId) {
+                        case LookupAttachmentType::ID_OR_PASSPORT:
+                            $existingFilesMap['file_id_card'] = true;
+                            $existingFilesMap['file_national_id'] = true;
+                            break;
+                        case LookupAttachmentType::PHD_CERT:
+                            $existingFilesMap['file_phd_cert'] = true;
+                            break;
+                        case LookupAttachmentType::MASTER_CERT:
+                            $existingFilesMap['file_ma_cert'] = true;
+                            break;
+                        case LookupAttachmentType::GOV_UNIVERSITY_SERVICE_STATEMENT:
+                            $existingFilesMap['file_service_statement'] = true;
+                            break;
+                        case LookupAttachmentType::FACULTY_PERMISSION_FEE_RECEIPT:
+                            $existingFilesMap['file_payment'] = true;
+                            break;
+                        case LookupAttachmentType::UNIVERSITY_REQUEST:
+                            $existingFilesMap['file_uni_request'] = true;
+                            break;
+                        case LookupAttachmentType::OTHER_ATTACHMENTS:
+                            $existingFilesMap['file_other_attachments'] = true;
+                            break;
                     }
                 }
             }
@@ -3826,188 +3889,165 @@ class ApplicationWizardController extends Controller
 
         $isDraft = !$isAdminEdit && !$wasAwaitingDocs && ($request->input('action') === 'save_draft');
         $syriaCountry = LookupCountry::where('name', 'سوريا')->first();
-        $syriaId = $syriaCountry ? $syriaCountry->id : null;
+        $syriaId = $syriaCountry ? (int) $syriaCountry->id : LookupUniversity::SYRIA_COUNTRY_ID;
+        $publicSyrianUniIds = LookupUniversity::syrianPublic()->pluck('id')->all();
+
+        $phdCountryIdInput = $request->filled('phd_country_id') && is_numeric($request->phd_country_id)
+            ? (int) $request->phd_country_id
+            : ($existingPhdEdu?->country_id ? (int) $existingPhdEdu->country_id : $syriaId);
+        $isPhdSyria = ($phdCountryIdInput === $syriaId);
 
         if ($isDraft || $isAdminEdit) {
             $rules = [
                 'full_name' => $isAdminEdit ? 'required|string|max:255' : 'nullable|string|max:255',
-                'national_id' => 'nullable|string|max:50',
+                'national_id' => $isAdminEdit ? 'nullable|string|max:50' : $this->nationalIdOrPassportRule(false),
                 'father_name' => 'nullable|string|max:255',
                 'mother_name' => 'nullable|string|max:255',
                 'nationality_id' => 'nullable',
                 'dob' => 'nullable',
-                'phone' => 'nullable|string|max:50',
-                'mobile' => 'nullable|string|max:50',
+                'phone' => 'nullable|string|regex:/^[0-9]+$/|max:20',
+                'mobile' => 'nullable|string|regex:/^[0-9]{10}$/',
                 'email' => 'nullable|max:255',
                 'address' => 'nullable|string',
                 'gender' => 'nullable|string',
-                
+
                 'gov_university_id' => 'nullable',
-                'gov_university_other' => 'nullable|string|max:255',
                 'gov_faculty' => 'nullable|string|max:255',
                 'gov_department' => 'nullable|string|max:255',
-                'academic_rank' => 'nullable|string|max:100',
+                'academic_rank' => 'nullable|string|in:مدرس,أستاذ مساعد,أستاذ',
 
+                'phd_country_id' => 'nullable|exists:lookup_countries,id',
                 'phd_university_id' => 'nullable',
                 'phd_university_other' => 'nullable|string|max:255',
                 'phd_faculty' => 'nullable|string|max:255',
                 'phd_department' => 'nullable|string|max:255',
+                'phd_general_specialization' => 'nullable|string|max:255',
                 'phd_specialization' => 'nullable|string|max:255',
                 'phd_grant_date' => 'nullable',
 
-                'has_master' => 'nullable',
-                'ma_university_id' => 'nullable',
-                'ma_university_other' => 'nullable|string|max:255',
-                'ma_faculty' => 'nullable|string|max:255',
-                'ma_department' => 'nullable|string|max:255',
-                'ma_grant_date' => 'nullable',
-
                 'req_no' => 'nullable|string|max:100',
                 'req_date' => 'nullable',
-                'work_faculty' => 'nullable|string|max:255',
-                'work_department' => 'nullable|string|max:255',
 
                 'file_id_card' => 'nullable|file|mimes:pdf|max:2048',
-                'file_uni_request' => 'nullable|file|mimes:pdf|max:2048',
-                'file_service_statement' => 'nullable|file|mimes:pdf|max:2048',
                 'file_phd_cert' => 'nullable|file|mimes:pdf|max:2048',
-                'file_payment' => 'nullable|file|mimes:pdf|max:2048',
                 'file_ma_cert' => 'nullable|file|mimes:pdf|max:2048',
+                'file_service_statement' => 'nullable|file|mimes:pdf|max:2048',
+                'file_payment' => 'nullable|file|mimes:pdf|max:2048',
+                'file_uni_request' => 'nullable|file|mimes:pdf|max:2048',
                 'file_other_attachments' => 'nullable|file|mimes:pdf|max:2048',
             ];
-            $messages = [];
+            $messages = [
+                'mobile.regex' => 'الهاتف المحمول يجب أن يكون حقلاً رقمياً مكوناً من 10 خانات فقط.',
+                'phone.regex' => 'الهاتف الأرضي يجب أن يحتوي على أرقام فقط.',
+            ];
         } else {
             $rules = [
-                // Step 1: Personal Info & Uni Request Info
+                // المرحلة الأولى: المعلومات الشخصية وكتاب طلب التقييم
                 'full_name' => 'required|string|max:255',
                 'father_name' => 'required|string|max:255',
                 'mother_name' => 'required|string|max:255',
                 'nationality_id' => 'required|exists:lookup_countries,id',
-                'national_id' => 'required|string|max:50',
+                'national_id' => $this->nationalIdOrPassportRule(true),
                 'dob' => 'required|date',
-                'phone' => 'nullable|string|max:50',
-                'mobile' => 'required|string|max:50',
-                'email' => 'required|email:filter|max:255',
-                'address' => 'required|string',
                 'gender' => 'required|string|in:ذكر,أنثى',
+                'email' => 'required|email:filter|max:255',
+                'mobile' => 'required|string|regex:/^[0-9]{10}$/',
+                'phone' => 'nullable|string|regex:/^[0-9]+$/|max:20',
+                'address' => 'required|string',
 
                 'req_no' => 'required|string|max:100',
                 'req_date' => 'required|date',
-                'work_faculty' => 'nullable|string|max:255',
-                'work_department' => 'nullable|string|max:255',
 
-                // Step 2: Public University Employment
-                'gov_university_id' => 'required_without:gov_university_other|nullable',
-                'gov_university_other' => 'required_if:gov_university_id,other|nullable|string|max:255',
+                // المرحلة الثانية: الجامعة الحكومية السورية التي يدرس بها الدكتور (الجامعات الحكومية التسع حصراً)
+                'gov_university_id' => ['required', Rule::in($publicSyrianUniIds)],
+                'academic_rank' => 'required|string|in:مدرس,أستاذ مساعد,أستاذ',
                 'gov_faculty' => 'required|string|max:255',
                 'gov_department' => 'required|string|max:255',
-                'academic_rank' => 'required|string|max:100',
 
-                // Step 3: PhD info
-                'phd_university_id' => 'required_without:phd_university_other|nullable',
-                'phd_university_other' => 'required_if:phd_university_id,other|nullable|string|max:255',
-                'phd_faculty' => 'nullable|string|max:255',
-                'phd_department' => 'nullable|string|max:255',
+                // المرحلة الثالثة: الشهادات العلمية (شهادة الدكتوراه فقط — بدون بيانات الماجستير)
+                'phd_country_id' => 'required|exists:lookup_countries,id',
+                'phd_university_id' => $isPhdSyria ? ['required', Rule::in($publicSyrianUniIds)] : 'nullable',
+                'phd_university_other' => $isPhdSyria ? 'nullable|string|max:255' : 'required|string|max:255',
+                'phd_faculty' => 'required|string|max:255',
+                'phd_department' => 'required|string|max:255',
+                'phd_general_specialization' => 'required|string|max:255',
                 'phd_specialization' => 'required|string|max:255',
                 'phd_grant_date' => 'required|date|before_or_equal:today',
 
-                // Optional Master's
-                'has_master' => 'nullable|boolean',
-                'ma_university_id' => 'nullable',
-                'ma_university_other' => 'required_if:ma_university_id,other|nullable|string|max:255',
-                'ma_faculty' => 'nullable|string|max:255',
-                'ma_department' => 'nullable|string|max:255',
-                'ma_grant_date' => 'nullable|date',
-
-                // Step 4: Required Attachments (5 official requirements)
+                // المرحلة الرابعة: المرفقات المطلوبة (6 إلزامية شاملة صورة شهادة الماجستير + 1 اختياري - حد أقصى 2MB)
                 'file_id_card' => (!empty($existingFilesMap['file_id_card']) || !empty($existingFilesMap['file_national_id'])) ? 'nullable|file|mimes:pdf|max:2048' : 'required|file|mimes:pdf|max:2048',
-                'file_uni_request' => (!empty($existingFilesMap['file_uni_request']) || $isExisting) ? 'nullable|file|mimes:pdf|max:2048' : 'required|file|mimes:pdf|max:2048',
-                'file_service_statement' => (!empty($existingFilesMap['file_service_statement']) || $isExisting) ? 'nullable|file|mimes:pdf|max:2048' : 'required|file|mimes:pdf|max:2048',
-                'file_phd_cert' => (!empty($existingFilesMap['file_phd_cert']) || $isExisting) ? 'nullable|file|mimes:pdf|max:2048' : 'required|file|mimes:pdf|max:2048',
-                'file_payment' => (!empty($existingFilesMap['file_payment']) || $isExisting) ? 'nullable|file|mimes:pdf|max:2048' : 'required|file|mimes:pdf|max:2048',
-                'file_ma_cert' => 'nullable|file|mimes:pdf|max:2048',
+                'file_phd_cert' => !empty($existingFilesMap['file_phd_cert']) ? 'nullable|file|mimes:pdf|max:2048' : 'required|file|mimes:pdf|max:2048',
+                'file_ma_cert' => !empty($existingFilesMap['file_ma_cert']) ? 'nullable|file|mimes:pdf|max:2048' : 'required|file|mimes:pdf|max:2048',
+                'file_service_statement' => !empty($existingFilesMap['file_service_statement']) ? 'nullable|file|mimes:pdf|max:2048' : 'required|file|mimes:pdf|max:2048',
+                'file_payment' => !empty($existingFilesMap['file_payment']) ? 'nullable|file|mimes:pdf|max:2048' : 'required|file|mimes:pdf|max:2048',
+                'file_uni_request' => !empty($existingFilesMap['file_uni_request']) ? 'nullable|file|mimes:pdf|max:2048' : 'required|file|mimes:pdf|max:2048',
                 'file_other_attachments' => 'nullable|file|mimes:pdf|max:2048',
             ];
 
             $messages = [
-                'full_name.required' => 'يرجى إدخال الاسم والكنية للمرشح.',
+                'full_name.required' => 'يرجى إدخال اسم المرشح (الاسم والكنية).',
                 'father_name.required' => 'يرجى إدخال اسم الأب.',
                 'mother_name.required' => 'يرجى إدخال اسم الأم.',
-                'national_id.required' => 'يرجى إدخال الرقم الوطني للمرشح.',
+                'nationality_id.required' => 'يرجى اختيار الجنسية.',
+                'national_id.required' => 'يرجى إدخال الرقم الوطني أو رقم جواز السفر للمرشح.',
+                'national_id.regex' => 'يرجى إدخال الرقم الوطني (11 رقماً) أو رقم جواز السفر (أحرف إنكليزية وأرقام دون مسافات، من 5 إلى 20 خانة).',
                 'dob.required' => 'يرجى إدخال تاريخ الميلاد.',
-                'mobile.required' => 'يرجى إدخال رقم الموبايل.',
+                'gender.required' => 'يرجى اختيار الجنس.',
+                'mobile.required' => 'يرجى إدخال رقم الهاتف المحمول.',
+                'mobile.regex' => 'الهاتف المحمول يجب أن يكون حقلاً رقمياً مكوناً من 10 خانات فقط.',
+                'phone.regex' => 'الهاتف الأرضي يجب أن يحتوي على أرقام فقط.',
                 'email.required' => 'يرجى إدخال البريد الإلكتروني.',
-                'address.required' => 'يرجى إدخال عنوان الإقامة الحالي.',
-                'req_no.required' => 'يرجى إدخال رقم كتاب الجامعة الخاصة.',
-                'req_date.required' => 'يرجى إدخال تاريخ كتاب الجامعة الخاصة.',
-                'gov_university_id.required_without' => 'يرجى اختيار الجامعة الحكومية التي ينتمي إليها عضو الهيئة التدريسية في الخطوة الثانية.',
-                'gov_university_id.required' => 'يرجى اختيار الجامعة الحكومية التي ينتمي إليها عضو الهيئة التدريسية في الخطوة الثانية.',
-                'gov_university_other.required_if' => 'يرجى كتابة اسم الجامعة الحكومية في الخطوة الثانية عند اختيار (أخرى).',
-                'gov_faculty.required' => 'يرجى إدخال الكلية في الجامعة الحكومية.',
-                'gov_department.required' => 'يرجى إدخال القسم في الجامعة الحكومية.',
-                'academic_rank.required' => 'يرجى إدخال الرتبة الأكاديمية (مدرس / أستاذ مساعد / أستاذ).',
-                'phd_university_id.required' => 'يرجى اختيار الجامعة المانحة لشهادة الدكتوراه في الخطوة الثالثة (الشهادات العلمية).',
-                'phd_university_id.exists' => 'الجامعة المانحة لشهادة الدكتوراه المختارة غير موجودة بالقائمة.',
-                'phd_university_other.required' => 'يرجى كتابة اسم الجامعة المانحة لشهادة الدكتوراه في الخطوة الثالثة عند اختيار (جامعة أخرى).',
+                'address.required' => 'يرجى إدخال عنوان الإقامة الحالي بالتفصيل.',
+                'req_no.required' => 'يرجى إدخال رقم كتاب طلب التقييم الصادر عن الجامعة.',
+                'req_date.required' => 'يرجى إدخال تاريخ كتاب طلب التقييم.',
+                'gov_university_id.required' => 'يرجى اختيار الجامعة الحكومية السورية التابع لها عضو الهيئة التدريسية.',
+                'gov_university_id.in' => 'يجب اختيار إحدى الجامعات الحكومية السورية التسع المعتمدة فقط.',
+                'gov_faculty.required' => 'يرجى إدخال الكلية التابع لها بالجامعة الحكومية.',
+                'gov_department.required' => 'يرجى إدخال القسم التابع له بالجامعة الحكومية.',
+                'academic_rank.required' => 'يرجى اختيار الرتبة الأكاديمية (مدرس / أستاذ مساعد / أستاذ).',
+                'academic_rank.in' => 'الرتبة الأكاديمية يجب أن تكون إحدى الخيارات الثلاثة: مدرس، أستاذ مساعد، أو أستاذ.',
+                'phd_country_id.required' => 'يرجى اختيار الدولة المانحة لشهادة الدكتوراه.',
+                'phd_university_id.required' => 'يرجى اختيار الجامعة الحكومية السورية المانحة لشهادة الدكتوراه.',
+                'phd_university_id.in' => 'شهادة الدكتوراه السورية تُمنح حصراً من الجامعات الحكومية السورية التسع.',
+                'phd_university_other.required' => 'يرجى كتابة اسم الجامعة المانحة لشهادة الدكتوراه.',
+                'phd_faculty.required' => 'يرجى إدخال الكلية المانحة للدكتوراه.',
+                'phd_department.required' => 'يرجى إدخال القسم لشهادة الدكتوراه.',
+                'phd_general_specialization.required' => 'يرجى إدخال الاختصاص العام لشهادة الدكتوراه.',
                 'phd_specialization.required' => 'يرجى إدخال الاختصاص الدقيق لشهادة الدكتوراه.',
-                'phd_grant_date.required' => 'يرجى إدخال سنة/تاريخ منح درجة الدكتوراه.',
-                'phd_grant_date.before_or_equal' => 'تاريخ منح درجة الدكتوراه يجب أن يكون تاريخاً سابقاً أو مساوياً لليوم.',
-                'file_id_card.required' => 'يرجى إرفاق صورة الهوية الشخصية أو إثبات الشخصية للمرشح كمتطلب إلزامي.',
-                'file_uni_request.required' => 'يرجى إرفاق طلب التقويم / كتاب ترشيح الجامعة الخاصة.',
-                'file_service_statement.required' => 'يرجى إرفاق بيان الوضع أو البطاقة الذاتية من الجامعة الحكومية.',
-                'file_phd_cert.required' => 'يرجى إرفاق نسخة مصدقة أصولاً عن شهادة الدكتوراه.',
-                'file_payment.required' => 'يرجى إرفاق إيصال تسديد رسم السماح بالتدريس (125,000 ل.س).',
+                'phd_grant_date.required' => 'يرجى إدخال تاريخ / سنة منح شهادة الدكتوراه.',
+                'phd_grant_date.before_or_equal' => 'تاريخ منح شهادة الدكتوراه يجب أن يكون تاريخاً سابقاً أو مساوياً لليوم.',
+                'file_id_card.required' => 'يرجى إرفاق صورة عن الهوية الشخصية أو جواز السفر (PDF).',
+                'file_phd_cert.required' => 'يرجى إرفاق صورة عن شهادة الدكتوراه (PDF).',
+                'file_ma_cert.required' => 'يرجى إرفاق صورة عن شهادة الماجستير (PDF).',
+                'file_service_statement.required' => 'يرجى إرفاق بيان وضع أو بطاقة ذاتية من الجامعة الحكومية (PDF).',
+                'file_payment.required' => 'يرجى إرفاق إيصال تسديد رسم السماح بالتدريس (20,000 ل.س جديدة) بصيغة PDF.',
+                'file_uni_request.required' => 'يرجى إرفاق طلب الجامعة للتعادل (كتاب طلب التقويم الصادر عن الجامعة) بصيغة PDF.',
                 'max' => 'حجم الملف المرفق يجب ألا يتجاوز 2 ميغابايت.',
             ];
         }
 
-        // Fallback مباشر قبل الـ Validation لاسترجاع بيانات الجامعات المحفوظة مسبقاً إذا لم يرسلها المستخدم في الفورم
+        // Fallback مباشر قبل الـ Validation لاسترجاع بيانات الجامعات المحفوظة مسبقاً عند التعديل
         if ($existingApp) {
             $existingPhd = $existingApp->educations->first(function($e) {
                 return $e->thesis_title === 'شهادة الدكتوراه' || ($e->education_level_id == 3 && !str_contains($e->thesis_title ?? '', 'هيئة تدريسية'));
             }) ?? $existingApp->educations->where('education_level_id', 3)->first() ?? $existingApp->educations->first();
 
-            if ($existingPhd && !$request->filled('phd_university_id') && !$request->filled('phd_university_other')) {
-                $request->merge([
-                    'phd_university_id'    => $existingPhd->university_id ?: ($existingPhd->university_other ? 'other' : null),
-                    'phd_university_other' => $existingPhd->university_other,
-                ]);
-            } elseif ($existingPhd && $request->input('phd_university_id') === 'other' && !$request->filled('phd_university_other') && $existingPhd->university_other) {
-                $request->merge([
-                    'phd_university_other' => $existingPhd->university_other,
-                ]);
+            if ($existingPhd && !$request->filled('phd_country_id') && $existingPhd->country_id) {
+                $request->merge(['phd_country_id' => $existingPhd->country_id]);
+            }
+            if ($existingPhd && $isPhdSyria && !$request->filled('phd_university_id') && $existingPhd->university_id) {
+                $request->merge(['phd_university_id' => $existingPhd->university_id]);
+            } elseif ($existingPhd && !$isPhdSyria && !$request->filled('phd_university_other') && $existingPhd->university_other) {
+                $request->merge(['phd_university_other' => $existingPhd->university_other]);
             }
 
-            if ($existingGovEd && !$request->filled('gov_university_id') && !$request->filled('gov_university_other')) {
-                $request->merge([
-                    'gov_university_id'    => $existingGovEd->university_id ?: ($existingGovEd->university_other ? 'other' : null),
-                    'gov_university_other' => $existingGovEd->university_other,
-                ]);
-            } elseif ($existingGovEd && $request->input('gov_university_id') === 'other' && !$request->filled('gov_university_other') && $existingGovEd->university_other) {
-                $request->merge([
-                    'gov_university_other' => $existingGovEd->university_other,
-                ]);
+            if ($existingGovEd && !$request->filled('gov_university_id') && $existingGovEd->university_id) {
+                $request->merge(['gov_university_id' => $existingGovEd->university_id]);
             }
         }
 
-        // ضبط قواعد التحقق الدقيقة لجامعة الدكتوراه والجامعة الحكومية
-        if (!$isDraft && !$isAdminEdit) {
-            $rules['phd_university_id'] = 'required';
-            if ($request->input('phd_university_id') === 'other') {
-                $rules['phd_university_other'] = 'required|string|max:255';
-            } else {
-                $rules['phd_university_id'] = 'required|exists:lookup_universities,id';
-                $rules['phd_university_other'] = 'nullable';
-            }
-
-            $rules['gov_university_id'] = 'required';
-            if ($request->input('gov_university_id') === 'other') {
-                $rules['gov_university_other'] = 'required|string|max:255';
-            } else {
-                $rules['gov_university_id'] = 'required|exists:lookup_universities,id';
-                $rules['gov_university_other'] = 'nullable';
-            }
-        }
+        $rules = TransactionFormConfigService::applyToValidationRules('faculty_permission', $rules, $request, $existingApp, $isDraft || $isAdminEdit);
+        $messages = array_merge($messages, TransactionFormConfigService::dynamicValidationMessages('faculty_permission'));
 
         $request->validate($rules, $messages);
 
@@ -4113,6 +4153,8 @@ class ApplicationWizardController extends Controller
         } else {
             $application = Application::create([
                 'candidate_id' => $candidate->id,
+                'service_type_id' => $this->resolveServiceTypeId('permission_request'),
+                'application_purpose' => 'new',
                 'application_no' => $appNo,
                 'request_type' => $requestType,
                 'work_university_id' => $uniId,
@@ -4166,42 +4208,31 @@ class ApplicationWizardController extends Controller
             ]
         );
 
-        // PhD Degree
+        // PhD Degree (في سوريا: من الجامعات الحكومية التسع؛ خارج سوريا: حقل نصي university_other)
         $existingPhdEd = Education::where('application_id', $application->id)
             ->where('thesis_title', 'شهادة الدكتوراه')
             ->first();
 
+        $phdCountryIdToSave = ($request->filled('phd_country_id') && is_numeric($request->phd_country_id) && LookupCountry::where('id', (int) $request->phd_country_id)->exists())
+            ? (int) $request->phd_country_id
+            : (optional($existingPhdEd)->country_id ?: $syriaId);
+
         $phdUniIdToSave = null;
         $phdUniOtherToSave = null;
-        if ($request->input('phd_university_id') === 'other') {
-            $phdUniIdToSave = null;
-            $phdUniOtherToSave = $request->filled('phd_university_other') ? trim($request->input('phd_university_other')) : optional($existingPhdEd)->university_other;
-        } elseif ($request->filled('phd_university_id') && is_numeric($request->phd_university_id)) {
-            $phdUniIdToSave = $request->phd_university_id;
-            $phdUniOtherToSave = null;
+        if ($phdCountryIdToSave === $syriaId) {
+            if ($request->filled('phd_university_id') && is_numeric($request->phd_university_id)) {
+                $phdUniIdToSave = (int) $request->phd_university_id;
+                $phdUniOtherToSave = null;
+            } else {
+                $phdUniIdToSave = optional($existingPhdEd)->university_id;
+                $phdUniOtherToSave = null;
+            }
         } else {
-            $phdUniIdToSave = optional($existingPhdEd)->university_id;
-            $phdUniOtherToSave = optional($existingPhdEd)->university_other;
+            $phdUniIdToSave = null;
+            $phdUniOtherToSave = $request->filled('phd_university_other')
+                ? trim($request->input('phd_university_other'))
+                : optional($existingPhdEd)->university_other;
         }
-
-        $resolveCountryId = function (?int $explicitCountryId, $universityId, ?int $fallbackCountryId) use ($syriaId): int {
-            if ($explicitCountryId && LookupCountry::where('id', $explicitCountryId)->exists()) {
-                return $explicitCountryId;
-            }
-            if ($universityId && is_numeric($universityId)) {
-                $uniCountryId = LookupUniversity::where('id', $universityId)->value('country_id');
-                if ($uniCountryId && LookupCountry::where('id', $uniCountryId)->exists()) {
-                    return (int) $uniCountryId;
-                }
-            }
-            return $fallbackCountryId ?: $syriaId;
-        };
-
-        $phdCountryIdToSave = $resolveCountryId(
-            $request->filled('phd_country_id') && is_numeric($request->phd_country_id) ? (int) $request->phd_country_id : null,
-            $phdUniIdToSave,
-            optional($existingPhdEd)->country_id
-        );
 
         $phdEd = Education::updateOrCreate(
             [
@@ -4213,74 +4244,28 @@ class ApplicationWizardController extends Controller
                 'country_id' => $phdCountryIdToSave,
                 'university_id' => $phdUniIdToSave,
                 'university_other' => $phdUniOtherToSave,
-                'faculty' => $request->filled('phd_faculty') ? $request->phd_faculty : (optional($existingPhdEd)->faculty ?? ''),
-                'department' => $request->filled('phd_department') ? $request->phd_department : (optional($existingPhdEd)->department ?? ''),
-                'general_specialization' => $request->filled('phd_faculty') ? $request->phd_faculty : (optional($existingPhdEd)->general_specialization ?? ''),
-                'exact_specialization' => $request->filled('phd_specialization') ? $request->phd_specialization : ($request->filled('phd_department') ? $request->phd_department : (optional($existingPhdEd)->exact_specialization ?? '')),
-                'section_name' => $request->filled('phd_specialization') ? $request->phd_specialization : (optional($existingPhdEd)->section_name ?? ''),
+                'faculty' => $request->filled('phd_faculty') ? trim($request->phd_faculty) : (optional($existingPhdEd)->faculty ?? ''),
+                'department' => $request->filled('phd_department') ? trim($request->phd_department) : (optional($existingPhdEd)->department ?? ''),
+                'general_specialization' => $request->filled('phd_general_specialization') ? trim($request->phd_general_specialization) : (optional($existingPhdEd)->general_specialization ?? ''),
+                'exact_specialization' => $request->filled('phd_specialization') ? trim($request->phd_specialization) : (optional($existingPhdEd)->exact_specialization ?? ''),
+                'section_name' => $request->filled('phd_specialization') ? trim($request->phd_specialization) : (optional($existingPhdEd)->section_name ?? ''),
                 'grant_date' => $request->filled('phd_grant_date') ? $request->phd_grant_date : optional($existingPhdEd)->grant_date,
             ]
         );
 
-        // Optional Master's Degree
-        $existingMaEd = Education::where('application_id', $application->id)
-            ->where('thesis_title', 'شهادة الماجستير')
-            ->first();
-
-        if ($request->filled('has_master') && $request->has_master) {
-            $maUniIdToSave = null;
-            $maUniOtherToSave = null;
-            if ($request->input('ma_university_id') === 'other') {
-                $maUniIdToSave = null;
-                $maUniOtherToSave = $request->filled('ma_university_other') ? trim($request->input('ma_university_other')) : optional($existingMaEd)->university_other;
-            } elseif ($request->filled('ma_university_id') && is_numeric($request->ma_university_id)) {
-                $maUniIdToSave = $request->ma_university_id;
-                $maUniOtherToSave = null;
-            } else {
-                $maUniIdToSave = optional($existingMaEd)->university_id;
-                $maUniOtherToSave = optional($existingMaEd)->university_other;
-            }
-
-            $maCountryIdToSave = $resolveCountryId(
-                $request->filled('ma_country_id') && is_numeric($request->ma_country_id) ? (int) $request->ma_country_id : null,
-                $maUniIdToSave,
-                optional($existingMaEd)->country_id
-            );
-
-            Education::updateOrCreate(
-                [
-                    'application_id' => $application->id,
-                    'thesis_title' => 'شهادة الماجستير',
-                ],
-                [
-                    'education_level_id' => 2,
-                    'country_id' => $maCountryIdToSave,
-                    'university_id' => $maUniIdToSave,
-                    'university_other' => $maUniOtherToSave,
-                    'faculty' => $request->filled('ma_faculty') ? $request->ma_faculty : (optional($existingMaEd)->faculty ?? ''),
-                    'department' => $request->filled('ma_department') ? $request->ma_department : (optional($existingMaEd)->department ?? ''),
-                    'general_specialization' => $request->filled('ma_faculty') ? $request->ma_faculty : (optional($existingMaEd)->general_specialization ?? ''),
-                    'exact_specialization' => $request->filled('ma_department') ? $request->ma_department : (optional($existingMaEd)->exact_specialization ?? ''),
-                    'section_name' => $request->filled('ma_department') ? $request->ma_department : (optional($existingMaEd)->section_name ?? ''),
-                    'grant_date' => $request->filled('ma_grant_date') ? $request->ma_grant_date : optional($existingMaEd)->grant_date,
-                ]
-            );
-        }
-
-        // 5. Attachment File Uploads
+        // 5. Attachment File Uploads (بالأرقام والأسماء المعيارية الموحدة 1 - 28)
         $fileInputs = [
-            'file_id_card'           => ['id' => 13, 'notes' => 'صورة عن الهوية الشخصية / إثبات الشخصية'],
-            'file_uni_request'       => ['id' => 7,  'notes' => 'طلب تقويم / كتاب ترشيح الجامعة الخاصة'],
-            'file_service_statement' => ['id' => 9,  'notes' => 'بيان وضع أو بطاقة ذاتية من الجامعة الحكومية'],
-            'file_phd_cert'          => ['id' => 8,  'notes' => 'نسخة مصدقة أصولاً عن شهادة الدكتوراه'],
-            'file_payment'           => ['id' => 10, 'notes' => 'إيصال تسديد رسم السماح بالتدريس (125,000 ل.س)'],
-            'file_ma_cert'           => ['id' => 12, 'notes' => 'نسخة مصدقة عن شهادة الماجستير'],
-            'file_other_attachments' => ['id' => 23, 'notes' => 'مرفقات ووثائق داعمة أخرى'],
+            'file_id_card'           => LookupAttachmentType::ID_OR_PASSPORT,
+            'file_phd_cert'          => LookupAttachmentType::PHD_CERT,
+            'file_ma_cert'           => LookupAttachmentType::MASTER_CERT,
+            'file_service_statement' => LookupAttachmentType::GOV_UNIVERSITY_SERVICE_STATEMENT,
+            'file_payment'           => LookupAttachmentType::FACULTY_PERMISSION_FEE_RECEIPT,
+            'file_uni_request'       => LookupAttachmentType::UNIVERSITY_REQUEST,
+            'file_other_attachments' => LookupAttachmentType::OTHER_ATTACHMENTS,
         ];
 
-        foreach ($fileInputs as $inputKey => $meta) {
-            $typeId = $meta['id'];
-            $note = $meta['notes'];
+        foreach ($fileInputs as $inputKey => $typeId) {
+            $note = LookupAttachmentType::canonicalName($typeId);
             if ($request->hasFile($inputKey)) {
                 $file = $request->file($inputKey);
                 $cleanCandidate = trim(preg_replace('/\s+/', '_', preg_replace('/[^\p{L}\p{N}\s\-_]/u', '', $candidate->full_name)));
@@ -4309,6 +4294,8 @@ class ApplicationWizardController extends Controller
                 'education_id' => $phdEd->id
             ]);
         }
+
+        TransactionFormConfigService::persistCustomInputs('faculty_permission', $request, $application, $phdEd);
 
         if ($isAdminEdit) {
             return $this->redirectAfterAdminWizardUpdate($application);
@@ -4348,6 +4335,8 @@ class ApplicationWizardController extends Controller
                 ->with('submitted_app_id', $application->id)
                 ->with('submitted_app_no', $appNo);
         }
+
+        $request->session()->forget(CandidateEligibilityService::SESSION_KEY);
 
         return redirect()->route('university.dashboard')
             ->with('success', ($isExisting ? 'تم إعادة تعديل وحفظ بيانات ومرفقات معاملة السماح رقم: ' : 'تم تقديم معاملة السماح بالتدريس بنجاح للطلب رقم: ') . $appNo)
@@ -4514,9 +4503,6 @@ class ApplicationWizardController extends Controller
             return 'foreign_doctorate';
         }
         if ($isForeign) {
-            if (str_contains($reqType, 'نظري') || (!str_contains($reqType, 'تطبيقي') && $application->total_experience_days >= 730)) {
-                return 'foreign_masters_theoretical';
-            }
             return 'foreign_masters_applied';
         }
         if ($isDoctorate) {
@@ -4539,6 +4525,9 @@ class ApplicationWizardController extends Controller
         $application = Application::with([
             'candidate.nationality',
             'workUniversity',
+            'serviceType',
+            'parentApplication.workUniversity',
+            'parentApplication.latestDecision',
             'courses',
             'experiences',
             'educations.level',
@@ -4553,7 +4542,6 @@ class ApplicationWizardController extends Controller
         return match ($track) {
             'faculty_permission'          => view('university.apply.faculty_permission', $this->prepareFacultyPermissionWizardData($request, $application)),
             'foreign_doctorate'           => view('university.apply.foreign_doctorate', $this->prepareForeignDoctorateWizardData($request, $application)),
-            'foreign_masters_theoretical' => view('university.apply.foreign_masters_theoretical', $this->prepareForeignMastersWizardData($request, 'theoretical', $application)),
             'foreign_masters_applied'     => view('university.apply.foreign_masters_applied', $this->prepareForeignMastersWizardData($request, 'applied', $application)),
             'foreign_masters'             => view('university.apply.foreign_masters_applied', $this->prepareForeignMastersWizardData($request, 'applied', $application)),
             'syrian_doctorate'            => view('university.apply.syrian_doctorate', $this->prepareSyrianDoctorateWizardData($request, $application)),
@@ -4574,9 +4562,8 @@ class ApplicationWizardController extends Controller
         return match ($track) {
             'faculty_permission'          => $this->submitFacultyPermissionWizard($request),
             'foreign_doctorate'           => $this->submitForeignDoctorateWizard($request, $application->id),
-            'foreign_masters_theoretical' => $this->submitForeignMastersWizard($request, $application->id, 'theoretical'),
             'foreign_masters_applied'     => $this->submitForeignMastersWizard($request, $application->id, 'applied'),
-            'foreign_masters'             => $this->submitForeignMastersWizard($request, $application->id),
+            'foreign_masters'             => $this->submitForeignMastersWizard($request, $application->id, 'applied'),
             'syrian_doctorate'            => $this->submitSyrianDoctorateWizard($request),
             'syrian_masters_theoretical'  => $this->submitSyrianMastersWizard($request, 'theoretical'),
             'syrian_masters_applied'      => $this->submitSyrianMastersWizard($request, 'applied'),

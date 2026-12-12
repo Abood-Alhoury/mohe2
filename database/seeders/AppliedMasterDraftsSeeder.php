@@ -288,7 +288,7 @@ class AppliedMasterDraftsSeeder extends Seeder
             $this->createWhitePagePdf($application->id, $edMA->id, 7, 'صورة عن قرار مجلس الدراسات العليا بالمناقشة بالماجستير', $profile->full_name, $aData['application_no'], 'ma_defense');
             $this->createWhitePagePdf($application->id, $edMA->id, 7, 'صورة عن قرار مجلس الجامعة بمنح درجة الماجستير', $profile->full_name, $aData['application_no'], 'ma_grant');
             $this->createWhitePagePdf($application->id, $edMA->id, 7, 'صورة عن قرار مجلس الجامعة بالتسجيل بدرجة الماجستير', $profile->full_name, $aData['application_no'], 'ma_reg');
-            $this->createWhitePagePdf($application->id, $edMA->id, 16, 'إيصال تسديد رسم تعادل الماجستير (100,000 ل.س)', $profile->full_name, $aData['application_no']);
+            $this->createWhitePagePdf($application->id, $edMA->id, 16, 'إيصال تسديد رسم تعادل الماجستير (10,000 ل.س)', $profile->full_name, $aData['application_no']);
             $this->createWhitePagePdf($application->id, $edMA->id, 14, 'السيرة الذاتية للمرشح', $profile->full_name, $aData['application_no']);
             $this->createWhitePagePdf($application->id, $edMA->id, 8, 'ملخص رسالة الماجستير باللغة العربية', $profile->full_name, $aData['application_no']);
             $this->createWhitePagePdf($application->id, $edMA->id, 15, 'طلب الجامعة للتعادل (كتاب طلب التقويم الصادر عن الجامعة)', $profile->full_name, $aData['application_no']);

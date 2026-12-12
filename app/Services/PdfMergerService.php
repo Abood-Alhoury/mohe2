@@ -83,12 +83,12 @@ class PdfMergerService
             }
         }
 
-        // 2. Attachments from Educations (in logical creation sequence)
+        // 2. Attachments from Educations (ordered canonically by lookup_attachment_types.id, then id)
         $attachments = collect();
         if ($application->educations) {
             foreach ($application->educations as $ed) {
                 if ($ed->attachments) {
-                    $attachments = $attachments->concat($ed->attachments->sortBy('id'));
+                    $attachments = $attachments->concat($ed->attachments);
                 }
             }
         }
@@ -96,10 +96,15 @@ class PdfMergerService
         if ($application->parentApplication && $application->parentApplication->educations) {
             foreach ($application->parentApplication->educations as $pEd) {
                 if ($pEd->attachments) {
-                    $attachments = $attachments->concat($pEd->attachments->sortBy('id'));
+                    $attachments = $attachments->concat($pEd->attachments);
                 }
             }
         }
+
+        $attachments = $attachments
+            ->unique('id')
+            ->sortBy(fn($att) => sprintf('%04d-%010d', (int) ($att->attachment_type_id ?? 999), (int) $att->id))
+            ->values();
 
         foreach ($attachments as $att) {
             if (!empty($att->file_path)) {

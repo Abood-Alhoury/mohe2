@@ -9,8 +9,53 @@ class SiteSetting extends Model
     public const SITE_THEME_BLUE = 'blue';
     public const SITE_THEME_GREEN = 'green';
 
+    public const CACHE_KEY = 'mohe_site_settings_all_v1';
+
     protected $table = 'site_settings';
     protected $fillable = ['key', 'value'];
+
+    /** @var array<string, mixed>|null */
+    private static ?array $memoryMap = null;
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => static::flushCache());
+        static::deleted(fn () => static::flushCache());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function allMap(): array
+    {
+        if (self::$memoryMap !== null) {
+            return self::$memoryMap;
+        }
+
+        try {
+            $map = \Illuminate\Support\Facades\Cache::remember(self::CACHE_KEY, 3600, function () {
+                return static::query()->pluck('value', 'key')->all();
+            });
+        } catch (\Throwable $e) {
+            try {
+                $map = static::query()->pluck('value', 'key')->all();
+            } catch (\Throwable $inner) {
+                return [];
+            }
+        }
+
+        return self::$memoryMap = $map;
+    }
+
+    public static function flushCache(): void
+    {
+        self::$memoryMap = null;
+        try {
+            \Illuminate\Support\Facades\Cache::forget(self::CACHE_KEY);
+        } catch (\Throwable $e) {
+            // تجاهل عند غياب الكاش
+        }
+    }
 
     public static function themeCatalog(): array
     {
@@ -44,13 +89,15 @@ class SiteSetting extends Model
 
     public static function get($key, $default = null)
     {
-        $setting = static::where('key', $key)->first();
-        return $setting ? $setting->value : $default;
+        $map = static::allMap();
+        return array_key_exists((string) $key, $map) ? $map[(string) $key] : $default;
     }
 
     public static function set($key, $value)
     {
-        return static::updateOrCreate(['key' => $key], ['value' => $value]);
+        $setting = static::updateOrCreate(['key' => $key], ['value' => $value]);
+        static::flushCache();
+        return $setting;
     }
 
     /**
@@ -245,16 +292,16 @@ class SiteSetting extends Model
         $key = $overrideKey ?? trim((string) static::get('decision_font_family', 'traditional_arabic'));
         $font = $fonts[$key] ?? $fonts['traditional_arabic'];
         $font['google_import_url'] = !empty($font['google_family'])
-            ? ('https://fonts.googleapis.com/css2?family=' . $font['google_family'] . '&display=swap')
+            ? asset('vendor/fonts/fonts.css')
             : '';
         return $font;
     }
 
     /**
-     * رابط خطوط Google الموحد لمعاينة جميع الخطوط العربية داخل شاشة الإعدادات
+     * رابط الخطوط العربية المحلي الموحد لمعاينة جميع الخطوط العربية داخل شاشة الإعدادات
      */
     public static function allDecisionGoogleFontsUrl(): string
     {
-        return 'https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Cairo:wght@400;600;700&family=Tajawal:wght@400;500;700&display=swap';
+        return asset('vendor/fonts/fonts.css');
     }
 }

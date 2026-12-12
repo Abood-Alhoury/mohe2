@@ -444,7 +444,7 @@ class ScientificProductionTestSeeder extends Seeder
             $this->attachPdf($app->id, $phdEd->id, 12, 'ملخص أطروحة الدكتوراه باللغة العربية', $c, 'thesis_summary', $sampleCache);
             $this->attachPdf($app->id, $phdEd->id, 14, 'السيرة الذاتية للمرشح', $c, 'cv', $sampleCache);
             $this->attachPdf($app->id, $phdEd->id, 15, 'كتاب طلب التقويم الصادر عن الجامعة', $c, 'uni_letter', $sampleCache);
-            $this->attachPdf($app->id, $phdEd->id, 17, 'إيصال تسديد رسم تعادل الدكتوراه (125,000 ل.س)', $c, 'receipt', $sampleCache);
+            $this->attachPdf($app->id, $phdEd->id, 17, 'إيصال تسديد رسم تعادل الدكتوراه (20,000 ل.س)', $c, 'receipt', $sampleCache);
             $this->attachPdf($app->id, $phdEd->id, 23, 'مرفقات أخرى / أبحاث منشورة', $c, 'other', $sampleCache);
 
             if (!$c['exempt']) {

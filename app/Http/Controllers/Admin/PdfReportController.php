@@ -48,6 +48,56 @@ class PdfReportController extends Controller
         ));
     }
 
+    /**
+     * توليد ملف PDF لمذكرة العرض بحيث يخرج دائماً في صفحة A4 واحدة فقط
+     * عبر تصغير تلقائي تدريجي للخط والمسافات في حال كثافة البيانات.
+     */
+    public static function buildSinglePageMozhakkaraPdf(array $viewData): string
+    {
+        $scales = [1.00, 0.92, 0.85, 0.78, 0.72, 0.66];
+        $lastPdfContent = '';
+
+        foreach ($scales as $scale) {
+            $html = view('admin.reports.pdf_template', array_merge($viewData, [
+                'pdfScale' => $scale,
+            ]))->render();
+
+            try {
+                $arabic = new \ArPHP\I18N\Arabic();
+                $styleBlocks = [];
+                $html = preg_replace_callback('/<style[^>]*>.*?<\/style>/si', function ($m) use (&$styleBlocks) {
+                    $placeholder = '___STYLE_BLOCK_' . count($styleBlocks) . '___';
+                    $styleBlocks[$placeholder] = $m[0];
+                    return $placeholder;
+                }, $html);
+
+                $p = $arabic->arIdentify($html);
+                if ($p && count($p) > 0) {
+                    for ($i = count($p) - 1; $i >= 0; $i -= 2) {
+                        $utf8ar = $arabic->utf8Glyphs(substr($html, $p[$i - 1], $p[$i] - $p[$i - 1]), 1000000);
+                        $html   = substr_replace($html, $utf8ar, $p[$i - 1], $p[$i] - $p[$i - 1]);
+                    }
+                }
+
+                foreach ($styleBlocks as $placeholder => $block) {
+                    $html = str_replace($placeholder, $block, $html);
+                }
+            } catch (\Throwable $e) {}
+
+            $pdf = Pdf::loadHtml($html)->setPaper('a4', 'portrait')->setWarnings(false);
+            $dompdf = $pdf->getDomPDF();
+            $dompdf->render();
+            $pageCount = (int) $dompdf->getCanvas()->get_page_count();
+            $lastPdfContent = $dompdf->output();
+
+            if ($pageCount <= 1) {
+                return $lastPdfContent;
+            }
+        }
+
+        return $lastPdfContent;
+    }
+
     public function downloadPdf($id)
     {
         $application = Application::with([
@@ -74,8 +124,7 @@ class PdfReportController extends Controller
             return ($e->level?->name === 'دكتوراه' || $e->education_level_id == 3) && !str_contains($e->thesis_title ?? '', 'هيئة تدريسية') && !str_contains($e->thesis_title ?? '', 'مركز بحوث');
         }) ?? $application->educations->where('level.name', 'دكتوراه')->first();
 
-        // 1. Render Blade view to an HTML string
-        $html = view('admin.reports.pdf_template', compact(
+        $pdfContent = self::buildSinglePageMozhakkaraPdf(compact(
             'application',
             'candidate',
             'highSchoolEd',
@@ -83,45 +132,21 @@ class PdfReportController extends Controller
             'diplomaEd',
             'masterEd',
             'phdEd'
-        ))->render();
-
-        // 2. Apply ArPHP glyph shaping
-        try {
-            $arabic = new \ArPHP\I18N\Arabic();
-            $styleBlocks = [];
-            $html = preg_replace_callback('/<style[^>]*>.*?<\/style>/si', function ($m) use (&$styleBlocks) {
-                $placeholder = '___STYLE_BLOCK_' . count($styleBlocks) . '___';
-                $styleBlocks[$placeholder] = $m[0];
-                return $placeholder;
-            }, $html);
-
-            $p = $arabic->arIdentify($html);
-            if ($p && count($p) > 0) {
-                for ($i = count($p) - 1; $i >= 0; $i -= 2) {
-                    $utf8ar = $arabic->utf8Glyphs(substr($html, $p[$i - 1], $p[$i] - $p[$i - 1]), 1000000);
-                    $html   = substr_replace($html, $utf8ar, $p[$i - 1], $p[$i] - $p[$i - 1]);
-                }
-            }
-
-            foreach ($styleBlocks as $placeholder => $block) {
-                $html = str_replace($placeholder, $block, $html);
-            }
-        } catch (\Throwable $e) {}
-
-        // 3. Load the pre-processed HTML into DomPDF and output with explicit Content-Length
-        $pdf = Pdf::loadHtml($html)->setPaper('a4', 'portrait');
-        $pdfContent = $pdf->output();
+        ));
 
         $safeAppNo = str_replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], '_', $application->application_no ?? ('App_' . $application->id));
         $candidateName = $candidate ? preg_replace('/[^\p{L}\p{N}\s\-_]/u', '', $candidate->full_name) : '';
         $cleanCandidateName = trim(preg_replace('/\s+/', '_', $candidateName));
 
         $fileName = 'Mozhakkara_' . $safeAppNo . ($cleanCandidateName ? '_' . $cleanCandidateName : '') . '.pdf';
+        $disposition = request()->has('download') ? 'attachment' : 'inline';
 
         return response($pdfContent, 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Length' => strlen($pdfContent),
-            'Content-Disposition' => 'inline; filename="' . $fileName . '"',
+            'Content-Type'        => 'application/pdf',
+            'Content-Length'      => strlen($pdfContent),
+            'Content-Disposition' => $disposition . '; filename="' . $fileName . '"; filename*=UTF-8\'\'' . rawurlencode($fileName),
+            'Cache-Control'       => 'no-store, no-cache, must-revalidate, post-check=0, pre-check=0',
+            'Pragma'              => 'public',
         ]);
     }
 
@@ -194,43 +219,19 @@ class PdfReportController extends Controller
             return ($e->level?->name === 'دكتوراه' || $e->education_level_id == 3) && !str_contains($e->thesis_title ?? '', 'هيئة تدريسية') && !str_contains($e->thesis_title ?? '', 'مركز بحوث');
         }) ?? $application->educations->where('level.name', 'دكتوراه')->first();
 
-        // 1. Generate Mozhakkara PDF (page 1) using DomPDF
-        $html = view('admin.reports.pdf_template', compact(
+        // 1. Generate single-page A4 Mozhakkara PDF (page 1) using DomPDF
+        $mozhakkaraBytes = self::buildSinglePageMozhakkaraPdf(compact(
             'application', 'candidate', 'highSchoolEd', 'bachelorEd', 'diplomaEd', 'masterEd', 'phdEd'
-        ))->render();
-
-        try {
-            $arabic = new \ArPHP\I18N\Arabic();
-            $styleBlocks = [];
-            $html = preg_replace_callback('/<style[^>]*>.*?<\/style>/si', function ($m) use (&$styleBlocks) {
-                $placeholder = '___STYLE_BLOCK_' . count($styleBlocks) . '___';
-                $styleBlocks[$placeholder] = $m[0];
-                return $placeholder;
-            }, $html);
-
-            $p = $arabic->arIdentify($html);
-            if ($p && count($p) > 0) {
-                for ($i = count($p) - 1; $i >= 0; $i -= 2) {
-                    $utf8ar = $arabic->utf8Glyphs(substr($html, $p[$i - 1], $p[$i] - $p[$i - 1]), 1000000);
-                    $html   = substr_replace($html, $utf8ar, $p[$i - 1], $p[$i] - $p[$i - 1]);
-                }
-            }
-
-            foreach ($styleBlocks as $placeholder => $block) {
-                $html = str_replace($placeholder, $block, $html);
-            }
-        } catch (\Throwable $e) {}
-
-        $mozhakkaraPdf = Pdf::loadHtml($html)->setPaper('a4', 'portrait');
+        ));
         $mozhakkaraTmpPath = storage_path('app/tmp_mozhakkara_' . $id . '_' . uniqid() . '.pdf');
-        file_put_contents($mozhakkaraTmpPath, $mozhakkaraPdf->output());
+        file_put_contents($mozhakkaraTmpPath, $mozhakkaraBytes);
 
         // 2. Build consolidated PDF via PdfMergerService (merges Mozhakkara + decisions + all attachments)
         $mergedContent = PdfMergerService::buildConsolidatedPdf($mozhakkaraTmpPath, $application);
         @unlink($mozhakkaraTmpPath);
 
         if (!$mergedContent) {
-            $mergedContent = $mozhakkaraPdf->output();
+            $mergedContent = $mozhakkaraBytes;
         }
 
         // 3. Output merged PDF with clean, descriptive filename

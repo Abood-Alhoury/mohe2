@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Application;
 use App\Models\FacultyMember;
+use App\Models\SiteSetting;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -25,9 +26,11 @@ class GeminiEvaluatorRecommenderService
             @set_time_limit(120);
         }
 
-        $apiKey = trim((string) (config('services.gemini.api_key') ?: config('services.gemini.key', '')));
+        $dbApiKey = trim((string) SiteSetting::get('gemini_api_key', ''));
+        $envApiKey = trim((string) (config('services.gemini.api_key') ?: config('services.gemini.key', '')));
+        $apiKey = $dbApiKey !== '' ? $dbApiKey : $envApiKey;
         if ($apiKey === '') {
-            throw new \RuntimeException('مفتاح GEMINI_API_KEY غير مضبوط في ملف .env. يرجى إضافته لتفعيل الترشيح الذكي.');
+            throw new \RuntimeException('مفتاح Gemini API غير مضبوط في إعدادات الموقع أو ملف .env. يرجى إضافته من إعدادات الموقع ← الذكاء الاصطناعي لتفعيل الترشيح الذكي.');
         }
 
         $activeMembers = $eligibleMembers->where('is_active_for_evaluation', true)->values();
@@ -49,19 +52,26 @@ class GeminiEvaluatorRecommenderService
             return (int) $e->education_level_id === 3 || str_contains(optional($e->level)->name ?? '', 'دكتوراه');
         });
 
-        $thesisFile = $this->localMatcher->resolveThesisSummaryFile($application);
+        $aiSourceFiles = $this->localMatcher->resolveAiSourceFiles($application);
         $pdfSent = false;
         $parts = [];
+        $totalInlineBytes = 0;
+        $maxCombinedInlineBytes = 18 * 1024 * 1024;
 
-        if ($thesisFile !== null) {
-            $rawBytes = @file_get_contents($thesisFile['abs_path']);
+        foreach ($aiSourceFiles as $srcFile) {
+            $fileSize = (int) ($srcFile['size'] ?? 0);
+            if ($fileSize <= 0 || ($totalInlineBytes + $fileSize) > $maxCombinedInlineBytes) {
+                continue;
+            }
+            $rawBytes = @file_get_contents($srcFile['abs_path']);
             if ($rawBytes !== false && $rawBytes !== '') {
                 $parts[] = [
                     'inline_data' => [
-                        'mime_type' => $thesisFile['mime_type'],
+                        'mime_type' => $srcFile['mime_type'],
                         'data' => base64_encode($rawBytes),
                     ],
                 ];
+                $totalInlineBytes += strlen($rawBytes);
                 $pdfSent = true;
             }
         }

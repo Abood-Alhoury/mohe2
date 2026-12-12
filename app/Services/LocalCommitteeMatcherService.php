@@ -157,10 +157,24 @@ class LocalCommitteeMatcherService
     }
 
     /**
-     * تحديد أفضل ملف مرفق يمثل ملخص أطروحة الدكتوراه (PDF أو صورة) وإرجاع مساره الفعلي ونوعه
+     * تحديد أفضل ملف مرفق معتمد لقراءة الذكاء الاصطناعي (وفق إعدادات معاملة الدكتوراه في إعدادات الموقع)
      */
     public function resolveThesisSummaryFile(Application $application, bool $pdfOnly = false): ?array
     {
+        $files = $this->resolveAiSourceFiles($application, $pdfOnly);
+        return $files[0] ?? null;
+    }
+
+    /**
+     * إرجاع كافة المرفقات المحددة كـ «يعتمد عليه الذكاء الاصطناعي» في إعدادات معاملة الدكتوراه.
+     */
+    public function resolveAiSourceFiles(Application $application, bool $pdfOnly = false): array
+    {
+        $aiCfg = TransactionFormConfigService::getAiSourceConfigForApplication($application);
+        if (!$aiCfg['any_enabled']) {
+            return [];
+        }
+
         $ordered = $this->getOrderedThesisAttachments($application);
         $allowedMimes = [
             'pdf' => 'application/pdf',
@@ -169,7 +183,8 @@ class LocalCommitteeMatcherService
             'png' => 'image/png',
             'webp' => 'image/webp',
         ];
-        $maxBytes = 14 * 1024 * 1024;
+        $maxBytes = (int) ($aiCfg['max_bytes'] ?? (15 * 1024 * 1024));
+        $resolved = [];
 
         foreach ($ordered as $att) {
             $rel = trim((string) $att->file_path);
@@ -196,90 +211,103 @@ class LocalCommitteeMatcherService
                 continue;
             }
 
-            return [
+            $resolved[] = [
                 'attachment_id' => $att->id,
                 'abs_path' => $abs,
                 'mime_type' => $allowedMimes[$ext],
                 'extension' => $ext,
                 'size' => $size,
-                'source_name' => $att->attachmentType?->name ?? ($att->notes ?: basename($abs)),
+                'source_name' => $att->notes ?: ($att->attachmentType?->name ?? basename($abs)),
             ];
         }
 
-        return null;
+        return $resolved;
     }
 
     /**
-     * ترتيب مرفقات الأطروحة حسب الأولوية: ملخص الأطروحة (12) -> الأطروحة كاملة (25) -> مرفقات أخرى (23) -> شهادة الدكتوراه (10)
+     * تصفية وترتيب مرفقات الأطروحة وفق خانات اختيار الذكاء الاصطناعي المضبوطة في إعدادات المعاملة:
+     * - يعتمد فقط على المرفقات المعلّمة بـ «يعتمد عليه AI» (الافتراضي: ملخص أطروحة الدكتوراه، ويمكن تفعيل الأطروحة كاملة أو مرفق مخصّص).
      */
     private function getOrderedThesisAttachments(Application $application): Collection
     {
+        $aiCfg = TransactionFormConfigService::getAiSourceConfigForApplication($application);
+        if (!$aiCfg['any_enabled']) {
+            return collect();
+        }
+
+        $allowedTypeIds = $aiCfg['attachment_type_ids'];
+        $allowedCustomLabels = $aiCfg['custom_labels'];
+
         $attachments = $application->educations->flatMap->attachments;
         if ($attachments->isEmpty()) {
             return collect();
         }
 
-        $priorityOrder = [12 => 1, 25 => 2, 23 => 3, 10 => 4, 11 => 5];
+        return $attachments
+            ->filter(function ($att) use ($allowedTypeIds, $allowedCustomLabels) {
+                $tid = (int) $att->attachment_type_id;
+                $note = trim((string) ($att->notes ?? ''));
 
-        return $attachments->sortBy(function ($att) use ($priorityOrder) {
-            $tid = (int) $att->attachment_type_id;
-            $note = (string) ($att->notes ?? '');
-            $typeName = (string) ($att->attachmentType?->name ?? '');
-
-            if ($tid === 12 || str_contains($note, 'ملخص') || str_contains($typeName, 'ملخص')) {
-                return 0;
-            }
-            if ($tid === 25 || str_contains($note, 'أطروحة') || str_contains($typeName, 'أطروحة')) {
-                return 1;
-            }
-
-            return $priorityOrder[$tid] ?? 99;
-        })->values();
+                if ($tid === \App\Models\LookupAttachmentType::MASTER_THESIS_SUMMARY) {
+                    return false;
+                }
+                if (in_array($tid, $allowedTypeIds, true)) {
+                    return true;
+                }
+                if ($tid === \App\Models\LookupAttachmentType::OTHER_ATTACHMENTS && $note !== '' && in_array($note, $allowedCustomLabels, true)) {
+                    return true;
+                }
+                return false;
+            })
+            ->sortBy(function ($att) {
+                $tid = (int) $att->attachment_type_id;
+                if ($tid === \App\Models\LookupAttachmentType::PHD_THESIS_SUMMARY) {
+                    return 0;
+                }
+                if ($tid === \App\Models\LookupAttachmentType::PHD_FULL_THESIS) {
+                    return 1;
+                }
+                return 2;
+            })
+            ->values();
     }
 
     /**
-     * قراءة نص ملخص الأطروحة (PDF) من مرفقات المعاملة محلياً باستخدام smalot/pdfparser
+     * قراءة نص المرفقات المعتمدة للذكاء الاصطناعي (PDF) محلياً باستخدام smalot/pdfparser
      */
     public function extractThesisPdfText(Application $application): array
     {
-        $ordered = $this->getOrderedThesisAttachments($application);
-        if ($ordered->isEmpty()) {
+        $files = $this->resolveAiSourceFiles($application, true);
+        if (empty($files)) {
             return ['text' => '', 'source_name' => null];
         }
 
         $parser = new Parser();
+        $texts = [];
+        $sourceNames = [];
 
-        foreach ($ordered as $att) {
-            $rel = (string) $att->file_path;
-            if ($rel === '' || !str_ends_with(strtolower($rel), '.pdf')) {
-                continue;
-            }
-
-            $abs = storage_path('app/public/' . $rel);
-            if (!file_exists($abs)) {
-                $abs = storage_path('app/' . $rel);
-            }
-            if (!file_exists($abs) || filesize($abs) > 15 * 1024 * 1024) {
-                continue;
-            }
-
+        foreach ($files as $f) {
             try {
-                $pdf = $parser->parseFile($abs);
+                $pdf = $parser->parseFile($f['abs_path']);
                 $rawText = trim((string) $pdf->getText());
                 if ($rawText !== '') {
                     $cleanText = preg_replace('/\s+/u', ' ', $rawText);
-                    return [
-                        'text' => $cleanText,
-                        'source_name' => $att->attachmentType?->name ?? ($att->notes ?: basename($abs)),
-                    ];
+                    $texts[] = $cleanText;
+                    $sourceNames[] = $f['source_name'];
                 }
             } catch (\Throwable $e) {
-                // تجاهل ملفات PDF الممسوحة ضوئياً أو المشفرة دون تعطيل النظام
                 continue;
             }
         }
 
-        return ['text' => '', 'source_name' => null];
+        if (empty($texts)) {
+            return ['text' => '', 'source_name' => null];
+        }
+
+        return [
+            'text' => implode("\n\n", $texts),
+            'source_name' => implode(' + ', array_unique($sourceNames)),
+        ];
     }
 
     /**

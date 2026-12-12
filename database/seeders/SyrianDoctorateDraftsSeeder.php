@@ -392,7 +392,7 @@ class SyrianDoctorateDraftsSeeder extends Seeder
             $this->createWhitePagePdf($application->id, $edPhD->id, 15, '10. طلب الجامعة للتعادل (كتاب طلب التقويم)', $profile->full_name, $aData['application_no']);
             $this->createWhitePagePdf($application->id, $edPhD->id, 14, '11. السيرة الذاتية للمرشح', $profile->full_name, $aData['application_no']);
             $this->createWhitePagePdf($application->id, $edPhD->id, 12, '14. ملخص عن أطروحة الدكتوراه باللغة العربية', $profile->full_name, $aData['application_no']);
-            $this->createWhitePagePdf($application->id, $edPhD->id, 17, '15. إيصال دفع 125,000 ل.س (رسم تعادل الدكتوراه)', $profile->full_name, $aData['application_no']);
+            $this->createWhitePagePdf($application->id, $edPhD->id, 17, '16. إيصال دفع 20,000 ل.س (رسم تعادل الدكتوراه)', $profile->full_name, $aData['application_no']);
 
             if (!empty($item['include_optional_attachments'])) {
                 $this->createWhitePagePdf($application->id, $edPhD->id, 19, '12. شهادة مهارات الحاسوب (ICDL)', $profile->full_name, $aData['application_no']);

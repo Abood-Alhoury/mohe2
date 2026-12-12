@@ -2,9 +2,9 @@
 
 namespace App\Models\Builders;
 
-use Illuminate\Database\Eloquent\Builder;
-use App\Models\ApplicationStatus;
 use App\Models\ApplicationRequestType;
+use App\Models\ApplicationStatus;
+use Illuminate\Database\Eloquent\Builder;
 
 class ApplicationBuilder extends Builder
 {
@@ -15,23 +15,23 @@ class ApplicationBuilder extends Builder
             $operator = '=';
         }
 
-        $isStatusCol = in_array($column, ['status', 'applications.status']);
-        $isTypeCol = in_array($column, ['request_type', 'applications.request_type']);
+        $isStatusCol = in_array($column, ['status', 'applications.status'], true);
+        $isTypeCol = in_array($column, ['request_type', 'applications.request_type'], true);
 
         if ($isStatusCol && is_string($value) && !is_numeric($value)) {
-            $lowerOp = strtolower(trim((string)$operator));
+            $lowerOp = strtolower(trim((string) $operator));
             if ($value === 'إنتاج علمي' || $value === 'بانتظار لجنة الإنتاج العلمي') {
-                $statusId = ApplicationStatus::where('name', 'بانتظار لجنة إنتاج علمي')->value('id') ?? 5;
+                $statusId = ApplicationStatus::idByName('بانتظار لجنة إنتاج علمي') ?? 5;
                 return parent::where($column, $operator, $statusId, $boolean);
             }
             if ($lowerOp === 'like') {
-                $ids = ApplicationStatus::where('name', 'like', $value)->pluck('id')->toArray();
+                $ids = ApplicationStatus::idsMatchingLike($value);
                 return parent::whereIn($column, $ids, $boolean);
             } elseif ($lowerOp === 'not like') {
-                $ids = ApplicationStatus::where('name', 'like', $value)->pluck('id')->toArray();
+                $ids = ApplicationStatus::idsMatchingLike($value);
                 return parent::whereNotIn($column, $ids, $boolean);
             } else {
-                $statusId = ApplicationStatus::where('name', $value)->value('id');
+                $statusId = ApplicationStatus::idByName($value);
                 if ($statusId) {
                     return parent::where($column, $operator, $statusId, $boolean);
                 }
@@ -39,19 +39,23 @@ class ApplicationBuilder extends Builder
         }
 
         if ($isTypeCol && is_string($value) && !is_numeric($value)) {
-            $lowerOp = strtolower(trim((string)$operator));
+            $lowerOp = strtolower(trim((string) $operator));
             if ($value === 'دكتوراه خارجية') {
-                $typeId = ApplicationRequestType::where('name', 'دكتورة خارجية')->value('id') ?? 7;
+                $typeId = ApplicationRequestType::idByName('دكتورة خارجية') ?? 7;
+                return parent::where($column, $operator, $typeId, $boolean);
+            }
+            if ($value === 'دكتوراه داخلية' || $value === 'دكتوراه داخلي' || $value === 'دكتوراه سورية') {
+                $typeId = ApplicationRequestType::idByName('دكتورة داخلي') ?? 3;
                 return parent::where($column, $operator, $typeId, $boolean);
             }
             if ($lowerOp === 'like') {
-                $ids = ApplicationRequestType::where('name', 'like', $value)->pluck('id')->toArray();
+                $ids = ApplicationRequestType::idsMatchingLike($value);
                 return parent::whereIn($column, $ids, $boolean);
             } elseif ($lowerOp === 'not like') {
-                $ids = ApplicationRequestType::where('name', 'like', $value)->pluck('id')->toArray();
+                $ids = ApplicationRequestType::idsMatchingLike($value);
                 return parent::whereNotIn($column, $ids, $boolean);
             } else {
-                $typeId = ApplicationRequestType::where('name', $value)->value('id');
+                $typeId = ApplicationRequestType::idByName($value);
                 if ($typeId) {
                     return parent::where($column, $operator, $typeId, $boolean);
                 }
@@ -68,9 +72,9 @@ class ApplicationBuilder extends Builder
             foreach ($values as $val) {
                 if (is_string($val) && !is_numeric($val)) {
                     if ($val === 'إنتاج علمي' || $val === 'بانتظار لجنة الإنتاج العلمي') {
-                        $id = ApplicationStatus::where('name', 'بانتظار لجنة إنتاج علمي')->value('id') ?? 5;
+                        $id = ApplicationStatus::idByName('بانتظار لجنة إنتاج علمي') ?? 5;
                     } else {
-                        $id = ApplicationStatus::where('name', $val)->value('id');
+                        $id = ApplicationStatus::idByName($val);
                     }
                     if ($id) {
                         $transformed[] = $id;
@@ -87,9 +91,11 @@ class ApplicationBuilder extends Builder
             foreach ($values as $val) {
                 if (is_string($val) && !is_numeric($val)) {
                     if ($val === 'دكتوراه خارجية') {
-                        $id = ApplicationRequestType::where('name', 'دكتورة خارجية')->value('id') ?? 7;
+                        $id = ApplicationRequestType::idByName('دكتورة خارجية') ?? 7;
+                    } elseif ($val === 'دكتوراه داخلية' || $val === 'دكتوراه داخلي' || $val === 'دكتوراه سورية') {
+                        $id = ApplicationRequestType::idByName('دكتورة داخلي') ?? 3;
                     } else {
-                        $id = ApplicationRequestType::where('name', $val)->value('id');
+                        $id = ApplicationRequestType::idByName($val);
                     }
                     if ($id) {
                         $transformed[] = $id;

@@ -30,16 +30,16 @@ class DecisionsController extends Controller
 
             case 'theoretical_master':
             case 'syrian_master':
-            case 'foreign_master_theoretical':
-                // Both Syrian Theoretical (2) and Foreign Theoretical (6)
+                // Syrian Theoretical Master (2) only
                 $ids = ApplicationRequestType::where(function($q) {
                     $q->where('name', 'like', '%ماجستير%')
                       ->orWhere('name', 'like', '%ماستر%');
                 })
                 ->where('name', 'not like', '%تطبيقي%')
+                ->where('name', 'not like', '%خارجي%')
                 ->pluck('id')
                 ->toArray();
-                return !empty($ids) ? $ids : [2, 6];
+                return !empty($ids) ? $ids : [2];
 
             case 'faculty_permission':
                 $ids = ApplicationRequestType::where(function($q) {
@@ -84,8 +84,12 @@ class DecisionsController extends Controller
         $statusPending = ['بانتظار إصدار القرار', 'بانتظار صدور القرار', '7', 7];
         $statusRejected = ['مرفوض', '9', '10', 9, 10];
 
-        // Query pending applications
+        // Query pending applications (exclude transfer applications since they are approved/rejected directly without a stamped transfer letter)
         $pendingApps = Application::with(['candidate', 'workUniversity', 'educations.level', 'educations.university', 'latestDecision'])
+            ->where(function ($q) {
+                $q->whereNull('application_purpose')
+                  ->orWhere('application_purpose', '!=', 'transfer');
+            })
             ->where(function ($q) use ($statusPending, $statusRejected) {
                 $q->whereIn('status', $statusPending)
                   ->orWhere(function ($q2) use ($statusRejected) {
@@ -95,10 +99,10 @@ class DecisionsController extends Controller
             ->latest()
             ->get();
 
-        // If specific app_id requested, include it
+        // If specific app_id requested, include it (except transfer applications)
         if ($request->filled('app_id')) {
             $targetApp = Application::with(['candidate', 'workUniversity', 'educations.level', 'educations.university', 'latestDecision'])->find($request->query('app_id'));
-            if ($targetApp && !$pendingApps->contains('id', $targetApp->id)) {
+            if ($targetApp && !$targetApp->isTransfer() && !$pendingApps->contains('id', $targetApp->id)) {
                 $pendingApps->prepend($targetApp);
             }
         }
@@ -566,118 +570,6 @@ class DecisionsController extends Controller
         ]);
 
         return redirect()->route('admin.foreign_master_applied_decisions.index')->with('success', 'تم تسجيل وإرسال قرار تعادل الماجستير الخارجي التطبيقي وإشعار الجامعة المعنية بنجاح.');
-    }
-
-    // =========================================================================
-    // 6. PAGE FOR FOREIGN MASTER THEORETICAL DECISIONS (تعادل الماجستير الخارجي النظري - مع قرار الأهلية)
-    // =========================================================================
-    public function foreignMasterTheoreticalIndex(Request $request)
-    {
-        $typeIds = $this->getRequestTypeIds('foreign_master_theoretical');
-
-        // Applications ready for Foreign Master Theoretical decision issuing
-        $approvedApps = Application::with(['candidate', 'workUniversity', 'latestDecision', 'educations.level'])
-            ->whereIn('status', ['بانتظار إصدار القرار', 'بانتظار صدور القرار', 7])
-            ->whereIn('request_type', $typeIds)
-            ->latest()
-            ->get();
-
-        if ($request->filled('app_id')) {
-            $targetApp = Application::with(['candidate', 'workUniversity', 'latestDecision', 'educations.level'])->find($request->query('app_id'));
-            if ($targetApp && in_array($targetApp->status, ['بانتظار إصدار القرار', 'بانتظار صدور القرار', 7]) && !$approvedApps->contains('id', $targetApp->id)) {
-                $approvedApps->prepend($targetApp);
-            }
-        }
-
-        $search = $request->query('search');
-
-        $issuedDecisions = ApplicationDecision::with('application.candidate', 'application.workUniversity')
-            ->whereHas('application', function ($q) use ($typeIds) {
-                $q->whereIn('request_type', $typeIds);
-            })
-            ->when($search, function ($query) use ($search) {
-                $query->where(function ($q2) use ($search) {
-                    $q2->whereHas('application.candidate', function ($q) use ($search) {
-                        $q->where('full_name', 'like', '%' . $search . '%');
-                    })
-                    ->orWhereHas('application.workUniversity', function ($q) use ($search) {
-                        $q->where('name', 'like', '%' . $search . '%');
-                    })
-                    ->orWhereHas('application', function ($q) use ($search) {
-                        $q->where('application_no', 'like', '%' . $search . '%');
-                    })
-                    ->orWhere('decision_no', 'like', '%' . $search . '%')
-                    ->orWhere('eligibility_decision_no', 'like', '%' . $search . '%');
-                });
-            })
-            ->latest()
-            ->get();
-
-        return view('admin.decisions.foreign_master_theoretical_index', compact('approvedApps', 'issuedDecisions', 'search'));
-    }
-
-    public function foreignMasterTheoreticalStore(Request $request)
-    {
-        $request->validate([
-            'application_id' => 'required|exists:applications,id',
-        ]);
-
-        $app = Application::findOrFail($request->application_id);
-        $requiresElig = $app->requiresEligibility();
-
-        $request->validate([
-            'decision_no'               => 'required|string',
-            'decision_date'             => 'required|date',
-            'decision_file'             => 'required|file|mimes:pdf,jpg,jpeg,png|max:10240',
-            'eligibility_decision_no'   => ($requiresElig ? 'required' : 'nullable') . '|string',
-            'eligibility_decision_date' => ($requiresElig ? 'required' : 'nullable') . '|date',
-            'notes'                     => 'nullable|string',
-        ]);
-
-        if (!in_array($app->status, ['بانتظار إصدار القرار', 'بانتظار صدور القرار'])) {
-            return redirect()->back()->with('error', 'لا يمكن إرفاق قرار لطلب حالته حالياً (' . $app->status . '). إصدار القرارات متاح فقط للطلبات بحالة (بانتظار إصدار القرار).');
-        }
-
-        $safeAppNo = str_replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], '_', $app->application_no ?? ('App_' . $app->id));
-        $safeDecNo = str_replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], '_', $request->decision_no);
-        $candidateName = $app->candidate ? preg_replace('/[^\p{L}\p{N}\s\-_]/u', '', $app->candidate->full_name) : '';
-        $cleanCandidateName = trim(preg_replace('/\s+/', '_', $candidateName));
-
-        // 1. Process Unified Equivalence & Eligibility Decision File (Single Document)
-        $ext = $request->file('decision_file')->getClientOriginalExtension();
-        $decisionFileName = 'Foreign_Master_Theoretical_Decision_No' . $safeDecNo . '_' . $safeAppNo . ($cleanCandidateName ? '_' . $cleanCandidateName : '') . '.' . $ext;
-        $path = $request->file('decision_file')->storeAs('decisions', $decisionFileName, 'public');
-
-        // 2. Create Decision Record (keep eligibility no & date, no separate eligibility file)
-        $decision = ApplicationDecision::create([
-            'application_id'            => $request->application_id,
-            'decision_no'               => $request->decision_no,
-            'decision_date'             => $request->decision_date,
-            'file_path'                 => $path,
-            'eligibility_decision_no'   => $requiresElig ? $request->eligibility_decision_no : null,
-            'eligibility_decision_date' => $requiresElig ? $request->eligibility_decision_date : null,
-            'eligibility_file_path'     => null,
-            'notes'                     => $request->notes ?? 'قرار التعادل والأهلية الموحد للماجستير الخارجي النظري صادر رسمياً',
-        ]);
-
-        // 3. Automatically update application status
-        $app->status = 'تم الصدور';
-        $app->save();
-
-        // 4. Send automated notification message to university
-        $candidateFullName = $app->candidate ? $app->candidate->full_name : '';
-        $eligibilityInfoText = ($requiresElig && $request->eligibility_decision_no)
-            ? " متضمناً قرار الأهلية رقم ({$request->eligibility_decision_no}) تاريخ ({$request->eligibility_decision_date})"
-            : "";
-
-        ApplicationMessage::create([
-            'application_id' => $app->id,
-            'sender_id' => Auth::id() ?? 1,
-            'message' => "[إشعار رسمي - صدور قرار التعادل والأهلية الموحد]: تم صدور القرار الرسمي الموحد للماجستير الخارجي (المسار النظري) برقم ({$request->decision_no}) تاريخ ({$request->decision_date}){$eligibilityInfoText} للطلب رقم (#{$app->application_no}) للمرشح ({$candidateFullName}). يمكنك الاطلاع على نسخة القرار وتحميلها أصولاً.",
-            'is_read' => false,
-        ]);
-
-        return redirect()->route('admin.foreign_master_theoretical_decisions.index')->with('success', 'تم تسجيل وإرسال قرار التعادل والأهلية الموحد للماجستير الخارجي النظري وإشعار الجامعة المعنية بنجاح.');
     }
 
     // =========================================================================

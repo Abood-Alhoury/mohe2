@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\LookupUniversity;
 use App\Models\ScientificProductionEvaluator;
 use App\Models\SiteSetting;
+use App\Services\AuditLogger;
 use App\Services\MonthlyEvaluationStudyExportService;
 use App\Services\ShamCashFinanceExportService;
 use Illuminate\Http\Request;
@@ -135,11 +136,21 @@ class ScientificProductionRewardsController extends Controller
         }
 
         $total = $query->sum('reward_amount');
+        $ref = trim((string) ($request->payout_reference ?? '')) ?: ('SHAM-' . now()->format('Ymd-His'));
         $query->update([
             'payout_status' => 'paid',
             'paid_at' => now(),
-            'payout_reference' => trim((string) ($request->payout_reference ?? '')) ?: ('SHAM-' . now()->format('Ymd-His')),
+            'payout_reference' => $ref,
         ]);
+
+        AuditLogger::record(
+            'sp_reward_updated',
+            'rewards',
+            "صرف مكافآت شام كاش لمقيم (#{$request->faculty_member_id}) عن {$count} تقييم بإجمالي (" . number_format($total) . " ل.س) — مرجع: {$ref}.",
+            null,
+            ['payout_status' => 'unpaid'],
+            ['payout_status' => 'paid', 'count' => $count, 'total_amount' => $total, 'payout_reference' => $ref]
+        );
 
         return back()->with('success', "تم تسجيل صرف مبلغ (" . number_format($total) . " ل.س) عبر شام كاش عن {$count} تقييم بنجاح.");
     }
@@ -165,6 +176,15 @@ class ScientificProductionRewardsController extends Controller
             'paid_at' => now(),
             'payout_reference' => $ref,
         ]);
+
+        AuditLogger::record(
+            'sp_reward_updated',
+            'rewards',
+            "اعتماد الصرف الجماعي عبر شام كاش لشهر ({$month}) لـ {$count} تقييماً بإجمالي (" . number_format($total) . " ل.س) — مرجع: {$ref}.",
+            null,
+            ['payout_status' => 'unpaid'],
+            ['payout_status' => 'paid', 'month' => $month, 'count' => $count, 'total_amount' => $total, 'payout_reference' => $ref]
+        );
 
         return back()->with('success', "تم اعتماد التحويل الجماعي عبر شام كاش لـ {$count} تقييماً بإجمالي (" . number_format($total) . " ل.س).");
     }

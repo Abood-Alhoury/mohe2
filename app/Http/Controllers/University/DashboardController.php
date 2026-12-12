@@ -5,14 +5,19 @@ namespace App\Http\Controllers\University;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use App\Models\Application;
 use App\Models\ApplicationMessage;
+use App\Models\ApplicationRequestType;
+use App\Models\ApplicationStatus;
 use App\Models\LookupUniversity;
 use App\Models\SiteSetting;
 use App\Models\User;
 use setasign\Fpdi\Fpdi;
+use App\Services\ApplicationDeletionService;
 use App\Services\PdfMergerService;
+use App\Services\CandidateEligibilityService;
 
 class DashboardController extends Controller
 {
@@ -28,14 +33,37 @@ class DashboardController extends Controller
 
         $universityName = $user->university ? $user->university->name : 'الجامعة';
 
-        $totalApps = Application::where('work_university_id', $uniId)->where('status', '!=', 'مسودة')->count();
-        $underStudyCount = Application::where('work_university_id', $uniId)->where('status', 'تحت التدقيق الأولي')->count();
-        $suspendedCount = Application::where('work_university_id', $uniId)->whereIn('status', ['معلق', 'بانتظار الوثائق', 'مواضيع اللجنة العامة (معلق)'])->count();
-        $draftsCount = Application::where('work_university_id', $uniId)->where('status', 'مسودة')->count();
+        $totalApps = Application::where('work_university_id', $uniId)
+            ->whereNotIn('status', ['مسودة', 'ملغى'])
+            ->excludeTransferredOut()
+            ->count();
+
+        // استعلام تجميعي واحد لحالات الجامعة بدل 3 استعلامات COUNT منفصلة
+        $uniStatusRows = DB::table('applications')
+            ->select('status', DB::raw('COUNT(*) as cnt'))
+            ->where('work_university_id', $uniId)
+            ->groupBy('status')
+            ->get();
+
+        $uniStatusCounts = [];
+        foreach ($uniStatusRows as $row) {
+            $name = is_numeric($row->status)
+                ? (ApplicationStatus::nameById((int) $row->status) ?? (string) $row->status)
+                : (string) $row->status;
+            $uniStatusCounts[$name] = ($uniStatusCounts[$name] ?? 0) + (int) $row->cnt;
+        }
+
+        $underStudyCount = $uniStatusCounts['تحت التدقيق الأولي'] ?? 0;
+        $suspendedCount  = ($uniStatusCounts['معلق'] ?? 0)
+            + ($uniStatusCounts['بانتظار الوثائق'] ?? 0)
+            + ($uniStatusCounts['مواضيع اللجنة العامة (معلق)'] ?? 0);
+        $draftsCount     = $uniStatusCounts['مسودة'] ?? 0;
         
         $archivedStatuses = ['تم الصدور', 8, '8', 'موافقة'];
 
         $approvedCount = Application::where('work_university_id', $uniId)
+            ->where('status', '!=', 'ملغى')
+            ->excludeTransferredOut()
             ->where(function ($q) {
                 $q->whereIn('status', ['تم الصدور', 8, '8', 'موافقة'])
                   ->orWhereHas('decisions');
@@ -48,11 +76,11 @@ class DashboardController extends Controller
             ->latest()
             ->get();
 
-        // Operational/Interactive applications only (exclude drafts and finalized/archived applications)
+        // Operational/Interactive applications only (exclude drafts, cancelled, and finalized/archived applications)
         $query = Application::where('work_university_id', $uniId)
-            ->whereNotIn('status', array_merge(['مسودة', 1, '1'], $archivedStatuses))
+            ->whereNotIn('status', array_merge(['مسودة', 1, '1', 'ملغى'], $archivedStatuses))
             ->whereDoesntHave('decisions')
-            ->with(['candidate', 'latestDecision', 'educations.level', 'educations.country', 'educations.university', 'educations.attachments.attachmentType']);
+            ->with(['candidate', 'latestDecision', 'parentApplication.workUniversity', 'educations.level', 'educations.country', 'educations.university', 'educations.attachments.attachmentType']);
 
         $isSearch = $request->filled('search');
         if ($isSearch) {
@@ -246,13 +274,64 @@ class DashboardController extends Controller
         return redirect()->back()->with('success', 'تم إرسال تذكير وحث المعاملة رقم (#' . ($app->application_no ?? $app->id) . ') إلى مدير التعادل بوزارة التعليم العالي بنجاح.');
     }
 
+    /**
+     * حذف طلب من بوابة الجامعة — مسموح في أي مرحلة قبل الأرشفة.
+     * متى ما تأرشف الطلب في أرشيف الجامعة (تم الصدور أو صدر له قرار رسمي) لا يمكن حذفه من عندها.
+     */
+    public function deleteApplication(Request $request, $appId)
+    {
+        $user = Auth::user();
+        $uniId = (int) $user->university_id;
+
+        $app = Application::with(['candidate', 'decisions'])
+            ->where('id', $appId)
+            ->where('work_university_id', $uniId)
+            ->excludeTransferredOut()
+            ->firstOrFail();
+
+        if (!$app->canBeDeletedByUniversity()) {
+            return redirect()->back()->with(
+                'error',
+                'لا يمكن حذف هذا الطلب من بوابة الجامعة لأنه مؤرشف رسمياً في سجل الجامعة. يُسمح للجامعة بحذف الطلب نهائياً في أي مرحلة قبل الأرشفة فقط.'
+            );
+        }
+
+        $summary = ApplicationDeletionService::deletePermanently($app);
+
+        $msg = 'تم حذف الطلب رقم (' . $summary['application_no'] . ') للمرشح (' . $summary['candidate_name'] . ') نهائياً من النظام'
+            . ($summary['candidate_purged']
+                ? '، ويمكن للمرشح التقديم مجدداً كأنه أول مرة ومن أي جامعة.'
+                : '.');
+
+        if ($request->boolean('from_portal')) {
+            return redirect()->route('university.apply.portal', ['recheck' => 1])->with('success', $msg);
+        }
+
+        $redirectTo = (string) $request->input('redirect_to', '');
+        $referer = (string) $request->headers->get('referer', '');
+        if ($redirectTo === 'dashboard' || ($referer !== '' && str_contains($referer, '/applications/' . $appId))) {
+            return redirect()->route('university.dashboard')->with('success', $msg);
+        }
+
+        return redirect()->back()->with('success', $msg);
+    }
+
+    /**
+     * إلغاء/حذف طلب من بوابة الفحص للجامعة — متاح في أي مرحلة قبل الأرشفة.
+     */
+    public function cancelApplication(Request $request, $appId)
+    {
+        $request->merge(['from_portal' => true]);
+        return $this->deleteApplication($request, $appId);
+    }
+
     public function showMozhakkara($appId)
     {
         $user = Auth::user();
         $query = Application::where('id', $appId);
-        $isAdmin = $user && $user->role && $user->role->name === 'admin';
+        $isAdmin = $user && $user->isCouncilStaff();
         if (!$isAdmin && $user && $user->university_id) {
-            $query->where('work_university_id', $user->university_id);
+            $query->where('work_university_id', $user->university_id)->excludeTransferredOut();
         }
         $application = $query->with([
                 'candidate.nationality',
@@ -278,7 +357,7 @@ class DashboardController extends Controller
             return ($e->level?->name === 'دكتوراه' || $e->education_level_id == 3) && !str_contains($e->thesis_title ?? '', 'هيئة تدريسية') && !str_contains($e->thesis_title ?? '', 'مركز بحوث');
         }) ?? $application->educations->where('level.name', 'دكتوراه')->first();
 
-        return view('admin.reports.mozhakkara', compact(
+        return view('university.applications.mozhakkara', compact(
             'application',
             'candidate',
             'highSchoolEd',
@@ -293,9 +372,9 @@ class DashboardController extends Controller
     {
         $user = Auth::user();
         $query = Application::where('id', $appId);
-        $isAdmin = $user && $user->role && $user->role->name === 'admin';
+        $isAdmin = $user && $user->isCouncilStaff();
         if (!$isAdmin && $user && $user->university_id) {
-            $query->where('work_university_id', $user->university_id);
+            $query->where('work_university_id', $user->university_id)->excludeTransferredOut();
         }
         $application = $query->with([
                 'candidate.nationality',
@@ -320,7 +399,7 @@ class DashboardController extends Controller
             return ($e->level?->name === 'دكتوراه' || $e->education_level_id == 3) && !str_contains($e->thesis_title ?? '', 'هيئة تدريسية') && !str_contains($e->thesis_title ?? '', 'مركز بحوث');
         }) ?? $application->educations->where('level.name', 'دكتوراه')->first();
 
-        $html = view('admin.reports.pdf_template', compact(
+        $pdfContent = \App\Http\Controllers\Admin\PdfReportController::buildSinglePageMozhakkaraPdf(compact(
             'application',
             'candidate',
             'highSchoolEd',
@@ -328,45 +407,21 @@ class DashboardController extends Controller
             'diplomaEd',
             'masterEd',
             'phdEd'
-        ))->render();
-
-        try {
-            $arabic = new \ArPHP\I18N\Arabic();
-            $styleBlocks = [];
-            $html = preg_replace_callback('/<style[^>]*>.*?<\/style>/si', function ($m) use (&$styleBlocks) {
-                $placeholder = '___STYLE_BLOCK_' . count($styleBlocks) . '___';
-                $styleBlocks[$placeholder] = $m[0];
-                return $placeholder;
-            }, $html);
-
-            $p = $arabic->arIdentify($html);
-            if ($p && count($p) > 0) {
-                for ($i = count($p) - 1; $i >= 0; $i -= 2) {
-                    $utf8ar = $arabic->utf8Glyphs(substr($html, $p[$i - 1], $p[$i] - $p[$i - 1]), 1000000);
-                    $html   = substr_replace($html, $utf8ar, $p[$i - 1], $p[$i] - $p[$i - 1]);
-                }
-            }
-
-            foreach ($styleBlocks as $placeholder => $block) {
-                $html = str_replace($placeholder, $block, $html);
-            }
-        } catch (\Throwable $e) {}
-
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html)
-            ->setPaper('a4', 'portrait')
-            ->setWarnings(false);
-
-        $pdfContent = $pdf->output();
+        ));
 
         $safeAppNo = str_replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], '_', $application->application_no ?? ('App_' . $application->id));
         $candidateName = $candidate ? preg_replace('/[^\p{L}\p{N}\s\-_]/u', '', $candidate->full_name) : '';
         $cleanCandidateName = trim(preg_replace('/\s+/', '_', $candidateName));
 
         $fileName = 'Mozhakkara_' . $safeAppNo . ($cleanCandidateName ? '_' . $cleanCandidateName : '') . '.pdf';
+        $disposition = request()->has('inline') ? 'inline' : 'attachment';
+
         return response($pdfContent, 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Length' => strlen($pdfContent),
-            'Content-Disposition' => 'attachment; filename="' . $fileName . '"',
+            'Content-Type'        => 'application/pdf',
+            'Content-Length'      => strlen($pdfContent),
+            'Content-Disposition' => $disposition . '; filename="' . $fileName . '"; filename*=UTF-8\'\'' . rawurlencode($fileName),
+            'Cache-Control'       => 'no-store, no-cache, must-revalidate, post-check=0, pre-check=0',
+            'Pragma'              => 'public',
         ]);
     }
 
@@ -375,9 +430,9 @@ class DashboardController extends Controller
         $user = Auth::user();
         $query = Application::where('id', $appId);
 
-        $isAdmin = $user && $user->role && $user->role->name === 'admin';
+        $isAdmin = $user && $user->isCouncilStaff();
         if (!$isAdmin && $user && $user->university_id) {
-            $query->where('work_university_id', $user->university_id);
+            $query->where('work_university_id', $user->university_id)->excludeTransferredOut();
         }
 
         $application = $query->with([
@@ -409,43 +464,19 @@ class DashboardController extends Controller
             return ($e->level?->name === 'دكتوراه' || $e->education_level_id == 3) && !str_contains($e->thesis_title ?? '', 'هيئة تدريسية') && !str_contains($e->thesis_title ?? '', 'مركز بحوث');
         }) ?? $application->educations->where('level.name', 'دكتوراه')->first();
 
-        // 1. Generate Mozhakkara PDF using DomPDF
-        $html = view('admin.reports.pdf_template', compact(
+        // 1. Generate single-page A4 Mozhakkara PDF using DomPDF
+        $mozhakkaraBytes = \App\Http\Controllers\Admin\PdfReportController::buildSinglePageMozhakkaraPdf(compact(
             'application', 'candidate', 'highSchoolEd', 'bachelorEd', 'diplomaEd', 'masterEd', 'phdEd'
-        ))->render();
-
-        try {
-            $arabic = new \ArPHP\I18N\Arabic();
-            $styleBlocks = [];
-            $html = preg_replace_callback('/<style[^>]*>.*?<\/style>/si', function ($m) use (&$styleBlocks) {
-                $placeholder = '___STYLE_BLOCK_' . count($styleBlocks) . '___';
-                $styleBlocks[$placeholder] = $m[0];
-                return $placeholder;
-            }, $html);
-
-            $p = $arabic->arIdentify($html);
-            if ($p && count($p) > 0) {
-                for ($i = count($p) - 1; $i >= 0; $i -= 2) {
-                    $utf8ar = $arabic->utf8Glyphs(substr($html, $p[$i - 1], $p[$i] - $p[$i - 1]), 1000000);
-                    $html   = substr_replace($html, $utf8ar, $p[$i - 1], $p[$i] - $p[$i - 1]);
-                }
-            }
-
-            foreach ($styleBlocks as $placeholder => $block) {
-                $html = str_replace($placeholder, $block, $html);
-            }
-        } catch (\Throwable $e) {}
-
-        $mozhakkaraPdf = \Barryvdh\DomPDF\Facade\Pdf::loadHtml($html)->setPaper('a4', 'portrait');
+        ));
         $mozhakkaraTmpPath = storage_path('app/tmp_mozhakkara_uni_' . $appId . '_' . uniqid() . '.pdf');
-        file_put_contents($mozhakkaraTmpPath, $mozhakkaraPdf->output());
+        file_put_contents($mozhakkaraTmpPath, $mozhakkaraBytes);
 
         // 2. Build consolidated PDF via PdfMergerService (merges Mozhakkara + decisions + all attachments)
         $mergedContent = PdfMergerService::buildConsolidatedPdf($mozhakkaraTmpPath, $application);
         @unlink($mozhakkaraTmpPath);
 
         if (!$mergedContent) {
-            $mergedContent = $mozhakkaraPdf->output();
+            $mergedContent = $mozhakkaraBytes;
         }
 
         // 3. Output merged PDF with clean, descriptive filename
@@ -484,10 +515,6 @@ class DashboardController extends Controller
         }
 
         if ($isForeign) {
-            $reqType = (string) ($application->request_type ?? '');
-            if (str_contains($reqType, 'نظري') || (!str_contains($reqType, 'تطبيقي') && $application->total_experience_days >= 730)) {
-                return redirect()->route('university.apply.foreign_masters_theoretical', ['draft_id' => $application->id]);
-            }
             return redirect()->route('university.apply.foreign_masters_applied', ['draft_id' => $application->id]);
         }
 
@@ -578,7 +605,7 @@ class DashboardController extends Controller
                                 $path = $file->store('attachments/' . $app->id, 'public');
                                 \App\Models\EducationAttachment::create([
                                     'education_id' => $ed->id,
-                                    'attachment_type_id' => 3,
+                                    'attachment_type_id' => \App\Models\LookupAttachmentType::OTHER_ATTACHMENTS,
                                     'file_path' => $path,
                                     'notes' => 'وثيقة مستكملة مرفوعة من صفحة الجامعة',
                                 ]);
@@ -588,7 +615,7 @@ class DashboardController extends Controller
                         $path = $files->store('attachments/' . $app->id, 'public');
                         \App\Models\EducationAttachment::create([
                             'education_id' => $ed->id,
-                            'attachment_type_id' => 3,
+                            'attachment_type_id' => \App\Models\LookupAttachmentType::OTHER_ATTACHMENTS,
                             'file_path' => $path,
                             'notes' => 'وثيقة مستكملة مرفوعة من صفحة الجامعة',
                         ]);
@@ -644,14 +671,15 @@ class DashboardController extends Controller
     public function deleteDraft($appId)
     {
         $user = Auth::user();
-        $app = Application::where('id', $appId)
+        $app = Application::with('candidate')
+            ->where('id', $appId)
             ->where('work_university_id', $user->university_id)
             ->where('status', 'مسودة')
             ->firstOrFail();
 
-        $app->delete();
+        ApplicationDeletionService::deletePermanently($app);
 
-        return redirect()->back()->with('success', 'تم حذف مسودة الطلب بنجاح.');
+        return redirect()->back()->with('success', 'تم حذف مسودة الطلب وملفاتها بنجاح.');
     }
 
     public function showApplication($appId)
@@ -659,9 +687,9 @@ class DashboardController extends Controller
         $user = Auth::user();
         $query = Application::where('id', $appId);
 
-        $isAdmin = $user && $user->role && $user->role->name === 'admin';
+        $isAdmin = $user && $user->isCouncilStaff();
         if (!$isAdmin && $user && $user->university_id) {
-            $query->where('work_university_id', $user->university_id);
+            $query->where('work_university_id', $user->university_id)->excludeTransferredOut();
         }
 
         $application = $query->with([
@@ -719,9 +747,9 @@ class DashboardController extends Controller
         $user = Auth::user();
         $query = Application::with(['candidate', 'decisions', 'latestDecision']);
 
-        $isAdmin = $user && $user->role && $user->role->name === 'admin';
+        $isAdmin = $user && $user->isCouncilStaff();
         if (!$isAdmin && $user && $user->university_id) {
-            $query->where('work_university_id', $user->university_id);
+            $query->where('work_university_id', $user->university_id)->excludeTransferredOut();
         }
 
         $app = $query->findOrFail($appId);
@@ -833,7 +861,9 @@ class DashboardController extends Controller
         $query = $this->buildUniversityArchiveQuery($request, $user, $isAdmin);
         $archivedApplications = $query->latest('updated_at')->paginate(15)->withQueryString();
 
-        $baseCountQuery = Application::where(function ($q) {
+        $baseCountQuery = Application::where('status', '!=', 'ملغى')
+            ->excludeTransferredOut()
+            ->where(function ($q) {
                 $q->whereIn('status', ['تم الصدور', 8, '8', 'موافقة'])
                   ->orWhereHas('decisions');
             });
@@ -842,14 +872,51 @@ class DashboardController extends Controller
             $baseCountQuery->where('work_university_id', $uniId);
         }
 
+        // استعلام تجميعي واحد بدل 6 استعلامات COUNT منفصلة مع استعلامات فرعية متكررة
+        $groupedArchiveCounts = (clone $baseCountQuery)
+            ->select('request_type', 'status', DB::raw('COUNT(*) as aggregate_count'))
+            ->groupBy('request_type', 'status')
+            ->get();
+
         $kpi = [
-            'total'       => (clone $baseCountQuery)->count(),
-            'phd'         => (clone $baseCountQuery)->where(fn($q) => $q->where('request_type', 'like', '%دكتور%')->orWhere('request_type', 'like', '%دكتورة%'))->count(),
-            'master_theo' => (clone $baseCountQuery)->where('request_type', 'like', '%ماجستير%')->where('request_type', 'like', '%نظري%')->count(),
-            'master_app'  => (clone $baseCountQuery)->where('request_type', 'like', '%ماجستير%')->where('request_type', 'like', '%تطبيقي%')->count(),
-            'faculty'     => (clone $baseCountQuery)->where(fn($q) => $q->where('request_type', 'like', '%سماح%')->orWhere('request_type', 'like', '%تدريس%'))->count(),
-            'rejected'    => (clone $baseCountQuery)->whereIn('status', ['مرفوض', 9, '9', 10, '10'])->count(),
+            'total'       => 0,
+            'phd'         => 0,
+            'master_theo' => 0,
+            'master_app'  => 0,
+            'faculty'     => 0,
+            'rejected'    => 0,
         ];
+
+        foreach ($groupedArchiveCounts as $row) {
+            $cnt = (int) $row->aggregate_count;
+            $kpi['total'] += $cnt;
+
+            $rawReq = $row->getRawOriginal('request_type');
+            $reqName = is_numeric($rawReq)
+                ? (ApplicationRequestType::nameById((int) $rawReq) ?? '')
+                : (string) $rawReq;
+
+            $rawStatus = $row->getRawOriginal('status');
+            $statusName = is_numeric($rawStatus)
+                ? (ApplicationStatus::nameById((int) $rawStatus) ?? (string) $rawStatus)
+                : (string) $rawStatus;
+
+            if (str_contains($reqName, 'دكتور') || str_contains($reqName, 'دكتورة')) {
+                $kpi['phd'] += $cnt;
+            }
+            if (str_contains($reqName, 'ماجستير') && str_contains($reqName, 'نظري')) {
+                $kpi['master_theo'] += $cnt;
+            }
+            if (str_contains($reqName, 'ماجستير') && str_contains($reqName, 'تطبيقي')) {
+                $kpi['master_app'] += $cnt;
+            }
+            if (str_contains($reqName, 'سماح') || str_contains($reqName, 'تدريس')) {
+                $kpi['faculty'] += $cnt;
+            }
+            if (in_array($statusName, ['مرفوض'], true) || in_array((int) $rawStatus, [9, 10], true)) {
+                $kpi['rejected'] += $cnt;
+            }
+        }
 
         $decisionYears = (clone $baseCountQuery)
             ->with('latestDecision')
@@ -901,19 +968,48 @@ class DashboardController extends Controller
     {
         $uniId = $user->university_id;
 
-        $query = Application::where(function ($q) {
+        $query = Application::query()
+            ->select([
+                'id',
+                'candidate_id',
+                'parent_application_id',
+                'service_type_id',
+                'application_no',
+                'request_type',
+                'application_purpose',
+                'previous_service_code',
+                'work_university_id',
+                'work_faculty',
+                'work_department',
+                'status',
+                'created_at',
+                'updated_at',
+            ])
+            ->where('status', '!=', 'ملغى')
+            ->excludeTransferredOut()
+            ->where(function ($q) {
                 $q->whereIn('status', ['تم الصدور', 8, '8', 'موافقة'])
                   ->orWhereHas('decisions');
             })
             ->with([
-                'candidate',
-                'workUniversity',
-                'decisions',
-                'latestDecision',
-                'educations.level',
-                'educations.country',
-                'educations.university',
-                'educations.attachments.attachmentType'
+                'candidate:id,full_name,national_id',
+                'workUniversity:id,name',
+                'parentApplication:id,work_university_id',
+                'parentApplication.workUniversity:id,name',
+                'decisions:id,application_id,decision_no,decision_date,file_path,eligibility_decision_no,eligibility_decision_date,document_type,created_at',
+                'latestDecision' => function ($q) {
+                    $q->select([
+                        'application_decisions.id',
+                        'application_decisions.application_id',
+                        'application_decisions.decision_no',
+                        'application_decisions.decision_date',
+                        'application_decisions.file_path',
+                        'application_decisions.eligibility_decision_no',
+                        'application_decisions.eligibility_decision_date',
+                        'application_decisions.document_type',
+                        'application_decisions.created_at',
+                    ]);
+                },
             ]);
 
         if (!$isAdmin) {
@@ -990,6 +1086,10 @@ class DashboardController extends Controller
         }
 
         $applications = $this->buildUniversityArchiveQuery($request, $user, $isAdmin)
+            ->with([
+                'educations:id,application_id,university_id,university_other',
+                'educations.university:id,name',
+            ])
             ->latest('updated_at')
             ->get();
 

@@ -598,8 +598,8 @@ class ForeignMasterDraftsSeeder extends Seeder
                 'status'               => 1, // مسودة
                 'work_university_id'   => $alJazeeraUni->id,
                 'user_id'              => $uniUserId,
-                'work_faculty'         => $aData['work_faculty'],
-                'work_department'      => $aData['work_department'],
+                'work_faculty'         => null,
+                'work_department'      => null,
                 'new_uni_request_no'   => $aData['new_uni_request_no'],
                 'new_uni_request_date' => $aData['new_uni_request_date'],
                 'is_first_time'        => 1,
@@ -718,9 +718,9 @@ class ForeignMasterDraftsSeeder extends Seeder
             $this->createWhitePagePdf($application->id, $edMA->id, 7, 'قرارات التسجيل بالدرجة وقرار الحصول على الدرجة', $profile->full_name, $aData['application_no'], 'reg_defense');
 
             if ($isTheoretical) {
-                $this->createWhitePagePdf($application->id, $edMA->id, 17, 'إيصال تسديد رسم تعادل الماجستير النظري الخارجي (125,000 ل.س)', $profile->full_name, $aData['application_no'], 'fees_125k');
+                $this->createWhitePagePdf($application->id, $edMA->id, 16, 'إيصال تسديد رسم تعادل الماجستير النظري الخارجي (10,000 ل.س)', $profile->full_name, $aData['application_no'], 'fees_10k');
             } else {
-                $this->createWhitePagePdf($application->id, $edMA->id, 16, 'إيصال تسديد رسم تعادل الماجستير التطبيقي الخارجي (100,000 ل.س)', $profile->full_name, $aData['application_no'], 'fees_100k');
+                $this->createWhitePagePdf($application->id, $edMA->id, 16, 'إيصال تسديد رسم تعادل الماجستير التطبيقي الخارجي (10,000 ل.س)', $profile->full_name, $aData['application_no'], 'fees_10k');
             }
 
             // جواز السفر وبيان الحركة إلزاميان فقط عند عدم الإعفاء من الإقامة

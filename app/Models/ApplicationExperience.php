@@ -12,6 +12,10 @@ class ApplicationExperience extends Model
     protected $fillable = [
         'application_id',
         'education_id',
+        'university_id',
+        'faculty',
+        'department',
+        'general_specialization',
         'institution_name',
         'role_or_subject',
         'start_date',
@@ -20,7 +24,10 @@ class ApplicationExperience extends Model
         'notes',
     ];
 
+    protected $with = ['university'];
+
     protected $casts = [
+        'university_id' => 'integer',
         'start_date' => 'date',
         'end_date' => 'date',
         'duration_days' => 'integer',
@@ -34,6 +41,19 @@ class ApplicationExperience extends Model
     public function education()
     {
         return $this->belongsTo(Education::class, 'education_id');
+    }
+
+    public function university()
+    {
+        return $this->belongsTo(LookupUniversity::class, 'university_id');
+    }
+
+    public function getUniversityDisplayNameAttribute(): string
+    {
+        if ($this->university && !empty($this->university->name)) {
+            return $this->university->name;
+        }
+        return (string) ($this->institution_name ?? '');
     }
 
     /**

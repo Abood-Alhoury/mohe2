@@ -18,17 +18,18 @@ class ForeignDoctorateDraftsSeeder extends Seeder
 {
     public function run(): void
     {
-        // 1. تصفير النظام وحذف كافة الطلبات والمرشحين والمرفقات والقرارات السابقة
+        // 1. تصفير بيانات المعاملات والمرشحين والمرفقات السابقة مع الإبقاء على المستخدمين والكادر التدريسي والإعدادات
         $this->call(WipeSystemDataSeeder::class);
 
-        $syria  = LookupCountry::where('name', 'سوريا')->firstOrFail();
-        $turkey = LookupCountry::where('name', 'تركيا')->first() ?? LookupCountry::firstOrCreate(['name' => 'تركيا']);
-        $jordan = LookupCountry::where('name', 'الأردن')->first() ?? LookupCountry::firstOrCreate(['name' => 'الأردن']);
-        $egypt  = LookupCountry::where('name', 'مصر')->first() ?? LookupCountry::firstOrCreate(['name' => 'مصر']);
-        $lebanon= LookupCountry::where('name', 'لبنان')->first() ?? LookupCountry::firstOrCreate(['name' => 'لبنان']);
-        $france = LookupCountry::where('name', 'فرنسا')->first() ?? LookupCountry::firstOrCreate(['name' => 'فرنسا']);
+        $syria   = LookupCountry::where('name', 'سوريا')->firstOrFail();
+        $turkey  = LookupCountry::where('name', 'تركيا')->first() ?? LookupCountry::firstOrCreate(['name' => 'تركيا']);
+        $jordan  = LookupCountry::where('name', 'الأردن')->first() ?? LookupCountry::firstOrCreate(['name' => 'الأردن']);
+        $egypt   = LookupCountry::where('name', 'مصر')->first() ?? LookupCountry::firstOrCreate(['name' => 'مصر']);
+        $lebanon = LookupCountry::where('name', 'لبنان')->first() ?? LookupCountry::firstOrCreate(['name' => 'لبنان']);
+        $france  = LookupCountry::where('name', 'فرنسا')->first() ?? LookupCountry::firstOrCreate(['name' => 'فرنسا']);
+        $tunisia = LookupCountry::where('name', 'تونس')->first() ?? LookupCountry::firstOrCreate(['name' => 'تونس']);
 
-        $jazeeraUni = LookupUniversity::where('name', 'like', '%الجزيرة%')->firstOrFail();
+        $jazeeraUni  = LookupUniversity::where('name', 'like', '%الجزيرة%')->firstOrFail();
         $jazeeraUser = User::where('university_id', $jazeeraUni->id)->first();
 
         $damascusUni = LookupUniversity::firstOrCreate(['name' => 'جامعة دمشق'], ['country_id' => $syria->id]);
@@ -36,16 +37,17 @@ class ForeignDoctorateDraftsSeeder extends Seeder
         $latakiaUni  = LookupUniversity::where('name', 'like', '%اللاذقية%')->orWhere('name', 'like', '%تشرين%')->first()
             ?? LookupUniversity::firstOrCreate(['name' => 'جامعة اللاذقية'], ['country_id' => $syria->id]);
 
-        $cairoUni    = LookupUniversity::firstOrCreate(['name' => 'جامعة القاهرة'], ['country_id' => $egypt->id]);
-        $jordanUni   = LookupUniversity::firstOrCreate(['name' => 'الجامعة الأردنية'], ['country_id' => $jordan->id]);
-        $yarmoukUni  = LookupUniversity::firstOrCreate(['name' => 'جامعة اليرموك'], ['country_id' => $jordan->id]);
-        $beirutUni   = LookupUniversity::firstOrCreate(['name' => 'جامعة بيروت العربية'], ['country_id' => $lebanon->id]);
+        $cairoUni   = LookupUniversity::firstOrCreate(['name' => 'جامعة القاهرة'], ['country_id' => $egypt->id]);
+        $jordanUni  = LookupUniversity::firstOrCreate(['name' => 'الجامعة الأردنية'], ['country_id' => $jordan->id]);
+        $yarmoukUni = LookupUniversity::firstOrCreate(['name' => 'جامعة اليرموك'], ['country_id' => $jordan->id]);
+        $beirutUni  = LookupUniversity::firstOrCreate(['name' => 'جامعة بيروت العربية'], ['country_id' => $lebanon->id]);
         $sorbonneUni = LookupUniversity::firstOrCreate(['name' => 'جامعة السوربون (Paris-Sorbonne)'], ['country_id' => $france->id]);
+        $tunisManarUni = LookupUniversity::firstOrCreate(['name' => 'جامعة تونس المنار'], ['country_id' => $tunisia->id]);
 
         $samples = [
             // =========================================================================
-            // المسودة 1: ثانوية غير سورية (تركيا + قرار معادلة) + إجازة وماجستير سوريا (دمشق، بدون معادلة ماجستير)
-            // + دكتوراه من مصر (جامعة القاهرة - تخصص هندسي غير معفى من الإقامة) + 3 حركات إقامة + كامل المرفقات
+            // المسودة 1: دكتوراه غير سورية (تحتاج إقامة) — الهندسة الإنشائية (جامعة القاهرة - مصر)
+            // ثانوية غير سورية (تركيا + قرار معادلة) + إجازة وماجستير (دمشق) + 3 حركات إقامة + كامل المرفقات
             // =========================================================================
             [
                 'profile' => [
@@ -65,8 +67,8 @@ class ForeignDoctorateDraftsSeeder extends Seeder
                 ],
                 'application' => [
                     'application_no'       => 'PHD-EXT-2026-0001',
-                    'work_faculty'         => 'كلية الهندسة المعلوماتية',
-                    'work_department'      => 'قسم الهندسة الطبية الحيوية',
+                    'work_faculty'         => 'كلية الهندسة المدنية والمعمارية',
+                    'work_department'      => 'قسم الهندسة الإنشائية',
                     'new_uni_request_no'   => '701',
                     'new_uni_request_date' => '2026-11-10',
                     'study_system'         => 'أطروحة بحثية',
@@ -82,9 +84,9 @@ class ForeignDoctorateDraftsSeeder extends Seeder
                     'country_id'             => $syria->id,
                     'university_id'          => $damascusUni->id,
                     'university_other'       => null,
-                    'faculty'                => 'كلية الهندسة الميكانيكية والكهربائية',
-                    'department'             => 'قسم الهندسة الطبية',
-                    'general_specialization' => 'الهندسة الطبية',
+                    'faculty'                => 'كلية الهندسة المدنية',
+                    'department'             => 'قسم الهندسة الإنشائية',
+                    'general_specialization' => 'الهندسة المدنية',
                     'grant_date'             => '2012-08-20',
                     'rank'                   => 'ممتاز',
                 ],
@@ -92,10 +94,10 @@ class ForeignDoctorateDraftsSeeder extends Seeder
                     'country_id'             => $syria->id,
                     'university_id'          => $damascusUni->id,
                     'university_other'       => null,
-                    'faculty'                => 'كلية الهندسة الميكانيكية والكهربائية',
-                    'department'             => 'قسم الهندسة الطبية',
-                    'general_specialization' => 'الهندسة الطبية',
-                    'exact_specialization'   => 'معالجة الإشارات الطبية الحيوية',
+                    'faculty'                => 'كلية الهندسة المدنية',
+                    'department'             => 'قسم الهندسة الإنشائية',
+                    'general_specialization' => 'الهندسة المدنية',
+                    'exact_specialization'   => 'الهندسة الإنشائية',
                     'grant_date'             => '2016-09-12',
                     'rank'                   => 'جيد جداً',
                     'notes'                  => null,
@@ -105,15 +107,15 @@ class ForeignDoctorateDraftsSeeder extends Seeder
                     'university_id'          => $cairoUni->id,
                     'university_other'       => 'جامعة القاهرة',
                     'faculty'                => 'كلية الهندسة',
-                    'department'             => 'قسم الهندسة الحيوية الطبية والمنظومات',
-                    'general_specialization' => 'الهندسة الطبية',
-                    'exact_specialization'   => 'تصوير طبي وتشخيص ذكي',
+                    'department'             => 'قسم الهندسة الإنشائية',
+                    'general_specialization' => 'الهندسة المدنية',
+                    'exact_specialization'   => 'الهندسة الإنشائية',
                     'registration_date'      => '2018-10-01',
                     'defense_date'           => '2023-06-15',
                     'grant_date'             => '2023-07-20',
                     'rank'                   => 'شرف / امتياز',
                     'supervisor_name'        => 'أ.د. هشام عبد الفتاح الشاذلي',
-                    'thesis_title'           => 'تطوير خوارزميات تعلم عميق للكشف المبكر عن الأورام عبر التصوير بالرنين المغناطيسي',
+                    'thesis_title'           => 'تحليل وتطوير سلوك الجوائز البيتونية المسلحة بألياف الكربون تحت تأثير الأحمال الزلزالية المتكررة',
                     'study_language'         => 'الإنكليزية',
                 ],
                 'residences' => [
@@ -127,9 +129,8 @@ class ForeignDoctorateDraftsSeeder extends Seeder
             ],
 
             // =========================================================================
-            // المسودة 2: ثانوية سورية + إجازة غير سورية (الأردن - بدون قرار معادلة كما هو معتمد)
-            // + ماجستير غير سوري (اليرموك - مع معادلة ماجستير مفعلة + مرفق قرار المعادلة)
-            // + دكتوراه من لبنان (جامعة بيروت العربية - غير معفى من الإقامة) + حركتا إقامة
+            // المسودة 2: دكتوراه غير سورية (تحتاج إقامة) — كيمياء عضوية (جامعة بيروت العربية - لبنان)
+            // ثانوية سورية + إجازة وماجستير أردني (مع تفعيل معادلة الماجستير ومرفقها) + حركتا إقامة
             // =========================================================================
             [
                 'profile' => [
@@ -149,8 +150,8 @@ class ForeignDoctorateDraftsSeeder extends Seeder
                 ],
                 'application' => [
                     'application_no'       => 'PHD-EXT-2026-0002',
-                    'work_faculty'         => 'كلية الصيدلة',
-                    'work_department'      => 'قسم الكيمياء الصيدلانية والرقابة الدوائية',
+                    'work_faculty'         => 'كلية الصيدلة والعلوم التطبيقية',
+                    'work_department'      => 'قسم الكيمياء العضوية والتحليلية',
                     'new_uni_request_no'   => '702',
                     'new_uni_request_date' => '2026-11-12',
                     'study_system'         => 'مقررات وأطروحة',
@@ -166,9 +167,9 @@ class ForeignDoctorateDraftsSeeder extends Seeder
                     'country_id'             => $jordan->id,
                     'university_id'          => $jordanUni->id,
                     'university_other'       => 'الجامعة الأردنية',
-                    'faculty'                => 'كلية الصيدلة',
-                    'department'             => 'قسم العلوم الصيدلانية',
-                    'general_specialization' => 'الصيدلة',
+                    'faculty'                => 'كلية العلوم',
+                    'department'             => 'قسم الكيمياء',
+                    'general_specialization' => 'الكيمياء',
                     'grant_date'             => '2014-06-25',
                     'rank'                   => 'جيد جداً',
                 ],
@@ -178,8 +179,8 @@ class ForeignDoctorateDraftsSeeder extends Seeder
                     'university_other'       => 'جامعة اليرموك',
                     'faculty'                => 'كلية العلوم',
                     'department'             => 'قسم الكيمياء التطبيقية',
-                    'general_specialization' => 'الكيمياء الصيدلانية',
-                    'exact_specialization'   => 'التحليل الطيفي الدوائي',
+                    'general_specialization' => 'الكيمياء',
+                    'exact_specialization'   => 'كيمياء عضوية',
                     'grant_date'             => '2017-05-14',
                     'rank'                   => 'ممتاز',
                     'notes'                  => 'رقم قرار معادلة الماجستير: 412/م | تاريخ القرار: 2018-03-19',
@@ -188,16 +189,16 @@ class ForeignDoctorateDraftsSeeder extends Seeder
                     'country_id'             => $lebanon->id,
                     'university_id'          => $beirutUni->id,
                     'university_other'       => 'جامعة بيروت العربية',
-                    'faculty'                => 'كلية الصيدلة',
-                    'department'             => 'قسم الكيمياء الصيدلانية',
-                    'general_specialization' => 'الصيدلة',
-                    'exact_specialization'   => 'تصميم الأدوية الحاسوبي',
+                    'faculty'                => 'كلية العلوم',
+                    'department'             => 'قسم الكيمياء',
+                    'general_specialization' => 'الكيمياء',
+                    'exact_specialization'   => 'كيمياء عضوية',
                     'registration_date'      => '2019-10-15',
                     'defense_date'           => '2023-11-22',
                     'grant_date'             => '2024-02-05',
                     'rank'                   => 'ممتاز',
                     'supervisor_name'        => 'أ.د. عبد الرزاق قاسم الدندشي',
-                    'thesis_title'           => 'النمذجة الجزيئية وتقييم الفعالية الدوائية لمشتقات الكينولين الحديثة',
+                    'thesis_title'           => 'اصطناع وتوصيف مشتقات حلقية غير متجانسة جديدة ودراسة فعاليتها البيولوجية والدوائية',
                     'study_language'         => 'الإنكليزية',
                 ],
                 'residences' => [
@@ -206,12 +207,12 @@ class ForeignDoctorateDraftsSeeder extends Seeder
                 ],
                 'include_hs_decision' => false,
                 'include_ma_decision' => true,
-                'include_optional'    => false,
+                'include_optional'    => true,
             ],
 
             // =========================================================================
-            // المسودة 3: ثانوية + إجازة (حلب) + ماجستير (اللاذقية، بدون معادلة)
-            // + دكتوراه من فرنسا (السوربون - تخصص نظري معفى من شرط الإقامة is_residence_exempt = true)
+            // المسودة 3: دكتوراه نظرية لا تحتاج إقامة (is_residence_exempt = true) — الدراسات اللغوية / النحو والصرف
+            // ثانوية وإجازة (حلب) + ماجستير (اللاذقية) + دكتوراه من فرنسا (السوربون)
             // =========================================================================
             [
                 'profile' => [
@@ -232,7 +233,7 @@ class ForeignDoctorateDraftsSeeder extends Seeder
                 'application' => [
                     'application_no'       => 'PHD-EXT-2026-0003',
                     'work_faculty'         => 'كلية الآداب والعلوم الإنسانية',
-                    'work_department'      => 'قسم اللغة الفرنسية وآدابها',
+                    'work_department'      => 'قسم اللغة العربية والدراسات اللغوية',
                     'new_uni_request_no'   => '703',
                     'new_uni_request_date' => '2026-11-15',
                     'study_system'         => 'أطروحة بحثية',
@@ -249,8 +250,8 @@ class ForeignDoctorateDraftsSeeder extends Seeder
                     'university_id'          => $aleppoUni->id,
                     'university_other'       => null,
                     'faculty'                => 'كلية الآداب والعلوم الإنسانية',
-                    'department'             => 'قسم اللغة الفرنسية',
-                    'general_specialization' => 'الأدب الفرنسي',
+                    'department'             => 'قسم اللغة العربية',
+                    'general_specialization' => 'اللغة العربية وآدابها',
                     'grant_date'             => '2009-07-18',
                     'rank'                   => 'جيد جداً',
                 ],
@@ -259,9 +260,9 @@ class ForeignDoctorateDraftsSeeder extends Seeder
                     'university_id'          => $latakiaUni->id,
                     'university_other'       => null,
                     'faculty'                => 'كلية الآداب والعلوم الإنسانية',
-                    'department'             => 'قسم الأدب المقارن',
-                    'general_specialization' => 'اللسانيات والأدب المقارن',
-                    'exact_specialization'   => 'النقد الأدبي الحديث',
+                    'department'             => 'قسم اللغة العربية',
+                    'general_specialization' => 'الدراسات اللغوية',
+                    'exact_specialization'   => 'النحو والصرف',
                     'grant_date'             => '2014-10-20',
                     'rank'                   => 'ممتاز',
                     'notes'                  => null,
@@ -271,21 +272,100 @@ class ForeignDoctorateDraftsSeeder extends Seeder
                     'university_id'          => $sorbonneUni->id,
                     'university_other'       => 'جامعة السوربون (Paris-Sorbonne)',
                     'faculty'                => 'كلية الآداب واللغات',
-                    'department'             => 'قسم الأدب المقارن',
-                    'general_specialization' => 'الأدب الفرنسي والمقارن',
-                    'exact_specialization'   => 'دراسات سردية ومعرفية',
+                    'department'             => 'قسم اللسانيات والدراسات اللغوية',
+                    'general_specialization' => 'الدراسات اللغوية',
+                    'exact_specialization'   => 'النحو والصرف',
                     'registration_date'      => '2018-11-01',
                     'defense_date'           => '2023-12-08',
                     'grant_date'             => '2024-01-18',
                     'rank'                   => 'شرف / امتياز',
                     'supervisor_name'        => 'أ.د. جان لوك مارتان',
-                    'thesis_title'           => 'تحولات الخطاب السردي في الرواية المتوسطية المعاصرة — دراسة مقارنة',
+                    'thesis_title'           => 'البنية التركيبية والدلالية للجملة العربية المعاصرة في ضوء اللسانيات التوليدية',
                     'study_language'         => 'الفرنسية',
                 ],
                 'residences'          => [],
                 'include_hs_decision' => false,
                 'include_ma_decision' => false,
-                'include_optional'    => false,
+                'include_optional'    => true,
+            ],
+
+            // =========================================================================
+            // المسودة 4: دكتوراه نظرية لا تحتاج إقامة (is_residence_exempt = true) — المناهج وطرائق التدريس
+            // ثانوية وإجازة وماجستير (دمشق) + دكتوراه من تونس (جامعة تونس المنار)
+            // =========================================================================
+            [
+                'profile' => [
+                    'full_name'      => 'نغم فواز الحموي',
+                    'father_name'    => 'فواز',
+                    'mother_name'    => 'هند الشامي',
+                    'national_id'    => '05020066318',
+                    'nationality_id' => $syria->id,
+                    'dob'            => '1992-03-10',
+                    'job_title'      => 'مرشح تعادل دكتوراه خارجية',
+                    'gender'         => 'أنثى',
+                    'email'          => 'nagham.hamawi@aljazeera.edu.sy',
+                    'mobile'         => '0966223344',
+                    'phone'          => '0114455667',
+                    'address'        => 'حمص - الحمراء - شارع الملعب - بناء 11',
+                    'is_syrian'      => true,
+                ],
+                'application' => [
+                    'application_no'       => 'PHD-EXT-2026-0004',
+                    'work_faculty'         => 'كلية العلوم التربوية',
+                    'work_department'      => 'قسم المناهج وطرائق التدريس',
+                    'new_uni_request_no'   => '704',
+                    'new_uni_request_date' => '2026-11-18',
+                    'study_system'         => 'أطروحة بحثية',
+                    'is_residence_exempt'  => true,
+                ],
+                'hs' => [
+                    'country_id' => $syria->id,
+                    'type'       => 'أدبي',
+                    'grant_date' => '2010',
+                    'notes'      => null,
+                ],
+                'ba' => [
+                    'country_id'             => $syria->id,
+                    'university_id'          => $damascusUni->id,
+                    'university_other'       => null,
+                    'faculty'                => 'كلية التربية',
+                    'department'             => 'قسم المناهج وطرائق التدريس',
+                    'general_specialization' => 'العلوم التربوية',
+                    'grant_date'             => '2014-07-10',
+                    'rank'                   => 'جيد جداً',
+                ],
+                'ma' => [
+                    'country_id'             => $syria->id,
+                    'university_id'          => $damascusUni->id,
+                    'university_other'       => null,
+                    'faculty'                => 'كلية التربية',
+                    'department'             => 'قسم المناهج وطرائق التدريس',
+                    'general_specialization' => 'العلوم التربوية',
+                    'exact_specialization'   => 'المناهج وطرائق التدريس',
+                    'grant_date'             => '2017-10-05',
+                    'rank'                   => 'ممتاز',
+                    'notes'                  => null,
+                ],
+                'phd' => [
+                    'country_id'             => $tunisia->id,
+                    'university_id'          => $tunisManarUni->id,
+                    'university_other'       => 'جامعة تونس المنار',
+                    'faculty'                => 'كلية العلوم الإنسانية والاجتماعية',
+                    'department'             => 'قسم علوم التربية',
+                    'general_specialization' => 'العلوم التربوية',
+                    'exact_specialization'   => 'المناهج وطرائق التدريس',
+                    'registration_date'      => '2019-10-01',
+                    'defense_date'           => '2024-03-14',
+                    'grant_date'             => '2024-04-20',
+                    'rank'                   => 'ممتاز',
+                    'supervisor_name'        => 'أ.د. المنصف بن سالم التونسي',
+                    'thesis_title'           => 'أثر استراتيجيات التعلم النشط والمدمج في تنمية مهارات التفكير الناقد لدى طلبة التعليم العالي',
+                    'study_language'         => 'العربية',
+                ],
+                'residences'          => [],
+                'include_hs_decision' => false,
+                'include_ma_decision' => false,
+                'include_optional'    => true,
             ],
         ];
 
@@ -309,6 +389,8 @@ class ForeignDoctorateDraftsSeeder extends Seeder
 
             $appNo = $app->application_no;
             $candName = $profile->full_name;
+            $thesisTitle = $sample['phd']['thesis_title'];
+            $specLabel = $sample['phd']['exact_specialization'];
 
             // 1. الثانوية (Level 4)
             $hsEd = Education::create([
@@ -321,7 +403,7 @@ class ForeignDoctorateDraftsSeeder extends Seeder
                 'notes'                  => $sample['hs']['notes'],
             ]);
 
-            // 2. الإجازة الجامعية (Level 1 - بدون قرار معادلة نهائياً)
+            // 2. الإجازة الجامعية (Level 1)
             $baEd = Education::create([
                 'application_id'         => $app->id,
                 'education_level_id'     => 1,
@@ -336,7 +418,7 @@ class ForeignDoctorateDraftsSeeder extends Seeder
                 'notes'                  => null,
             ]);
 
-            // 3. الماجستير (Level 2 - تاريخ الحصول على الدرجة فقط + قرار معادلة اختياري)
+            // 3. الماجستير (Level 2)
             $maEd = Education::create([
                 'application_id'         => $app->id,
                 'education_level_id'     => 2,
@@ -391,45 +473,35 @@ class ForeignDoctorateDraftsSeeder extends Seeder
                 }
             }
 
-            // 6. إنشاء ملفات PDF بيضاء مكتملة بالملاحظات المتوافقة مع المتحكم والواجهة
-            // 1- صورة عن الهوية الشخصية / إثبات الشخصية (لاحظ خلو الملاحظة من كلمة "جواز" لمنع التداخل مع 14)
-            $this->createBlankPdfAttachment($app->id, $phdEd->id, 13, 'صورة عن الهوية الشخصية / إثبات الشخصية', $candName, $appNo, 'nid');
-            // 2- شهادة البكالوريا
-            $this->createBlankPdfAttachment($app->id, $hsEd->id, 1, 'نسخة مصدقة عن شهادة البكالوريا', $candName, $appNo, 'hs');
-            // 3- قرار معادلة البكالوريا (عندما تكون غير سورية)
+            // 6. إنشاء ملفات PDF بيضاء نظيفة مكتوب عليها نوع كل مرفق ومطابقة لقواعد المعالج والترشيح العلمي
+            $this->createBlankPdfAttachment($app->id, $phdEd->id, 13, 'صورة عن الهوية الشخصية / إثبات الشخصية', $candName, $appNo, 'nid', $thesisTitle, $specLabel);
+            $this->createBlankPdfAttachment($app->id, $hsEd->id, 1, 'نسخة مصدقة عن شهادة البكالوريا', $candName, $appNo, 'hs', $thesisTitle, $specLabel);
             if ($sample['include_hs_decision']) {
-                $this->createBlankPdfAttachment($app->id, $hsEd->id, 2, 'قرار معادلة درجة البكالوريا من وزارة التربية', $candName, $appNo, 'hsdec');
+                $this->createBlankPdfAttachment($app->id, $hsEd->id, 2, 'قرار معادلة درجة البكالوريا من وزارة التربية', $candName, $appNo, 'hsdec', $thesisTitle, $specLabel);
             }
-            // 4- الإجازة الجامعية مصدقة أصولاً
-            $this->createBlankPdfAttachment($app->id, $baEd->id, 3, 'الإجازة الجامعية مصدقة أصولاً', $candName, $appNo, 'ba');
-            // 5- شهادة الماجستير مصدقة أصولاً
-            $this->createBlankPdfAttachment($app->id, $maEd->id, 6, 'شهادة الماجستير مصدقة أصولاً', $candName, $appNo, 'ma');
-            // شرطي: قرار معادلة شهادة الماجستير
+            $this->createBlankPdfAttachment($app->id, $baEd->id, 3, 'الإجازة الجامعية مصدقة أصولاً', $candName, $appNo, 'ba', $thesisTitle, $specLabel);
+            $this->createBlankPdfAttachment($app->id, $maEd->id, 6, 'شهادة الماجستير مصدقة أصولاً', $candName, $appNo, 'ma', $thesisTitle, $specLabel);
             if ($sample['include_ma_decision']) {
-                $this->createBlankPdfAttachment($app->id, $maEd->id, 9, 'قرار معادلة شهادة الماجستير', $candName, $appNo, 'madec');
+                $this->createBlankPdfAttachment($app->id, $maEd->id, 9, 'قرار معادلة شهادة الماجستير', $candName, $appNo, 'madec', $thesisTitle, $specLabel);
             }
-            // 6- شهادة الدكتوراه مصدقة ومترجمة أصولاً
-            $this->createBlankPdfAttachment($app->id, $phdEd->id, 10, 'شهادة الدكتوراه مصدقة ومترجمة أصولاً', $candName, $appNo, 'phd');
-            // 7- قرارات التسجيل والمناقشة والمنح للدكتوراه
-            $this->createBlankPdfAttachment($app->id, $phdEd->id, 11, 'قرارات التسجيل والمناقشة والمنح لدرجة الدكتوراه', $candName, $appNo, 'council');
-            // 8- السيرة الذاتية
-            $this->createBlankPdfAttachment($app->id, $phdEd->id, 14, 'السيرة الذاتية للمرشح', $candName, $appNo, 'cv');
-            // 9- إيصال الدفع 125 ألف
-            $this->createBlankPdfAttachment($app->id, $phdEd->id, 17, 'إيصال الدفع 125 ألف (رسم تعادل الدكتوراه 125,000 ل.س)', $candName, $appNo, 'fees');
+            $this->createBlankPdfAttachment($app->id, $phdEd->id, 10, 'شهادة الدكتوراه مصدقة ومترجمة أصولاً', $candName, $appNo, 'phd', $thesisTitle, $specLabel);
+            $this->createBlankPdfAttachment($app->id, $phdEd->id, 11, 'قرارات التسجيل والمناقشة والمنح لدرجة الدكتوراه', $candName, $appNo, 'council', $thesisTitle, $specLabel);
+            $this->createBlankPdfAttachment($app->id, $phdEd->id, 14, 'السيرة الذاتية للمرشح', $candName, $appNo, 'cv', $thesisTitle, $specLabel);
+            $this->createBlankPdfAttachment($app->id, $phdEd->id, 17, 'إيصال تسديد رسم تعادل الدكتوراه (20,000 ل.س)', $candName, $appNo, 'fees', $thesisTitle, $specLabel);
 
-            // 14 و 15: جواز السفر وحركة الهجرة والجوازات (إجباريان عند عدم الإعفاء)
             if (!$sample['application']['is_residence_exempt']) {
-                $this->createBlankPdfAttachment($app->id, $phdEd->id, 13, 'صورة جواز السفر مع صفحات الأختام والإقامة', $candName, $appNo, 'passport');
-                $this->createBlankPdfAttachment($app->id, $phdEd->id, 24, 'وثيقة حركة الهجرة والجوازات', $candName, $appNo, 'immigration');
+                $this->createBlankPdfAttachment($app->id, $phdEd->id, 13, 'صورة جواز السفر مع صفحات الأختام والإقامة', $candName, $appNo, 'passport', $thesisTitle, $specLabel);
+                $this->createBlankPdfAttachment($app->id, $phdEd->id, 24, 'وثيقة حركة الهجرة والجوازات', $candName, $appNo, 'immigration', $thesisTitle, $specLabel);
             }
 
-            // المرفقات الاختيارية (10، 11، 12، 13، 16) للمسودة الأولى لسهولة الاختبار الكامل
             if ($sample['include_optional']) {
-                $this->createBlankPdfAttachment($app->id, $phdEd->id, 22, 'إيصال المكتبة الوطنية', $candName, $appNo, 'lib');
-                $this->createBlankPdfAttachment($app->id, $phdEd->id, 5, 'كشف علامات الدكتوراه', $candName, $appNo, 'transcript');
-                $this->createBlankPdfAttachment($app->id, $phdEd->id, 19, 'شهادة قيادة الحاسوب (ICDL)', $candName, $appNo, 'icdl');
-                $this->createBlankPdfAttachment($app->id, $phdEd->id, 18, 'شهادة اللغة الإنكليزية', $candName, $appNo, 'eng');
-                $this->createBlankPdfAttachment($app->id, $phdEd->id, 23, 'مرفقات ووثائق أخرى', $candName, $appNo, 'other');
+                $this->createBlankPdfAttachment($app->id, $phdEd->id, 22, 'إيصال المكتبة الوطنية', $candName, $appNo, 'lib', $thesisTitle, $specLabel);
+                $this->createBlankPdfAttachment($app->id, $phdEd->id, 5, 'كشف علامات الدكتوراه', $candName, $appNo, 'transcript', $thesisTitle, $specLabel);
+                $this->createBlankPdfAttachment($app->id, $phdEd->id, 19, 'شهادة قيادة الحاسوب (ICDL)', $candName, $appNo, 'icdl', $thesisTitle, $specLabel);
+                $this->createBlankPdfAttachment($app->id, $phdEd->id, 18, 'شهادة اللغة الإنكليزية', $candName, $appNo, 'eng', $thesisTitle, $specLabel);
+                $this->createBlankPdfAttachment($app->id, $phdEd->id, 23, 'مرفقات ووثائق أخرى', $candName, $appNo, 'other', $thesisTitle, $specLabel);
+                // ملخص أطروحة الدكتوراه للاستخدام المباشر في مرحلة الإنتاج العلمي والترشيح الذكي
+                $this->createBlankPdfAttachment($app->id, $phdEd->id, 12, 'ملخص أطروحة الدكتوراه باللغة العربية', $candName, $appNo, 'abstract', $thesisTitle, $specLabel);
             }
         }
     }
@@ -441,7 +513,9 @@ class ForeignDoctorateDraftsSeeder extends Seeder
         string $docTitle,
         string $candidateName,
         string $appNo,
-        string $keyTag
+        string $keyTag,
+        string $thesisTitle = '',
+        string $specLabel = ''
     ): EducationAttachment {
         $dir = storage_path('app/public/attachments/' . $appId);
         if (!is_dir($dir)) {
@@ -455,6 +529,13 @@ class ForeignDoctorateDraftsSeeder extends Seeder
         $fontRegular = str_replace('\\', '/', public_path('fonts/segoeui.ttf'));
         $fontBold    = str_replace('\\', '/', public_path('fonts/segoeuib.ttf'));
 
+        $extraLines = '';
+        if ($keyTag === 'abstract' && $thesisTitle !== '') {
+            $extraLines = '<div class="meta" style="margin-top:18px;font-weight:bold;">عنوان الأطروحة: ' . htmlspecialchars($thesisTitle, ENT_QUOTES, 'UTF-8') . '</div>'
+                . '<div class="meta">الاختصاص العلمي الدقيق: ' . htmlspecialchars($specLabel, ENT_QUOTES, 'UTF-8') . '</div>'
+                . '<div class="meta" style="margin-top:12px;color:#4b5563;">تتناول هذه الأطروحة دراسة علمية منهجية وتحليلية متكاملة في اختصاص ' . htmlspecialchars($specLabel, ENT_QUOTES, 'UTF-8') . ' وفق المعايير الأكاديمية المعتمدة لدرجة الدكتوراه.</div>';
+        }
+
         $html = '<!DOCTYPE html>
 <html lang="ar">
 <head>
@@ -465,23 +546,24 @@ class ForeignDoctorateDraftsSeeder extends Seeder
     @font-face { font-family: "Segoe UI"; font-weight: bold; src: url("' . $fontBold . '") format("truetype"); }
     * { font-family: "Segoe UI", "DejaVu Sans", sans-serif; box-sizing: border-box; }
     body { background-color: #ffffff; color: #111827; margin: 0; padding: 40px 25px; text-align: center; }
-    .page-frame { border: 1px solid #d1d5db; padding: 55px 20px; margin: 40px auto; background-color: #ffffff; }
+    .page-frame { border: 1px solid #d1d5db; padding: 50px 24px; margin: 30px auto; background-color: #ffffff; }
     .doc-label { font-size: 13px; color: #6b7280; margin-bottom: 18px; }
-    .doc-title { font-size: 16.5px; font-weight: bold; color: #1a2a44; margin: 20px 0 35px 0; line-height: 1.6; }
-    .divider { width: 180px; height: 2px; background-color: #c5a059; margin: 0 auto 30px auto; }
-    .meta { font-size: 15px; color: #374151; margin: 10px 0; line-height: 1.6; }
-    .footer-note { margin-top: 50px; font-size: 12px; color: #9ca3af; }
+    .doc-title { font-size: 17px; font-weight: bold; color: #1a2a44; margin: 18px 0 30px 0; line-height: 1.6; }
+    .divider { width: 180px; height: 2px; background-color: #c5a059; margin: 0 auto 28px auto; }
+    .meta { font-size: 14.5px; color: #374151; margin: 10px 0; line-height: 1.65; }
+    .footer-note { margin-top: 44px; font-size: 12px; color: #9ca3af; }
 </style>
 </head>
 <body>
     <div class="page-frame">
-        <div class="doc-label">وثيقة مرفقة للاختبار - معاملة تعادل دكتوراه خارجية</div>
+        <div class="doc-label">وثيقة مرفقة للاختبار — معاملة تعادل دكتوراه غير سورية (خارجية)</div>
         <div class="doc-title">' . htmlspecialchars($docTitle, ENT_QUOTES, 'UTF-8') . '</div>
         <div class="divider"></div>
         <div class="meta">اسم المرشح: ' . htmlspecialchars($candidateName, ENT_QUOTES, 'UTF-8') . '</div>
         <div class="meta">الجامعة الطالبة: جامعة الجزيرة الخاصة</div>
-        <div class="meta">رقم المعاملة: ' . htmlspecialchars($appNo, ENT_QUOTES, 'UTF-8') . '</div>
-        <div class="footer-note">صفحة تجريبية بيضاء صالحة للمعاينة والدمج الإلكتروني</div>
+        <div class="meta">رقم المعاملة: ' . htmlspecialchars($appNo, ENT_QUOTES, 'UTF-8') . '</div>'
+        . $extraLines . '
+        <div class="footer-note">ورقة بيضاء مخصصة للاختبار والدمج والترشيح الإلكتروني</div>
     </div>
 </body>
 </html>';

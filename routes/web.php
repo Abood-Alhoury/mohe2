@@ -13,24 +13,26 @@ use App\Http\Controllers\Admin\ReportsController;
 use App\Http\Controllers\Admin\PdfReportController;
 use App\Http\Controllers\Admin\DecisionsController;
 use App\Http\Controllers\Admin\ArchiveController;
+use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\GeneratedDecisionController;
 use App\Http\Controllers\Admin\InterviewsController;
 use App\Http\Controllers\Admin\ScientificProductionController;
 use App\Http\Controllers\Admin\FacultyMemberController;
 use App\Http\Controllers\Admin\FacultyImportController;
 use App\Http\Controllers\Admin\ScientificProductionRewardsController;
+use App\Http\Controllers\Admin\UniversitiesController;
 use App\Http\Controllers\University\DashboardController as UniDashboardController;
 use App\Http\Controllers\University\ApplicationWizardController;
+use App\Http\Controllers\University\EligibilityPortalController;
+use App\Http\Controllers\University\UpgradeApplicationController;
+use App\Http\Controllers\University\OnboardingProfileController;
 
-// 1. Redirect Root based on authentication
-Route::get('/', function () {
+// 1. Root URL always requires fresh authentication (no silent auto-login on 127.0.0.1:8000)
+Route::get('/', function (\Illuminate\Http\Request $request) {
     if (Auth::check()) {
-        $user = Auth::user();
-        if ($user->role && $user->role->name === 'admin') {
-            return redirect()->route('admin.dashboard');
-        } elseif ($user->role && $user->role->name === 'university') {
-            return redirect()->route('university.dashboard');
-        }
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
     }
     return redirect()->route('login');
 });
@@ -48,8 +50,12 @@ Route::prefix('admin')->middleware(['auth', 'role:admin'])->group(function () {
     // Settings
     Route::get('/settings', [SettingsController::class, 'index'])->name('admin.settings');
     Route::post('/settings/theme', [SettingsController::class, 'updateTheme'])->name('admin.settings.update_theme');
+    Route::post('/settings/gemini-key', [SettingsController::class, 'updateGeminiKey'])->name('admin.settings.update_gemini_key');
     Route::post('/settings/officials-decisions', [SettingsController::class, 'updateOfficialsAndDecisions'])->name('admin.settings.update_officials');
+    Route::post('/settings/transactions/{track}', [SettingsController::class, 'updateTransactionConfig'])->name('admin.settings.transactions.update');
+    Route::post('/settings/transactions/{track}/reset', [SettingsController::class, 'resetTransactionConfig'])->name('admin.settings.transactions.reset');
     Route::post('/settings/admin', [SettingsController::class, 'storeAdmin'])->name('admin.settings.store_admin');
+    Route::patch('/settings/staff/{id}/toggle-active', [SettingsController::class, 'toggleStaffActive'])->name('admin.settings.toggle_staff_active');
     Route::post('/settings/university', [SettingsController::class, 'storeUniversity'])->name('admin.settings.store_university');
     Route::post('/settings/uni-account', [SettingsController::class, 'storeUniAccount'])->name('admin.settings.store_uni_account');
     Route::patch('/settings/uni-status/{id}', [SettingsController::class, 'updateUniStatus'])->name('admin.settings.update_uni_status');
@@ -61,20 +67,114 @@ Route::prefix('admin')->middleware(['auth', 'role:admin'])->group(function () {
     Route::delete('/settings/country/{id}', [SettingsController::class, 'deleteCountry'])->name('admin.settings.delete_country');
     Route::delete('/settings/level/{id}', [SettingsController::class, 'deleteEducationLevel'])->name('admin.settings.delete_level');
 
+    // Audit Logs & Accountability Registry (سجل العمليات والرقابة الإدارية — لمدير النظام فقط)
+    Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('admin.audit_logs.index');
+    Route::get('/audit-logs/export-csv', [AuditLogController::class, 'exportCsv'])->name('admin.audit_logs.export_csv');
+    Route::post('/audit-logs/run-cleanup', [AuditLogController::class, 'runCleanup'])->name('admin.audit_logs.run_cleanup');
+    Route::get('/audit-logs/archives/{filename}', [AuditLogController::class, 'downloadArchive'])
+        ->where('filename', '[A-Za-z0-9_\-\.]+\.csv')
+        ->name('admin.audit_logs.download_archive');
+
+    // University Accounts & Delegates Management (/admin/universities)
+    Route::get('/universities', [UniversitiesController::class, 'index'])->name('admin.universities.index');
+    Route::get('/universities/search-json', [UniversitiesController::class, 'searchJson'])->name('admin.universities.search_json');
+    Route::post('/universities', [UniversitiesController::class, 'store'])->name('admin.universities.store');
+    Route::put('/universities/{id}', [UniversitiesController::class, 'update'])->name('admin.universities.update');
+    Route::post('/universities/{id}/reset-password', [UniversitiesController::class, 'resetPassword'])->name('admin.universities.reset_password');
+    Route::patch('/universities/{id}/toggle-active', [UniversitiesController::class, 'toggleActive'])->name('admin.universities.toggle_active');
+
     // Equivalence Applications & Messages Center
     Route::get('/applications', [ApplicationsController::class, 'index'])->name('admin.applications.index');
     Route::patch('/applications/{id}/status', [ApplicationsController::class, 'updateStatus'])->name('admin.applications.update_status');
     Route::post('/applications/{id}/message', [ApplicationsController::class, 'sendMessage'])->name('admin.applications.send_message');
+    Route::delete('/applications/{id}', [ApplicationsController::class, 'destroy'])->name('admin.applications.destroy');
     Route::get('/messages', [ApplicationsController::class, 'messagesLog'])->name('admin.messages.index');
     Route::get('/applications/{id}/edit', [EditApplicationController::class, 'edit'])->name('admin.applications.edit');
     Route::post('/applications/{id}/wizard-update', [EditApplicationController::class, 'updateWizard'])->name('admin.applications.wizard_update');
     Route::patch('/applications/{id}/candidate', [EditApplicationController::class, 'updateCandidate'])->name('admin.applications.update_candidate');
     Route::patch('/applications/{id}/education', [EditApplicationController::class, 'updateEducation'])->name('admin.applications.update_education');
     Route::patch('/applications/{id}/details', [EditApplicationController::class, 'updateApplicationDetails'])->name('admin.applications.update_details');
-Route::get('/admin/attachments/{id}/view/{filename?}', [\App\Http\Controllers\Admin\EditApplicationController::class, 'viewAttachment'])->name('admin.attachments.view');
     // General Committee Topics
     Route::get('/committee', [CommitteeController::class, 'index'])->name('admin.committee.index');
     Route::patch('/committee/{id}', [CommitteeController::class, 'decide'])->name('admin.committee.decide');
+
+    // Advanced Search (Redirected to applications index)
+    Route::get('/search', function() {
+        return redirect()->route('admin.applications.index');
+    })->name('admin.search.index');
+
+    // Reports & Statistics
+    Route::get('/reports', [ReportsController::class, 'index'])->name('admin.reports.index');
+    Route::get('/reports/export-pdf', [ReportsController::class, 'exportPdf'])->name('admin.reports.pdf');
+    Route::get('/reports/export-excel', [ReportsController::class, 'exportExcel'])->name('admin.reports.excel');
+    Route::get('/reports/{id}/consolidated', [PdfReportController::class, 'consolidatedView'])->name('admin.reports.consolidated');
+    Route::get('/reports/{id}/consolidated-pdf', [PdfReportController::class, 'downloadConsolidatedPdf'])->name('admin.reports.download_consolidated_pdf');
+
+    // 1. Group 1: Applied Master Equivalence Decisions (ماجستير تطبيقي داخلي + خارجي - ورقة وحيدة)
+    Route::get('/applied-decisions', [DecisionsController::class, 'appliedIndex'])->name('admin.applied_decisions.index');
+    Route::post('/applied-decisions', [DecisionsController::class, 'appliedStore'])->name('admin.applied_decisions.store');
+
+    // 2. Group 2: Theoretical Master Equivalence Decisions (ماجستير نظري داخلي - ورقتان)
+    Route::get('/decisions', [DecisionsController::class, 'index'])->name('admin.decisions.index');
+    Route::post('/decisions', [DecisionsController::class, 'store'])->name('admin.decisions.store');
+    Route::get('/theoretical-decisions', [DecisionsController::class, 'theoreticalIndex'])->name('admin.theoretical_decisions.index');
+    Route::post('/theoretical-decisions', [DecisionsController::class, 'theoreticalStore'])->name('admin.theoretical_decisions.store');
+
+    // 3. Group 3: Faculty Teaching Permission Decisions (سماح بالتدريس لأعضاء الجامعات الحكومية - ورقة وحيدة)
+    Route::get('/faculty-decisions', [DecisionsController::class, 'facultyIndex'])->name('admin.faculty_decisions.index');
+    Route::post('/faculty-decisions', [DecisionsController::class, 'facultyStore'])->name('admin.faculty_decisions.store');
+
+    // 4. Group 4: Doctorate Equivalence Decisions (دكتوراه سورية + خارجية - ورقتان)
+    Route::get('/doctorate-decisions', [DecisionsController::class, 'doctorateIndex'])->name('admin.doctorate_decisions.index');
+    Route::post('/doctorate-decisions', [DecisionsController::class, 'doctorateStore'])->name('admin.doctorate_decisions.store');
+
+    // 5. Group 5: Rejection Decisions / Letters (قرارات وكتب عدم الموافقة المسببة - ورقة وحيدة)
+    Route::get('/rejected-decisions', [DecisionsController::class, 'rejectedIndex'])->name('admin.rejected_decisions.index');
+    Route::post('/rejected-decisions', [DecisionsController::class, 'rejectedStore'])->name('admin.rejected_decisions.store');
+
+    // Legacy Route Aliases with clean redirection to prevent 404
+    Route::get('/foreign-master-applied-decisions', function () {
+        return redirect()->route('admin.applied_decisions.index');
+    })->name('admin.foreign_master_applied_decisions.index');
+    Route::post('/foreign-master-applied-decisions', [DecisionsController::class, 'appliedStore'])->name('admin.foreign_master_applied_decisions.store');
+
+    Route::get('/foreign-doctorate-decisions', function () {
+        return redirect()->route('admin.doctorate_decisions.index');
+    })->name('admin.foreign_doctorate_decisions.index');
+    Route::post('/foreign-doctorate-decisions', [DecisionsController::class, 'doctorateStore'])->name('admin.foreign_doctorate_decisions.store');
+
+    Route::get('/foreign-master-decisions', function () {
+        return redirect()->route('admin.applied_decisions.index');
+    })->name('admin.foreign_master_decisions.index');
+    Route::post('/foreign-master-decisions', [DecisionsController::class, 'appliedStore'])->name('admin.foreign_master_decisions.store');
+
+    // Central Archive & Academic Decisions Registry (الأرشيف المركزي وسجل القرارات الأكاديمية)
+    Route::get('/archive', [ArchiveController::class, 'index'])->name('admin.archive.index');
+    Route::get('/archive/export-excel', [ArchiveController::class, 'exportExcel'])->name('admin.archive.export_excel');
+
+    // Decision Attachment Viewer & Bundle Downloader & Excel Export
+    Route::get('/decisions/export-excel', [DecisionsController::class, 'exportExcel'])->name('admin.decisions.export_excel');
+    Route::get('/decisions/view-attachment/{id}/{type}', [DecisionsController::class, 'viewAttachment'])->name('admin.decisions.view-file');
+    Route::get('/decisions/download-bundle/{id}', [DecisionsController::class, 'downloadBundle'])->name('admin.decisions.download-bundle');
+
+    // Interviews Management & Scheduling ('بانتظار المقابلة')
+    Route::get('/interviews', [InterviewsController::class, 'index'])->name('admin.interviews.index');
+    Route::get('/interviews/report', [InterviewsController::class, 'report'])->name('admin.interviews.report');
+    Route::match(['post', 'patch'], '/interviews/batch-schedule', [InterviewsController::class, 'batchSchedule'])->name('admin.interviews.batch_schedule');
+    Route::match(['post', 'patch'], '/interviews/{id}/outcome', [InterviewsController::class, 'decideOutcome'])->name('admin.interviews.decide_outcome');
+
+    // Official Decision Adoption (Admin only)
+    Route::post('/reports/{id}/adopt-generated-decision', [GeneratedDecisionController::class, 'adopt'])->name('admin.reports.adopt_generated_decision');
+});
+
+// 3B. Scientific Production Area (Accessible by Full Admin AND Scientific Production Officer ONLY)
+Route::prefix('admin')->middleware(['auth', 'role:admin,scientific_production'])->group(function () {
+    // Viewing thesis/application attachments & candidate Mozhakkara for scientific evaluation
+    Route::get('/admin/attachments/{id}/view/{filename?}', [\App\Http\Controllers\Admin\EditApplicationController::class, 'viewAttachment'])->name('admin.attachments.view');
+    Route::get('/reports/{id}/mozhakkara', [PdfReportController::class, 'show'])->name('admin.reports.show');
+    Route::get('/reports/{id}/pdf', [PdfReportController::class, 'downloadPdf'])->name('admin.reports.download_pdf');
+    Route::get('/reports/{id}/generate-decision', [GeneratedDecisionController::class, 'show'])->name('admin.reports.generate_decision');
+    Route::match(['get', 'post'], '/reports/{id}/download-generated-decision-pdf', [GeneratedDecisionController::class, 'downloadPdf'])->name('admin.reports.download_generated_decision_pdf');
 
     // Scientific Production Management ('بانتظار لجنة إنتاج علمي')
     Route::get('/scientific-production', [ScientificProductionController::class, 'index'])->name('admin.scientific_production.index');
@@ -122,89 +222,23 @@ Route::get('/admin/attachments/{id}/view/{filename?}', [\App\Http\Controllers\Ad
     Route::get('/scientific-production/rewards/export-csv', [ScientificProductionRewardsController::class, 'exportCsv'])->name('admin.scientific_production.rewards.export_csv');
     Route::get('/scientific-production/rewards/export-details-csv', [ScientificProductionRewardsController::class, 'exportDetailsCsv'])->name('admin.scientific_production.rewards.export_details_csv');
     Route::post('/scientific-production/settings', [ScientificProductionRewardsController::class, 'updateSettings'])->name('admin.scientific_production.settings.update');
-
-    // Advanced Search (Redirected to applications index)
-    Route::get('/search', function() {
-        return redirect()->route('admin.applications.index');
-    })->name('admin.search.index');
-
-    // Reports & Statistics
-    Route::get('/reports', [ReportsController::class, 'index'])->name('admin.reports.index');
-    Route::get('/reports/export-pdf', [ReportsController::class, 'exportPdf'])->name('admin.reports.pdf');
-    Route::get('/reports/export-excel', [ReportsController::class, 'exportExcel'])->name('admin.reports.excel');
-    Route::get('/reports/{id}/mozhakkara', [PdfReportController::class, 'show'])->name('admin.reports.show');
-    Route::get('/reports/{id}/pdf', [PdfReportController::class, 'downloadPdf'])->name('admin.reports.download_pdf');
-    Route::get('/reports/{id}/consolidated', [PdfReportController::class, 'consolidatedView'])->name('admin.reports.consolidated');
-    Route::get('/reports/{id}/consolidated-pdf', [PdfReportController::class, 'downloadConsolidatedPdf'])->name('admin.reports.download_consolidated_pdf');
-
-    // 1. Group 1: Applied Master Equivalence Decisions (ماجستير تطبيقي داخلي + خارجي - ورقة وحيدة)
-    Route::get('/applied-decisions', [DecisionsController::class, 'appliedIndex'])->name('admin.applied_decisions.index');
-    Route::post('/applied-decisions', [DecisionsController::class, 'appliedStore'])->name('admin.applied_decisions.store');
-
-    // 2. Group 2: Theoretical Master Equivalence Decisions (ماجستير نظري داخلي + خارجي - ورقتان)
-    Route::get('/decisions', [DecisionsController::class, 'index'])->name('admin.decisions.index');
-    Route::post('/decisions', [DecisionsController::class, 'store'])->name('admin.decisions.store');
-    Route::get('/theoretical-decisions', [DecisionsController::class, 'theoreticalIndex'])->name('admin.theoretical_decisions.index');
-    Route::post('/theoretical-decisions', [DecisionsController::class, 'theoreticalStore'])->name('admin.theoretical_decisions.store');
-
-    // 3. Group 3: Faculty Teaching Permission Decisions (سماح بالتدريس لأعضاء الجامعات الحكومية - ورقة وحيدة)
-    Route::get('/faculty-decisions', [DecisionsController::class, 'facultyIndex'])->name('admin.faculty_decisions.index');
-    Route::post('/faculty-decisions', [DecisionsController::class, 'facultyStore'])->name('admin.faculty_decisions.store');
-
-    // 4. Group 4: Doctorate Equivalence Decisions (دكتوراه سورية + خارجية - ورقتان)
-    Route::get('/doctorate-decisions', [DecisionsController::class, 'doctorateIndex'])->name('admin.doctorate_decisions.index');
-    Route::post('/doctorate-decisions', [DecisionsController::class, 'doctorateStore'])->name('admin.doctorate_decisions.store');
-
-    // 5. Group 5: Rejection Decisions / Letters (قرارات وكتب عدم الموافقة المسببة - ورقة وحيدة)
-    Route::get('/rejected-decisions', [DecisionsController::class, 'rejectedIndex'])->name('admin.rejected_decisions.index');
-    Route::post('/rejected-decisions', [DecisionsController::class, 'rejectedStore'])->name('admin.rejected_decisions.store');
-
-    // Legacy Route Aliases with clean redirection to prevent 404
-    Route::get('/foreign-master-applied-decisions', function () {
-        return redirect()->route('admin.applied_decisions.index');
-    })->name('admin.foreign_master_applied_decisions.index');
-    Route::post('/foreign-master-applied-decisions', [DecisionsController::class, 'appliedStore'])->name('admin.foreign_master_applied_decisions.store');
-
-    Route::get('/foreign-master-theoretical-decisions', function () {
-        return redirect()->route('admin.decisions.index');
-    })->name('admin.foreign_master_theoretical_decisions.index');
-    Route::post('/foreign-master-theoretical-decisions', [DecisionsController::class, 'theoreticalStore'])->name('admin.foreign_master_theoretical_decisions.store');
-
-    Route::get('/foreign-doctorate-decisions', function () {
-        return redirect()->route('admin.doctorate_decisions.index');
-    })->name('admin.foreign_doctorate_decisions.index');
-    Route::post('/foreign-doctorate-decisions', [DecisionsController::class, 'doctorateStore'])->name('admin.foreign_doctorate_decisions.store');
-
-    Route::get('/foreign-master-decisions', function () {
-        return redirect()->route('admin.applied_decisions.index');
-    })->name('admin.foreign_master_decisions.index');
-    Route::post('/foreign-master-decisions', [DecisionsController::class, 'appliedStore'])->name('admin.foreign_master_decisions.store');
-
-    // Central Archive & Academic Decisions Registry (الأرشيف المركزي وسجل القرارات الأكاديمية)
-    Route::get('/archive', [ArchiveController::class, 'index'])->name('admin.archive.index');
-    Route::get('/archive/export-excel', [ArchiveController::class, 'exportExcel'])->name('admin.archive.export_excel');
-
-    // Decision Attachment Viewer & Bundle Downloader & Excel Export
-    Route::get('/decisions/export-excel', [DecisionsController::class, 'exportExcel'])->name('admin.decisions.export_excel');
-    Route::get('/decisions/view-attachment/{id}/{type}', [DecisionsController::class, 'viewAttachment'])->name('admin.decisions.view-file');
-    Route::get('/decisions/download-bundle/{id}', [DecisionsController::class, 'downloadBundle'])->name('admin.decisions.download-bundle');
-
-    // Interviews Management & Scheduling ('بانتظار المقابلة')
-    Route::get('/interviews', [InterviewsController::class, 'index'])->name('admin.interviews.index');
-    Route::get('/interviews/report', [InterviewsController::class, 'report'])->name('admin.interviews.report');
-    Route::match(['post', 'patch'], '/interviews/batch-schedule', [InterviewsController::class, 'batchSchedule'])->name('admin.interviews.batch_schedule');
-    Route::match(['post', 'patch'], '/interviews/{id}/outcome', [InterviewsController::class, 'decideOutcome'])->name('admin.interviews.decide_outcome');
-
-    // Official Decision Generator Routes
-    Route::get('/reports/{id}/generate-decision', [GeneratedDecisionController::class, 'show'])->name('admin.reports.generate_decision');
-    Route::post('/reports/{id}/adopt-generated-decision', [GeneratedDecisionController::class, 'adopt'])->name('admin.reports.adopt_generated_decision');
-    Route::match(['get', 'post'], '/reports/{id}/download-generated-decision-pdf', [GeneratedDecisionController::class, 'downloadPdf'])->name('admin.reports.download_generated_decision_pdf');
 });
 
 // 4. University Area (Protected by role:university)
 Route::prefix('university')->middleware(['auth', 'role:university'])->group(function () {
-    // Dashboard, Archive & Required Documents
-    Route::get('/dashboard', [UniDashboardController::class, 'index'])->name('university.dashboard');
+    // First-Login Mandatory Onboarding (Password Change & Delegate Profile Completion)
+    Route::get('/onboarding', [OnboardingProfileController::class, 'showOnboarding'])->name('university.onboarding');
+    Route::post('/onboarding', [OnboardingProfileController::class, 'submitOnboarding'])->name('university.onboarding.submit');
+
+    // All operational University Portal routes require completed onboarding & active account
+    Route::middleware(['uni.onboarding'])->group(function () {
+        // University & Delegate Profile Management
+        Route::get('/profile', [OnboardingProfileController::class, 'showProfile'])->name('university.profile.edit');
+        Route::put('/profile', [OnboardingProfileController::class, 'updateProfile'])->name('university.profile.update');
+        Route::put('/profile/password', [OnboardingProfileController::class, 'updatePassword'])->name('university.profile.password');
+
+        // Dashboard, Archive & Required Documents
+        Route::get('/dashboard', [UniDashboardController::class, 'index'])->name('university.dashboard');
     Route::get('/archive', [UniDashboardController::class, 'archive'])->name('university.archive');
     Route::get('/archive/export-excel', [UniDashboardController::class, 'exportArchiveExcel'])->name('university.archive.export_excel');
     Route::get('/drafts', [UniDashboardController::class, 'drafts'])->name('university.drafts.index');
@@ -215,8 +249,19 @@ Route::prefix('university')->middleware(['auth', 'role:university'])->group(func
     Route::post('/applications/{appId}/reply', [UniDashboardController::class, 'replyMessage'])->name('university.applications.reply');
     Route::post('/applications/{appId}/nudge', [UniDashboardController::class, 'nudgeApplication'])->name('university.applications.nudge');
 
-    // Wizard: Choose Equivalence Type
-    Route::get('/apply/options', [ApplicationWizardController::class, 'showOptions'])->name('university.apply.options');
+    // بوابة الفحص والتوجيه الذكي (نقطة بداية تقديم الطلبات والترقيات والنقل)
+    Route::get('/apply', [EligibilityPortalController::class, 'index'])->name('university.apply.portal');
+    Route::post('/apply/check', [EligibilityPortalController::class, 'check'])->name('university.apply.check');
+    Route::post('/apply/start-new/{serviceCode}', [EligibilityPortalController::class, 'startNew'])->name('university.apply.start_new');
+    Route::get('/apply/options', [EligibilityPortalController::class, 'index'])->name('university.apply.options');
+
+    // مسار معاملات الترقية المنفصل (لحملة الماجستير المؤرشفين في نفس الجامعة فقط)
+    Route::get('/upgrades/create/{candidate}/{targetServiceCode}', [UpgradeApplicationController::class, 'create'])->name('university.upgrades.create');
+    Route::post('/upgrades/store/{candidate}/{targetServiceCode}', [UpgradeApplicationController::class, 'store'])->name('university.upgrades.store');
+
+    // مسار معاملة نقل مرشح (للمرشحين المؤرشفين في جامعة أخرى)
+    Route::get('/transfers/create/{candidate}', [UpgradeApplicationController::class, 'createTransfer'])->name('university.transfers.create');
+    Route::post('/transfers/store/{candidate}', [UpgradeApplicationController::class, 'storeTransfer'])->name('university.transfers.store');
     
     // Wizard: Syrian Master's - Applied Track (ماجستير داخلي - تطبيقي)
     Route::get('/apply/syrian-masters-applied', [ApplicationWizardController::class, 'showSyrianMastersAppliedWizard'])->name('university.apply.syrian_masters_applied');
@@ -234,13 +279,9 @@ Route::prefix('university')->middleware(['auth', 'role:university'])->group(func
     Route::get('/apply/syrian-doctorate', [ApplicationWizardController::class, 'showSyrianDoctorateWizard'])->name('university.apply.syrian_doctorate');
     Route::post('/apply/syrian-doctorate', [ApplicationWizardController::class, 'submitSyrianDoctorateWizard'])->name('university.apply.syrian_doctorate.submit');
     
-    // Wizard: Foreign Master's - Applied Track (ماجستير خارجي - تطبيقي)
+    // Wizard: Foreign Master's - Applied Track Only (ماجستير خارجي - تطبيقي حصراً)
     Route::get('/apply/foreign-masters-applied', [ApplicationWizardController::class, 'showForeignMastersAppliedWizard'])->name('university.apply.foreign_masters_applied');
     Route::post('/apply/foreign-masters-applied', [ApplicationWizardController::class, 'submitForeignMastersAppliedWizard'])->name('university.apply.foreign_masters_applied.submit');
-
-    // Wizard: Foreign Master's - Theoretical Track (ماجستير خارجي - نظري)
-    Route::get('/apply/foreign-masters-theoretical', [ApplicationWizardController::class, 'showForeignMastersTheoreticalWizard'])->name('university.apply.foreign_masters_theoretical');
-    Route::post('/apply/foreign-masters-theoretical', [ApplicationWizardController::class, 'submitForeignMastersTheoreticalWizard'])->name('university.apply.foreign_masters_theoretical.submit');
 
     // Wizard: Foreign Master's step-by-step (Legacy / Compatibility Route)
     Route::get('/apply/foreign-masters', [ApplicationWizardController::class, 'showForeignMastersWizard'])->name('university.apply.foreign_masters');
@@ -257,10 +298,12 @@ Route::prefix('university')->middleware(['auth', 'role:university'])->group(func
     // Candidate Lookup API (for candidate info auto-fill)
     Route::get('/candidate/lookup', [ApplicationWizardController::class, 'lookupCandidate'])->name('university.candidate.lookup');
 
-    // View, Edit, Update & Delete Application / Draft
+    // View, Edit, Update, Cancel & Delete Application / Draft
     Route::get('/applications/{appId}/show', [UniDashboardController::class, 'showApplication'])->name('university.applications.show');
     Route::get('/applications/{appId}/edit', [UniDashboardController::class, 'editApplication'])->name('university.applications.edit');
     Route::post('/applications/{appId}/update', [UniDashboardController::class, 'updateApplication'])->name('university.applications.update');
+    Route::post('/applications/{appId}/cancel', [UniDashboardController::class, 'cancelApplication'])->name('university.applications.cancel');
+    Route::delete('/applications/{appId}', [UniDashboardController::class, 'deleteApplication'])->name('university.applications.destroy');
     Route::delete('/applications/{appId}/draft', [UniDashboardController::class, 'deleteDraft'])->name('university.applications.delete_draft');
 
     // Official Application Report & Mozhakkara PDF Download
@@ -269,4 +312,5 @@ Route::prefix('university')->middleware(['auth', 'role:university'])->group(func
     Route::get('/applications/{appId}/download-pdf', [UniDashboardController::class, 'downloadPdf'])->name('university.applications.download_pdf');
     Route::get('/applications/{appId}/consolidated-pdf', [UniDashboardController::class, 'downloadConsolidatedPdf'])->name('university.applications.download_consolidated_pdf');
     Route::get('/applications/{appId}/view-decision', [UniDashboardController::class, 'viewDecisionPdf'])->name('university.applications.view_decision_pdf');
+    });
 });

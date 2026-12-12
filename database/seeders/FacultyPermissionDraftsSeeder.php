@@ -283,7 +283,7 @@ class FacultyPermissionDraftsSeeder extends Seeder
             $this->createWhitePagePdf($application->id, $edPhd->id, 7, 'طلب تقويم / كتاب ترشيح الجامعة الخاصة', $profile->full_name, $aData['application_no']);
             $this->createWhitePagePdf($application->id, $edPhd->id, 9, 'بيان وضع أو بطاقة ذاتية من الجامعة الحكومية', $profile->full_name, $aData['application_no']);
             $this->createWhitePagePdf($application->id, $edPhd->id, 8, 'نسخة مصدقة أصولاً عن شهادة الدكتوراه', $profile->full_name, $aData['application_no']);
-            $this->createWhitePagePdf($application->id, $edPhd->id, 10, 'إيصال تسديد رسم السماح بالتدريس (125,000 ل.س)', $profile->full_name, $aData['application_no']);
+            $this->createWhitePagePdf($application->id, $edPhd->id, 10, 'إيصال تسديد رسم السماح بالتدريس (20,000 ل.س)', $profile->full_name, $aData['application_no']);
 
             // ز) مرفقات اختيارية
             if (!empty($item['include_optional_attachments'])) {

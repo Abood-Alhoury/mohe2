@@ -112,10 +112,11 @@ class EditApplicationController extends Controller
 
         $candId = $candidate ? $candidate->id : 'NULL';
         $request->validate([
-            'national_id' => 'required|string|max:50|unique:equivalence_profiles,national_id,' . $candId,
+            'national_id' => ['required', 'string', 'regex:/^[A-Za-z0-9\-]{5,20}$/', 'unique:equivalence_profiles,national_id,' . $candId],
         ], [
-            'national_id.required' => 'الرقم الوطني مطلوب.',
-            'national_id.unique'   => 'الرقم الوطني المدخل مسجل مسبقاً لمرشح آخر في النظام.',
+            'national_id.required' => 'الرقم الوطني أو رقم جواز السفر مطلوب.',
+            'national_id.regex'    => 'يرجى إدخال الرقم الوطني (11 رقماً) أو رقم جواز السفر (أحرف إنكليزية وأرقام دون مسافات، من 5 إلى 20 خانة).',
+            'national_id.unique'   => 'الرقم الوطني أو رقم جواز السفر المدخل مسجل مسبقاً لمرشح آخر في النظام.',
         ]);
 
         if ($candidate) {
@@ -215,7 +216,7 @@ class EditApplicationController extends Controller
             $ed = Education::create($data);
         }
 
-        // 3. معالجة المرفق الجديد وحفظه بالرقم المعياري 23 (مرفقات ووثائق أخرى)
+        // 3. معالجة المرفق الجديد وحفظه بالرقم المعياري 28 (مرفقات أخرى)
         if ($request->hasFile('new_attachment')) {
             $file = $request->file('new_attachment');
             $path = $file->store('attachments/' . $app->id, 'public');
@@ -232,7 +233,7 @@ class EditApplicationController extends Controller
 
             \App\Models\EducationAttachment::create([
                 'education_id'       => $ed->id,
-                'attachment_type_id' => 23,
+                'attachment_type_id' => \App\Models\LookupAttachmentType::OTHER_ATTACHMENTS,
                 'file_path'          => $path,
                 'notes'              => $request->input('attachment_notes', $defaultNote),
             ]);

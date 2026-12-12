@@ -131,11 +131,11 @@ class ScientificProductionPdfService
             $fallbackFace .= "@font-face{font-family:'IBMPlexArabicLocal';src:url('file:///{$ibmBold}') format('truetype');font-weight:bold;}";
         }
 
+        // تضمين جميع الخطوط المحلية مباشرة عبر file:/// لمنع أي طلب HTTP خارجي أو إلى 127.0.0.1 (يمنع التعليق Deadlock نهائياً)
+        $localWebfontsCss = $this->buildInlineLocalFontsCss();
+
         $font = SiteSetting::decisionFontConfig();
         $fontCssStack = $font['css_stack'];
-        $googleFontTag = !empty($font['google_import_url'])
-            ? '<link href="' . htmlspecialchars($font['google_import_url'], ENT_QUOTES, 'UTF-8') . '" rel="stylesheet">'
-            : '';
 
         return <<<HTML
 <!DOCTYPE html>
@@ -143,9 +143,11 @@ class ScientificProductionPdfService
 <head>
 <meta charset="UTF-8">
 <title>قرارات لجنة الإنتاج العلمي</title>
-{$googleFontTag}
 <style>
 {$fallbackFace}
+/* __LOCAL_WOFF2_START__ */
+{$localWebfontsCss}
+/* __LOCAL_WOFF2_END__ */
 @page { size: A4 portrait; margin: 0; }
 * { box-sizing: border-box; }
 html, body {
@@ -208,30 +210,52 @@ HTML;
 
     public function renderHtmlToPdf(string $html, string $destPdfPath, string $orientation = 'portrait'): void
     {
+        // تطهير أي روابط HTTP/HTTPS من ملف HTML قبل تمريره لـ Chromium (منع أي طلب شبكة أو تعليق مع خادم PHP المحلي)
+        $offlineHtml = $this->makeHtmlStrictlyOffline($html);
+
         $browser = $this->findChromiumBinary();
         if ($browser !== null) {
             $tmpHtml = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'sp_render_' . uniqid('', true) . '.html';
             $tmpProfile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'sp_chrome_prof_' . uniqid('', true);
-            file_put_contents($tmpHtml, $html);
+            file_put_contents($tmpHtml, $offlineHtml);
 
             try {
                 $url = 'file:///' . str_replace('\\', '/', $tmpHtml);
                 $cmd = escapeshellarg($browser)
                     . ' --headless=new --disable-gpu --no-sandbox --no-first-run --disable-extensions'
                     . ' --disable-background-networking --disable-sync --disable-default-apps --mute-audio'
+                    . ' --allow-file-access-from-files --host-resolver-rules="MAP * ~NOTFOUND"'
                     . ' --user-data-dir=' . escapeshellarg($tmpProfile)
                     . ' --no-pdf-header-footer'
                     . ' --print-to-pdf=' . escapeshellarg($destPdfPath)
                     . ' ' . escapeshellarg($url);
 
                 $nullPath = (PHP_OS_FAMILY === 'Windows') ? 'NUL' : '/dev/null';
+                $procOptions = (PHP_OS_FAMILY === 'Windows') ? ['bypass_shell' => true] : [];
                 $proc = proc_open($cmd, [
                     0 => ['file', $nullPath, 'r'],
                     1 => ['file', $nullPath, 'a'],
                     2 => ['file', $nullPath, 'a'],
-                ], $pipes);
+                ], $pipes, null, null, $procOptions);
 
                 if (is_resource($proc)) {
+                    // مهلة أمان قصوى (20 ثانية) لمنع تعليق الخادم نهائياً تحت أي ظرف
+                    $deadline = microtime(true) + 20.0;
+                    while (true) {
+                        $st = proc_get_status($proc);
+                        if (!$st['running']) {
+                            break;
+                        }
+                        if (microtime(true) >= $deadline) {
+                            $pid = (int) ($st['pid'] ?? 0);
+                            if (PHP_OS_FAMILY === 'Windows' && $pid > 0) {
+                                @exec("taskkill /F /T /PID {$pid} >NUL 2>&1");
+                            }
+                            @proc_terminate($proc);
+                            break;
+                        }
+                        usleep(100000);
+                    }
                     proc_close($proc);
                 }
 
@@ -247,7 +271,7 @@ HTML;
         }
 
         // بديل احتياطي عبر DomPDF + ArPHP إذا لم يتوفر Chromium على الخادم
-        $domHtml = $html;
+        $domHtml = preg_replace('#/\* __LOCAL_WOFF2_START__ \*/.*?/\* __LOCAL_WOFF2_END__ \*/#s', '', $offlineHtml) ?? $offlineHtml;
         try {
             $arabic = new \ArPHP\I18N\Arabic();
             $styles = [];
@@ -274,6 +298,72 @@ HTML;
         $orientationClean = ($orientation === 'landscape') ? 'landscape' : 'portrait';
         $pdf = Pdf::loadHTML($domHtml)->setPaper('A4', $orientationClean);
         file_put_contents($destPdfPath, $pdf->output());
+    }
+
+    /**
+     * قراءة ملف الخطوط المحلي (public/vendor/fonts/fonts.css) وتحويل مساراته إلى file:/// محلية مباشرة دون HTTP
+     */
+    private function buildInlineLocalFontsCss(): string
+    {
+        $cssFile = public_path('vendor/fonts/fonts.css');
+        if (!is_file($cssFile)) {
+            return '';
+        }
+        $css = @file_get_contents($cssFile);
+        if (!is_string($css) || $css === '') {
+            return '';
+        }
+        $fontsDirUrl = 'file:///' . str_replace('\\', '/', public_path('vendor/fonts/'));
+        return str_replace(
+            ["url('./files/", 'url("./files/', 'url(./files/'],
+            ["url('{$fontsDirUrl}files/", "url(\"{$fontsDirUrl}files/", "url({$fontsDirUrl}files/"],
+            $css
+        );
+    }
+
+    /**
+     * تحويل أي صور محلية (http://127.0.0.1/assets/... أو /assets/...) إلى Base64 وإزالة أي روابط HTTP خارجية/محلية
+     */
+    private function makeHtmlStrictlyOffline(string $html): string
+    {
+        // إزالة أي <link href="http..."> أو @import url("http...") لمنع تعليق المتصفح بالانتظار على الشبكة
+        $clean = preg_replace('/<link\b[^>]*\bhref=["\']https?:\/\/[^"\']+["\'][^>]*>/i', '', $html) ?? $html;
+        $clean = preg_replace('/@import\s+url\(["\']?https?:\/\/[^)]+["\']?\)\s*;?/i', '', $clean) ?? $clean;
+
+        // تحويل أي صور تشير إلى خادم محلي أو مسار نسبي داخل public إلى data URI مباشرة
+        $clean = preg_replace_callback(
+            '/(<img\b[^>]*\bsrc=)(["\'])([^"\']+)\2/i',
+            function ($m) {
+                $src = html_entity_decode($m[3], ENT_QUOTES, 'UTF-8');
+                if (str_starts_with($src, 'data:') || str_starts_with($src, 'file:///')) {
+                    return $m[0];
+                }
+                $pathPart = parse_url($src, PHP_URL_PATH);
+                if (is_string($pathPart) && $pathPart !== '') {
+                    $rel = ltrim($pathPart, '/');
+                    $abs = public_path($rel);
+                    if (is_file($abs)) {
+                        $ext = strtolower(pathinfo($abs, PATHINFO_EXTENSION));
+                        $mime = match ($ext) {
+                            'png' => 'image/png',
+                            'jpg', 'jpeg' => 'image/jpeg',
+                            'gif' => 'image/gif',
+                            'svg' => 'image/svg+xml',
+                            'webp' => 'image/webp',
+                            default => 'application/octet-stream',
+                        };
+                        $b64 = base64_encode((string) @file_get_contents($abs));
+                        if ($b64 !== '') {
+                            return $m[1] . '"data:' . $mime . ';base64,' . $b64 . '"';
+                        }
+                    }
+                }
+                return $m[0];
+            },
+            $clean
+        ) ?? $clean;
+
+        return $clean;
     }
 
     private function findChromiumBinary(): ?string
@@ -307,7 +397,7 @@ HTML;
 
         if ($logoDataUri !== '') {
             $clean = preg_replace(
-                '/(<img\b[^>]*\bsrc=)(["\'])[^"\']*(?:report_logo\.png|logo\.jpg)[^"\']*\2/i',
+                '/(<img\b[^>]*\bsrc=)(["\'])[^"\']*(?:report_logo\.png|syrian_eagle_gold\.png|logo\.jpg)[^"\']*\2/i',
                 '$1"__SP_LOGO_DATA_URI__"',
                 $clean
             ) ?? $clean;

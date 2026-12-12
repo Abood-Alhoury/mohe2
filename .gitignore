@@ -23,3 +23,5 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 /scratch
+/storage/app/archives/*
+!/storage/app/archives/.gitignore

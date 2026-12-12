@@ -265,14 +265,9 @@ class GeneratedDecisionController extends Controller
             $decisionTitle = ($docType === 'eligibility')
                 ? 'قرار أهلية للدكتوراه'
                 : 'قرار تكليف دكتوراه سورية (داخلي)';
-        } elseif ($isForeignApplied) {
+        } elseif ($isForeignApplied || $isForeignTheoretical) {
             $decisionType = 'foreign_master_applied';
             $decisionTitle = 'قرار ماجستير خارجي (تدريس الجوانب التطبيقية)';
-        } elseif ($isForeignTheoretical) {
-            $decisionType = 'foreign_master_theoretical';
-            $decisionTitle = ($docType === 'eligibility')
-                ? 'قرار أهلية للماجستير الخارجي'
-                : 'قرار ماجستير خارجي (تكليف بتدريس المقررات النظرية)';
         } elseif ($isApplied) {
             $decisionType = 'applied_master';
             $decisionTitle = ($docType === 'eligibility')
@@ -527,6 +522,27 @@ class GeneratedDecisionController extends Controller
         ];
     }
 
+    /**
+     * الحالات الوحيدة التي يُسمح فيها بتوليد القرار.
+     */
+    public const AWAITING_DECISION_STATUSES = ['بانتظار إصدار القرار', 'بانتظار صدور القرار'];
+
+    /**
+     * قاعدة موحّدة: لا يُولَّد القرار لأي معاملة إلا إذا كانت حالتها (بانتظار إصدار القرار).
+     * يُستثنى فقط: معاينة/طباعة قرار صادر مسبقاً (تم الصدور)، وكتاب عدم الموافقة (مرفوض).
+     */
+    private function guardDecisionAccess(Application $application)
+    {
+        $allowed = array_merge(self::AWAITING_DECISION_STATUSES, ['تم الصدور', 'مرفوض']);
+
+        if (!in_array($application->status, $allowed, true)) {
+            return redirect()->route('admin.applications.index')
+                ->with('error', 'لا يمكن توليد القرار للمعاملة رقم (#' . ($application->application_no ?? $application->id) . ') لأن حالتها الحالية (' . $application->status . '). توليد القرار متاح فقط للمعاملات التي حالتها (بانتظار إصدار القرار).');
+        }
+
+        return null;
+    }
+
     public function show(Request $request, $id)
     {
         $application = Application::with([
@@ -538,22 +554,11 @@ class GeneratedDecisionController extends Controller
             'latestDecision',
         ])->findOrFail($id);
 
+        if ($redirect = $this->guardDecisionAccess($application)) {
+            return $redirect;
+        }
+
         $data = $this->prepareDecisionData($application, $request);
-
-        if (in_array($application->status, ['مسودة', 'بانتظار الوثائق'])) {
-            return redirect()->route('admin.applications.index')
-                ->with('error', 'توليد القرار غير متاح للطلبات المسودة أو التي بانتظار استكمال الوثائق.');
-        }
-
-        $isSingleDecisionType = $data['isFacultyPermission'] || $data['isApplied'] || $data['isResearchCenter'];
-
-        if (!$isSingleDecisionType && $data['docType'] === 'eligibility') {
-            if (!in_array($application->status, ['بانتظار إصدار القرار', 'بانتظار صدور القرار', 'تم الصدور'])) {
-                return redirect()->route('admin.applications.index')
-                    ->with('error', 'قرار الأهلية متاح فقط للطلبات التي حالتها (بانتظار إصدار القرار) بعد اجتياز المقابلة بنجاح.');
-            }
-        }
-
 
         return view('admin.reports.generated_decision', $data);
     }
@@ -569,8 +574,9 @@ class GeneratedDecisionController extends Controller
             'latestDecision',
         ])->findOrFail($id);
 
-        if (!in_array($application->status, ['بانتظار إصدار القرار', 'بانتظار صدور القرار', 'تم الصدور', 'مرفوض'])) {
-            return redirect()->route('admin.applications.index')->with('error', 'توليد وإصدار القرارات متاح فقط للطلبات التي حالتها (بانتظار إصدار القرار) أو (مرفوض).');
+        // الاعتماد والإصدار الرسمي: حصراً لحالة (بانتظار إصدار القرار)، أو كتاب عدم الموافقة لحالة (مرفوض)
+        if (!in_array($application->status, array_merge(self::AWAITING_DECISION_STATUSES, ['مرفوض']), true)) {
+            return redirect()->route('admin.applications.index')->with('error', 'لا يمكن توليد أو إصدار القرار إلا للمعاملات التي حالتها (بانتظار إصدار القرار).');
         }
 
         $data = $this->prepareDecisionData($application, $request);
@@ -628,6 +634,10 @@ class GeneratedDecisionController extends Controller
             'educations.university',
             'latestDecision',
         ])->findOrFail($id);
+
+        if ($redirect = $this->guardDecisionAccess($application)) {
+            return $redirect;
+        }
 
         $data = $this->prepareDecisionData($application, $request);
 

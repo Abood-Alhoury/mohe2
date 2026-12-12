@@ -22,13 +22,8 @@ use Illuminate\Support\Facades\DB;
 class ExecutiveReportsService
 {
     public const REPORT_TYPES = [
-        'executive'             => 'التقرير التنفيذي العام',
-        'universities'          => 'تقرير أداء الجامعات والمسارات',
-        'faculty'               => 'تقرير الهيئة التدريسية والتقييم العلمي',
-        'scientific_production' => 'تقرير الإنتاج العلمي والتظلمات والاعتذارات',
-        'financial'             => 'تقرير المكافآت المالية (شام كاش)',
-        'decisions_interviews'  => 'تقرير القرارات الصادرة والمقابلات',
-        'comprehensive'         => 'التقرير الوزاري الشامل الموحد',
+        'summary' => 'تقرير طلبات الجامعات والإنتاج العلمي',
+        'faculty' => 'تقرير أعضاء الهيئة التدريسية والمقيّمين',
     ];
 
     public const ARCHIVE_REPORT_NAMES = self::REPORT_TYPES;
@@ -55,14 +50,12 @@ class ExecutiveReportsService
     }
 
     /**
-     * استخراج وتطبيع فلاتر مركز التقارير من الطلب الحالي.
+     * استخراج وتطبيع فلاتر مركز التقارير البسيطة من الطلب الحالي.
      */
     public function parseFilters(Request $request): array
     {
-        $reportType = (string) $request->get('report_type', 'executive');
-        if (!array_key_exists($reportType, self::REPORT_TYPES)) {
-            $reportType = 'executive';
-        }
+        $rawType = (string) $request->get('report_type', 'summary');
+        $reportType = $rawType === 'faculty' ? 'faculty' : 'summary';
 
         $universityId = $request->integer('university_id');
         $faculty = trim((string) $request->get('faculty', ''));
@@ -175,14 +168,13 @@ class ExecutiveReportsService
             ];
         }
 
-        // 2. توزيع المسارات الأكاديمية الـ 7 (المطابقة بالاسم المرجعي دون افتراض أرقام ثابتة)
+        // 2. توزيع المسارات الأكاديمية الـ 6 المعتمدة
         $typeIdByName = array_flip($typeMap);
         $trackCatalog = [
             'syrian_phd'          => ['db_name' => 'دكتورة داخلي', 'label' => 'دكتوراه داخلية (جامعة سورية)', 'short' => 'دكتوراه داخلية'],
             'foreign_phd'         => ['db_name' => 'دكتورة خارجية', 'label' => 'دكتوراه خارجية (غير سورية)', 'short' => 'دكتوراه خارجية'],
             'syrian_master_theo'  => ['db_name' => 'ماجستير داخلي - نظري', 'label' => 'ماجستير داخلي - نظري', 'short' => 'ماجستير داخلي نظري'],
             'syrian_master_app'   => ['db_name' => 'ماجستير داخلي - تطبيقي', 'label' => 'ماجستير داخلي - تطبيقي', 'short' => 'ماجستير داخلي تطبيقي'],
-            'foreign_master_theo' => ['db_name' => 'ماجستير خارجي - نظري', 'label' => 'ماجستير خارجي - نظري', 'short' => 'ماجستير خارجي نظري'],
             'foreign_master_app'  => ['db_name' => 'ماجستير خارجي - تطبيقي', 'label' => 'ماجستير خارجي - تطبيقي', 'short' => 'ماجستير خارجي تطبيقي'],
             'faculty_perm'        => ['db_name' => 'عضو هيئة تدريسية - سماح', 'label' => 'عضو هيئة تدريسية - سماح بالتدريس', 'short' => 'سماح بالتدريس'],
         ];
@@ -287,6 +279,18 @@ class ExecutiveReportsService
             ->groupBy('university_id')
             ->pluck('cnt', 'university_id');
 
+        $spAppIdsWithCommittee = ScientificProductionCommittee::query()
+            ->pluck('application_id')
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->flip()
+            ->all();
+
+        $isSpApp = static function (Application $a) use ($spAppIdsWithCommittee): bool {
+            return $a->resolved_status_name === 'بانتظار لجنة إنتاج علمي'
+                || isset($spAppIdsWithCommittee[(int) $a->id]);
+        };
+
         $seenIds = [];
         foreach ($universitiesGrouped as $groupLabel => $groupUnis) {
             foreach ($groupUnis as $uni) {
@@ -310,6 +314,16 @@ class ExecutiveReportsService
                     fn ($a) => $a->resolved_type_name === $dbName
                 )->count();
 
+                $syPhd = $countTypeName('دكتورة داخلي');
+                $forPhd = $countTypeName('دكتورة خارجية');
+                $syMaTheo = $countTypeName('ماجستير داخلي - نظري');
+                $syMaApp = $countTypeName('ماجستير داخلي - تطبيقي');
+                $forMaApp = $countTypeName('ماجستير خارجي - تطبيقي');
+                $forMaTotal = $uApps->filter(
+                    fn ($a) => str_contains($a->resolved_type_name, 'ماجستير') && (str_contains($a->resolved_type_name, 'خارجي') || str_contains($a->resolved_type_name, 'غير سوري'))
+                )->count();
+                $spCount = $uApps->filter($isSpApp)->count();
+
                 $issued = $uApps->filter(fn ($a) => $a->resolved_status_name === 'تم الصدور')->count();
                 $rejected = $uApps->filter(fn ($a) => $a->resolved_status_name === 'مرفوض')->count();
                 $inProg = max(0, $total - $issued - $rejected);
@@ -320,13 +334,16 @@ class ExecutiveReportsService
                     'group_label'         => $groupLabel,
                     'total'               => $total,
                     'drafts'              => max(0, $uAll->count() - $total),
-                    'syrian_phd'          => $countTypeName('دكتورة داخلي'),
-                    'foreign_phd'         => $countTypeName('دكتورة خارجية'),
-                    'syrian_master_theo'  => $countTypeName('ماجستير داخلي - نظري'),
-                    'syrian_master_app'   => $countTypeName('ماجستير داخلي - تطبيقي'),
-                    'foreign_master_theo' => $countTypeName('ماجستير خارجي - نظري'),
-                    'foreign_master_app'  => $countTypeName('ماجستير خارجي - تطبيقي'),
+                    'syrian_phd'          => $syPhd,
+                    'foreign_phd'         => $forPhd,
+                    'phd_total'           => $syPhd + $forPhd,
+                    'syrian_master_theo'  => $syMaTheo,
+                    'syrian_master_app'   => $syMaApp,
+                    'syrian_master_total' => $syMaTheo + $syMaApp,
+                    'foreign_master_app'  => $forMaApp,
+                    'foreign_master_total'=> $forMaTotal,
                     'faculty_perm'        => $countTypeName('عضو هيئة تدريسية - سماح'),
+                    'sp_applications'     => $spCount,
                     'issued'              => $issued,
                     'rejected'            => $rejected,
                     'in_progress'         => $inProg,
@@ -351,6 +368,15 @@ class ExecutiveReportsService
                     continue;
                 }
                 $countTypeName = fn (string $dbName) => $uApps->filter(fn ($a) => $a->resolved_type_name === $dbName)->count();
+                $syPhd = $countTypeName('دكتورة داخلي');
+                $forPhd = $countTypeName('دكتورة خارجية');
+                $syMaTheo = $countTypeName('ماجستير داخلي - نظري');
+                $syMaApp = $countTypeName('ماجستير داخلي - تطبيقي');
+                $forMaApp = $countTypeName('ماجستير خارجي - تطبيقي');
+                $forMaTotal = $uApps->filter(
+                    fn ($a) => str_contains($a->resolved_type_name, 'ماجستير') && (str_contains($a->resolved_type_name, 'خارجي') || str_contains($a->resolved_type_name, 'غير سوري'))
+                )->count();
+                $spCount = $uApps->filter($isSpApp)->count();
                 $issued = $uApps->filter(fn ($a) => $a->resolved_status_name === 'تم الصدور')->count();
                 $rejected = $uApps->filter(fn ($a) => $a->resolved_status_name === 'مرفوض')->count();
                 $rows[] = [
@@ -359,13 +385,16 @@ class ExecutiveReportsService
                     'group_label'         => 'جهات ومؤسسات أخرى',
                     'total'               => $total,
                     'drafts'              => max(0, $uAll->count() - $total),
-                    'syrian_phd'          => $countTypeName('دكتورة داخلي'),
-                    'foreign_phd'         => $countTypeName('دكتورة خارجية'),
-                    'syrian_master_theo'  => $countTypeName('ماجستير داخلي - نظري'),
-                    'syrian_master_app'   => $countTypeName('ماجستير داخلي - تطبيقي'),
-                    'foreign_master_theo' => $countTypeName('ماجستير خارجي - نظري'),
-                    'foreign_master_app'  => $countTypeName('ماجستير خارجي - تطبيقي'),
+                    'syrian_phd'          => $syPhd,
+                    'foreign_phd'         => $forPhd,
+                    'phd_total'           => $syPhd + $forPhd,
+                    'syrian_master_theo'  => $syMaTheo,
+                    'syrian_master_app'   => $syMaApp,
+                    'syrian_master_total' => $syMaTheo + $syMaApp,
+                    'foreign_master_app'  => $forMaApp,
+                    'foreign_master_total'=> $forMaTotal,
                     'faculty_perm'        => $countTypeName('عضو هيئة تدريسية - سماح'),
+                    'sp_applications'     => $spCount,
                     'issued'              => $issued,
                     'rejected'            => $rejected,
                     'in_progress'         => max(0, $total - $issued - $rejected),
@@ -386,11 +415,14 @@ class ExecutiveReportsService
             'drafts'              => array_sum(array_column($rows, 'drafts')),
             'syrian_phd'          => array_sum(array_column($rows, 'syrian_phd')),
             'foreign_phd'         => array_sum(array_column($rows, 'foreign_phd')),
+            'phd_total'           => array_sum(array_column($rows, 'phd_total')),
             'syrian_master_theo'  => array_sum(array_column($rows, 'syrian_master_theo')),
             'syrian_master_app'   => array_sum(array_column($rows, 'syrian_master_app')),
-            'foreign_master_theo' => array_sum(array_column($rows, 'foreign_master_theo')),
+            'syrian_master_total' => array_sum(array_column($rows, 'syrian_master_total')),
             'foreign_master_app'  => array_sum(array_column($rows, 'foreign_master_app')),
+            'foreign_master_total'=> array_sum(array_column($rows, 'foreign_master_total')),
             'faculty_perm'        => array_sum(array_column($rows, 'faculty_perm')),
+            'sp_applications'     => array_sum(array_column($rows, 'sp_applications')),
             'issued'              => array_sum(array_column($rows, 'issued')),
             'rejected'            => array_sum(array_column($rows, 'rejected')),
             'in_progress'         => array_sum(array_column($rows, 'in_progress')),
@@ -484,6 +516,7 @@ class ExecutiveReportsService
         // ملخصات إجمالية للكادر المطابق بدون الاقتطاع
         $summaryRow = (clone $memberQuery)->toBase()->select([])->selectRaw('
             COUNT(*) as total_members,
+            SUM(CASE WHEN faculty_members.is_active_for_evaluation = 1 THEN 1 ELSE 0 END) as eligible_members,
             SUM(CASE WHEN COALESCE(ev.active_assignments, 0) > 0 THEN 1 ELSE 0 END) as members_assigned,
             SUM(CASE WHEN COALESCE(ev.evaluated_count, 0) > 0 THEN 1 ELSE 0 END) as members_evaluated,
             SUM(COALESCE(ev.active_assignments, 0)) as sum_assignments,
@@ -540,6 +573,7 @@ class ExecutiveReportsService
             'showing_limited'     => $limitForUi && $totalMembersMatched > 150,
             'summary'             => [
                 'total_members'     => (int) ($summaryRow->total_members ?? 0),
+                'eligible_members'  => (int) ($summaryRow->eligible_members ?? 0),
                 'members_assigned'  => (int) ($summaryRow->members_assigned ?? 0),
                 'members_evaluated' => (int) ($summaryRow->members_evaluated ?? 0),
                 'sum_assignments'   => (int) ($summaryRow->sum_assignments ?? 0),
@@ -721,9 +755,11 @@ class ExecutiveReportsService
     public function renderPdfBinary(array $payload): string
     {
         $themeMode = SiteSetting::themeMode();
-        $logoPath = file_exists(public_path('assets/report_logo.png'))
-            ? public_path('assets/report_logo.png')
-            : (file_exists(public_path('assets/logo.jpg')) ? public_path('assets/logo.jpg') : null);
+        $logoPath = file_exists(public_path('assets/syrian_eagle_gold.png'))
+            ? public_path('assets/syrian_eagle_gold.png')
+            : (file_exists(public_path('assets/report_logo.png'))
+                ? public_path('assets/report_logo.png')
+                : (file_exists(public_path('assets/logo.jpg')) ? public_path('assets/logo.jpg') : null));
         $logoDataUri = '';
         if ($logoPath && is_file($logoPath)) {
             $ext = strtolower(pathinfo($logoPath, PATHINFO_EXTENSION)) === 'png' ? 'png' : 'jpeg';
@@ -801,12 +837,12 @@ class ExecutiveReportsService
             }
             $out .= '</tbody></table>';
         } else {
-            $out .= '<table border="1"><thead><tr><th>#</th><th>الجامعة</th><th>القطاع</th><th>الإجمالي</th><th>دكتوراه داخلية</th><th>دكتوراه خارجية</th><th>ماجستير داخلي نظري</th><th>ماجستير داخلي تطبيقي</th><th>ماجستير خارجي نظري</th><th>ماجستير خارجي تطبيقي</th><th>سماح تدريس</th><th>تم الصدور</th><th>مرفوض</th><th>قيد الدراسة</th></tr></thead><tbody>';
+            $out .= '<table border="1"><thead><tr><th>#</th><th>الجامعة</th><th>القطاع</th><th>الإجمالي</th><th>دكتوراه داخلية</th><th>دكتوراه خارجية</th><th>ماجستير داخلي نظري</th><th>ماجستير داخلي تطبيقي</th><th>ماجستير خارجي تطبيقي</th><th>سماح تدريس</th><th>تم الصدور</th><th>مرفوض</th><th>قيد الدراسة</th></tr></thead><tbody>';
             foreach ($payload['universityMatrix']['rows'] as $i => $r) {
-                $out .= '<tr><td>' . $num($i + 1) . '</td><td>' . $safe($r['university_name']) . '</td><td>' . $safe($r['group_label']) . '</td><td>' . $num($r['total']) . '</td><td>' . $num($r['syrian_phd']) . '</td><td>' . $num($r['foreign_phd']) . '</td><td>' . $num($r['syrian_master_theo']) . '</td><td>' . $num($r['syrian_master_app']) . '</td><td>' . $num($r['foreign_master_theo']) . '</td><td>' . $num($r['foreign_master_app']) . '</td><td>' . $num($r['faculty_perm']) . '</td><td>' . $num($r['issued']) . '</td><td>' . $num($r['rejected']) . '</td><td>' . $num($r['in_progress']) . '</td></tr>';
+                $out .= '<tr><td>' . $num($i + 1) . '</td><td>' . $safe($r['university_name']) . '</td><td>' . $safe($r['group_label']) . '</td><td>' . $num($r['total']) . '</td><td>' . $num($r['syrian_phd']) . '</td><td>' . $num($r['foreign_phd']) . '</td><td>' . $num($r['syrian_master_theo']) . '</td><td>' . $num($r['syrian_master_app']) . '</td><td>' . $num($r['foreign_master_app']) . '</td><td>' . $num($r['faculty_perm']) . '</td><td>' . $num($r['issued']) . '</td><td>' . $num($r['rejected']) . '</td><td>' . $num($r['in_progress']) . '</td></tr>';
             }
             $tot = $payload['universityMatrix']['totals'];
-            $out .= '<tr style="font-weight:bold;background:#f7f3ea;"><td colspan="3">الإجمالي العام</td><td>' . $num($tot['total']) . '</td><td>' . $num($tot['syrian_phd']) . '</td><td>' . $num($tot['foreign_phd']) . '</td><td>' . $num($tot['syrian_master_theo']) . '</td><td>' . $num($tot['syrian_master_app']) . '</td><td>' . $num($tot['foreign_master_theo']) . '</td><td>' . $num($tot['foreign_master_app']) . '</td><td>' . $num($tot['faculty_perm']) . '</td><td>' . $num($tot['issued']) . '</td><td>' . $num($tot['rejected']) . '</td><td>' . $num($tot['in_progress']) . '</td></tr>';
+            $out .= '<tr style="font-weight:bold;background:#f7f3ea;"><td colspan="3">الإجمالي العام</td><td>' . $num($tot['total']) . '</td><td>' . $num($tot['syrian_phd']) . '</td><td>' . $num($tot['foreign_phd']) . '</td><td>' . $num($tot['syrian_master_theo']) . '</td><td>' . $num($tot['syrian_master_app']) . '</td><td>' . $num($tot['foreign_master_app']) . '</td><td>' . $num($tot['faculty_perm']) . '</td><td>' . $num($tot['issued']) . '</td><td>' . $num($tot['rejected']) . '</td><td>' . $num($tot['in_progress']) . '</td></tr>';
             $out .= '</tbody></table>';
         }
 

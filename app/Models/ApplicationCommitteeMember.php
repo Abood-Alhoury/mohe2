@@ -12,10 +12,32 @@ class ApplicationCommitteeMember extends Model
         'application_id',
         'committee_id',
         'faculty_member_id',
+        'evaluator_name_snapshot',
+        'evaluator_college_snapshot',
+        'slot_order',
         'role_type',
         'ai_reason',
         'apology_reason',
+        'replaced_by_member_id',
+        'replaced_by_name',
+        'apologized_at',
+        'recorded_by',
     ];
+
+    protected $casts = [
+        'apologized_at' => 'datetime',
+        'slot_order'    => 'integer',
+    ];
+
+    public function replacedByMember()
+    {
+        return $this->belongsTo(FacultyMember::class, 'replaced_by_member_id');
+    }
+
+    public function recordedByUser()
+    {
+        return $this->belongsTo(User::class, 'recorded_by');
+    }
 
     public function application()
     {

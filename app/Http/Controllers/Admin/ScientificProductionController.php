@@ -10,6 +10,7 @@ use App\Models\LookupUniversity;
 use App\Models\ScientificProductionCommittee;
 use App\Models\ScientificProductionEvaluator;
 use App\Models\SiteSetting;
+use App\Services\AuditLogger;
 use App\Services\GeminiEvaluatorRecommenderService;
 use App\Services\LocalCommitteeMatcherService;
 use App\Services\ScientificProductionPdfService;
@@ -47,11 +48,7 @@ class ScientificProductionController extends Controller
             'educations.country',
             'educations.attachments.attachmentType',
             'scientificProductionCommittees.evaluators.facultyMember',
-        ])->where(function ($q) {
-            $q->where('request_type', 'like', '%دكتور%خارج%')
-              ->orWhere('request_type', 'دكتورة خارجية')
-              ->orWhere('request_type', 7);
-        });
+        ])->withCount(['apologizedCommitteeMembers'])->doctorateScientificProduction();
 
         $applySearch = function ($q) use ($search) {
             if ($search !== '') {
@@ -160,11 +157,18 @@ class ScientificProductionController extends Controller
         // الطبقة الأولى: المحرك المحلي التلقائي (قراءة PDF ملخص الأطروحة + تطبيع المصطلحات + عدد التكليفات الحالية)
         $localAnalysis = $this->localMatcher->analyzeForApplication($application, $allEligibleMembers);
 
-        // قائمة الأعضاء الاحتياطيين وأسباب ترشيح الذكاء الاصطناعي للمرشح
+        // قائمة الأعضاء الاحتياطيين وقائمة الدكاترة المعتذرين للمرشح (سجل التأخير) وأسباب ترشيح الذكاء الاصطناعي
         $reserveMembers = ApplicationCommitteeMember::with('facultyMember')
             ->where('application_id', $application->id)
             ->where('role_type', 'reserve')
             ->orderBy('id')
+            ->get();
+
+        $apologizedEvaluators = ApplicationCommitteeMember::with(['facultyMember', 'committee', 'replacedByMember', 'recordedByUser'])
+            ->where('application_id', $application->id)
+            ->where('role_type', 'apologized')
+            ->orderByDesc('apologized_at')
+            ->orderByDesc('id')
             ->get();
 
         $primaryAiReasons = ApplicationCommitteeMember::where('application_id', $application->id)
@@ -193,6 +197,7 @@ class ScientificProductionController extends Controller
             'memberRanks',
             'localAnalysis',
             'reserveMembers',
+            'apologizedEvaluators',
             'primaryAiReasons',
             'hasGeminiKey',
             'nextRound',
@@ -309,48 +314,77 @@ class ScientificProductionController extends Controller
 
         $oldMemberId = $eval->faculty_member_id;
         $oldName = $eval->evaluator_name_snapshot;
+        $oldCollege = $eval->evaluator_college_snapshot;
+        $slotOrder = (int) $eval->slot_order;
         $sentAt = $request->filled('replacement_sent_at') ? $request->replacement_sent_at : now()->format('Y-m-d');
-        $apologyReason = trim((string) $request->input('apology_reason', 'اعتذار عن التقييم'));
+        $apologyReason = trim((string) $request->input('apology_reason', '')) ?: 'اعتذار عن التقييم';
 
-        DB::transaction(function () use ($eval, $committee, $application, $reserveRow, $newMember, $oldMemberId, $sentAt, $apologyReason) {
-            // توثيق الاعتذار وترقية الاحتياطي في application_committee_members
+        DB::transaction(function () use ($eval, $committee, $application, $reserveRow, $newMember, $oldMemberId, $oldName, $oldCollege, $slotOrder, $sentAt, $apologyReason) {
+            // إزالة صف الأساسي القديم (إن وجد) وإنشاء سجل اعتذار دائم وموثّق في قائمة المعتذرين للمرشح دون أي استحقاق مالي
             ApplicationCommitteeMember::where('application_id', $application->id)
+                ->where('committee_id', $committee->id)
                 ->where('faculty_member_id', $oldMemberId)
                 ->where('role_type', 'primary')
-                ->update([
-                    'role_type' => 'apologized',
-                    'apology_reason' => $apologyReason,
-                ]);
+                ->delete();
+
+            ApplicationCommitteeMember::create([
+                'application_id'             => $application->id,
+                'committee_id'               => $committee->id,
+                'faculty_member_id'          => $oldMemberId,
+                'evaluator_name_snapshot'    => $oldName,
+                'evaluator_college_snapshot' => $oldCollege,
+                'slot_order'                 => $slotOrder,
+                'role_type'                  => 'apologized',
+                'apology_reason'             => $apologyReason,
+                'replaced_by_member_id'      => $newMember->id,
+                'replaced_by_name'           => $newMember->name_with_title,
+                'apologized_at'              => now(),
+                'recorded_by'                => Auth::id(),
+            ]);
 
             $reserveRow->update([
-                'role_type' => 'primary',
-                'committee_id' => $committee->id,
+                'role_type'                  => 'primary',
+                'committee_id'               => $committee->id,
+                'evaluator_name_snapshot'    => $newMember->name_with_title,
+                'evaluator_college_snapshot' => $newMember->formatted_college,
+                'slot_order'                 => $slotOrder,
             ]);
 
             $rewardDefault = (int) SiteSetting::get('scientific_production_reward_amount', 300000);
 
-            // استبدال خانة المقيم مباشرة بحيث لا يظهر المعتذر ضمن نتائج التقييم أو مستحقات شام كاش
-            $eval->update([
-                'faculty_member_id' => $newMember->id,
-                'is_active_slot' => true,
-                'replaced_evaluator_id' => null,
-                'evaluator_name_snapshot' => $newMember->name_with_title,
+            // استبدال خانة المقيم مباشرة بحيث لا يدخل المعتذر في مستحقات شام كاش إطلاقاً (لا يهم عدد الاعتذارات)
+            AuditLogger::withoutModelAudit(fn () => $eval->update([
+                'faculty_member_id'          => $newMember->id,
+                'is_active_slot'             => true,
+                'replaced_evaluator_id'      => null,
+                'evaluator_name_snapshot'    => $newMember->name_with_title,
                 'evaluator_college_snapshot' => $newMember->formatted_college,
-                'sent_at' => $sentAt,
-                'status' => 'pending',
-                'evaluated_at' => null,
-                'deadline_exceeded' => false,
-                'evaluation_notes' => null,
-                'report_file_path' => null,
-                'reward_eligible' => false,
-                'reward_amount' => $rewardDefault,
-                'reward_month' => null,
-            ]);
+                'sent_at'                    => $sentAt,
+                'status'                     => 'pending',
+                'evaluated_at'               => null,
+                'deadline_exceeded'          => false,
+                'evaluation_notes'           => null,
+                'report_file_path'           => null,
+                'reward_eligible'            => false,
+                'reward_amount'              => $rewardDefault,
+                'reward_month'               => null,
+            ]));
         });
+
+        AuditLogger::record(
+            'sp_evaluator_apologized',
+            'scientific_production',
+            "توثيق اعتذار المقيم ({$oldName}) في اللجنة رقم ({$committee->round_number}) للطلب (#{$application->application_no}) وترقية الاحتياطي ({$newMember->name_with_title}) بديلاً عنه.",
+            $eval,
+            ['evaluator_name_snapshot' => $oldName, 'apology_reason' => $apologyReason],
+            ['evaluator_name_snapshot' => $newMember->name_with_title, 'replaced_by_name' => $newMember->name_with_title],
+            $application->id,
+            $application->application_no
+        );
 
         return redirect()
             ->route('admin.scientific_production.show', $application->id)
-            ->with('success', "تمت ترقية الاحتياطي ({$newMember->name_with_title}) فوراً بديلاً عن ({$oldName}). يمكنك فتح محرر القرارات لتوليد الكتاب المحدث.");
+            ->with('success', "تم توثيق اعتذار ({$oldName}) في قائمة الدكاترة المعتذرين وترقية الاحتياطي ({$newMember->name_with_title}) فوراً بديلاً عنه. يمكنك فتح محرر القرارات لتوليد الكتاب المحدث.");
     }
 
     /**
@@ -888,18 +922,25 @@ class ScientificProductionController extends Controller
         });
 
         $label = $request->result === 'positive' ? 'إيجابي (يرقى)' : 'سلبي (لا يرقى)';
+        $successMsg = "تم تسجيل تقييم ({$eval->evaluator_name_snapshot}): {$label} بتاريخ {$evaluatedAt->format('Y-m-d')}، وأُدرجت مكافأة " . number_format($finalAmount) . " ل.س لشهر ({$evaluatedAt->format('Y-m')}) في شام كاش.";
+        if ($outcome === 'awaiting_appeal') {
+            $successMsg .= ' — ورد تقييمان سلبيان في اللجنة الأساسية؛ انتقل المرشح فوراً إلى حالة (بانتظار التظلم) ويحق له طلب تظلم واحد فقط لتشكيل لجنة جديدة.';
+        } elseif ($outcome === 'approved') {
+            $successMsg .= ' — اجتاز المرشح فحص الإنتاج العلمي بأغلبية إيجابية وتم تحويله تلقائياً إلى (بانتظار المقابلة).';
+        }
+
         $redirect = redirect()
             ->route('admin.scientific_production.show', $application->id)
-            ->with('success', "تم تسجيل تقييم ({$eval->evaluator_name_snapshot}): {$label} بتاريخ {$evaluatedAt->format('Y-m-d')}، وأُدرجت مكافأة " . number_format($finalAmount) . " ل.س لشهر ({$evaluatedAt->format('Y-m')}) في شام كاش.");
+            ->with('success', $successMsg);
 
         if ($outcome === 'final_rejected') {
             $redirect->with('action_banner', [
                 'variant' => 'danger',
-                'title' => 'رفضت لجنة التظلم الإنتاج العلمي للطلب (#' . ($application->application_no ?? $application->id) . ') — مرفوض نهائياً',
-                'message' => 'تم نقل المعاملة نهائياً إلى (إصدار القرارات ← قرارات عدم الموافقة). ويمكنك استكمال تسجيل تقرير المقيم الثالث هنا لأرشفة تقييمه ومكافأته إن وُجد.',
+                'title' => 'رفضت لجنة التظلم الإنتاج العلمي للطلب (#' . ($application->application_no ?? $application->id) . ') — مرفوض نهائياً (استنفاد الفرصتين)',
+                'message' => 'ورد تقييمان سلبيان أو أكثر في لجنة التظلم؛ فقد المرشح حقه في التقديم وتحوّل إلى (مرفوض نهائياً) في إصدار القرارات ← قرارات عدم الموافقة.',
                 'generate_url' => route('admin.reports.generate_decision', $application->id),
                 'generate_label' => 'توليد / Word كتاب عدم الموافقة',
-                'issue_url' => route('admin.rejected_decisions.index', ['app_id' => $application->id]),
+                'issue_url' => Auth::user()?->isAdmin() ? route('admin.rejected_decisions.index', ['app_id' => $application->id]) : null,
                 'issue_label' => 'الانتقال لقرارات عدم الموافقة',
             ]);
         }
@@ -982,10 +1023,12 @@ class ScientificProductionController extends Controller
 
         $oldMemberId = $eval->faculty_member_id;
         $oldName = $eval->evaluator_name_snapshot;
+        $oldCollege = $eval->evaluator_college_snapshot;
+        $slotOrder = (int) $eval->slot_order;
         $sentAt = $request->filled('replacement_sent_at') ? $request->replacement_sent_at : now()->format('Y-m-d');
-        $apologyReason = trim((string) $request->input('apology_reason', 'اعتذار عن التقييم'));
+        $apologyReason = trim((string) $request->input('apology_reason', '')) ?: 'اعتذار عن التقييم';
 
-        DB::transaction(function () use ($eval, $committee, $application, $newMember, $request, $sentAt, $oldMemberId, $apologyReason) {
+        DB::transaction(function () use ($eval, $committee, $application, $newMember, $request, $sentAt, $oldMemberId, $oldName, $oldCollege, $slotOrder, $apologyReason) {
             if ($request->filled('new_decision_no') || $request->filled('new_decision_date')) {
                 $committee->update([
                     'decision_no' => $request->filled('new_decision_no') ? trim($request->new_decision_no) : $committee->decision_no,
@@ -993,56 +1036,91 @@ class ScientificProductionController extends Controller
                 ]);
             }
 
+            // إزالة صف الأساسي القديم (إن وجد) وإنشاء سجل اعتذار دائم في قائمة الدكاترة المعتذرين للمرشح دون أي مكافأة
             ApplicationCommitteeMember::where('application_id', $application->id)
+                ->where('committee_id', $committee->id)
                 ->where('faculty_member_id', $oldMemberId)
                 ->where('role_type', 'primary')
-                ->update([
-                    'role_type' => 'apologized',
-                    'apology_reason' => $apologyReason,
-                ]);
+                ->delete();
+
+            ApplicationCommitteeMember::create([
+                'application_id'             => $application->id,
+                'committee_id'               => $committee->id,
+                'faculty_member_id'          => $oldMemberId,
+                'evaluator_name_snapshot'    => $oldName,
+                'evaluator_college_snapshot' => $oldCollege,
+                'slot_order'                 => $slotOrder,
+                'role_type'                  => 'apologized',
+                'apology_reason'             => $apologyReason,
+                'replaced_by_member_id'      => $newMember->id,
+                'replaced_by_name'           => $newMember->name_with_title,
+                'apologized_at'              => now(),
+                'recorded_by'                => Auth::id(),
+            ]);
 
             ApplicationCommitteeMember::updateOrCreate(
                 [
                     'application_id' => $application->id,
                     'faculty_member_id' => $newMember->id,
                     'committee_id' => $committee->id,
+                    'role_type' => 'primary',
                 ],
                 [
-                    'role_type' => 'primary',
+                    'evaluator_name_snapshot'    => $newMember->name_with_title,
+                    'evaluator_college_snapshot' => $newMember->formatted_college,
+                    'slot_order'                 => $slotOrder,
                 ]
             );
 
             $rewardDefault = (int) SiteSetting::get('scientific_production_reward_amount', 300000);
 
-            // استبدال المقيم مباشرة في نفس الخانة بحيث لا يظهر المعتذر ضمن سجل المرشح أو مستحقاته
-            $eval->update([
-                'faculty_member_id' => $newMember->id,
-                'is_active_slot' => true,
-                'replaced_evaluator_id' => null,
-                'evaluator_name_snapshot' => $newMember->name_with_title,
+            // استبدال المقيم مباشرة في نفس الخانة (لا يهم أي عدد من الاعتذارات ولا يُصرف للمعتذر أي مكافأة)
+            AuditLogger::withoutModelAudit(fn () => $eval->update([
+                'faculty_member_id'          => $newMember->id,
+                'is_active_slot'             => true,
+                'replaced_evaluator_id'      => null,
+                'evaluator_name_snapshot'    => $newMember->name_with_title,
                 'evaluator_college_snapshot' => $newMember->formatted_college,
-                'sent_at' => $sentAt,
-                'status' => 'pending',
-                'evaluated_at' => null,
-                'deadline_exceeded' => false,
-                'evaluation_notes' => null,
-                'report_file_path' => null,
-                'reward_eligible' => false,
-                'reward_amount' => $rewardDefault,
-                'reward_month' => null,
-            ]);
+                'sent_at'                    => $sentAt,
+                'status'                     => 'pending',
+                'evaluated_at'               => null,
+                'deadline_exceeded'          => false,
+                'evaluation_notes'           => null,
+                'report_file_path'           => null,
+                'reward_eligible'            => false,
+                'reward_amount'              => $rewardDefault,
+                'reward_month'               => null,
+            ]));
         });
+
+        AuditLogger::record(
+            'sp_evaluator_apologized',
+            'scientific_production',
+            "توثيق اعتذار المقيم ({$oldName}) في اللجنة رقم ({$committee->round_number}) للطلب (#{$application->application_no}) واستبداله بـ ({$newMember->name_with_title}).",
+            $eval,
+            ['evaluator_name_snapshot' => $oldName, 'apology_reason' => $apologyReason],
+            ['evaluator_name_snapshot' => $newMember->name_with_title, 'replaced_by_name' => $newMember->name_with_title],
+            $application->id,
+            $application->application_no
+        );
 
         return redirect()
             ->route('admin.scientific_production.show', $application->id)
-            ->with('success', "تم استبدال ({$oldName}) بالمقيم البديل ({$newMember->name_with_title}) بنجاح. يمكنك الآن فتح محرر القرارات لتوليد الكتاب المحدث.");
+            ->with('success', "تم توثيق اعتذار ({$oldName}) في قائمة الدكاترة المعتذرين واستبداله بالمقيم البديل ({$newMember->name_with_title}) بنجاح. يمكنك الآن فتح محرر القرارات لتوليد الكتاب المحدث.");
     }
 
     /**
-     * إعادة احتساب نتيجة اللجنة وتحديث وضع المعاملة وفق قاعدة (2 أو 3 من 3) وحد أقصى (أساسية + تظلم واحدة)
+     * إعادة احتساب نتيجة اللجنة وتحديث وضع المعاملة وفق قاعدة (2 أو 3 من 3) وحد أقصى فرصتين (أساسية + تظلم واحدة فقط).
+     * ملاحظة: اعتذارات الدكاترة غير محدودة ولا تؤثر أبداً على فرص المرشح.
      */
     private function recomputeCommitteeOutcome(ScientificProductionCommittee $committee, Application $application, Carbon $lastDate): string
     {
+        // حماية ضد التقييمات المتأخرة على لجنة قديمة مستبدلة بلجنة تظلم أحدث: نُبقي النتيجة والمكافأة دون تغيير حالة الطلب أو اللجنة الأحدث
+        $latestRound = (int) ($application->scientificProductionCommittees()->max('round_number') ?? $committee->round_number);
+        if ($committee->status === 'superseded' || (int) $committee->round_number < $latestRound) {
+            return 'superseded';
+        }
+
         $active = $committee->activeEvaluators;
         $posCount = $active->where('status', 'positive')->count();
         $negCount = $active->where('status', 'negative')->count();
@@ -1050,48 +1128,57 @@ class ScientificProductionController extends Controller
         if ($posCount >= 2) {
             $committee->update(['status' => 'approved']);
 
-            $wasAlreadyMoved = ($application->status !== 'بانتظار لجنة إنتاج علمي');
-            $application->update([
-                'status' => 'بانتظار المقابلة',
-                'scientific_production_approved' => true,
-                'scientific_production_substatus' => 'completed',
-                'scientific_production_decision_no' => $committee->decision_no,
-                'scientific_production_date' => $lastDate->format('Y-m-d'),
-                'rejection_reason' => null,
-            ]);
+            $isStillInSpStage = ($application->status === 'بانتظار لجنة إنتاج علمي');
+            if ($isStillInSpStage) {
+                $application->update([
+                    'status'                            => 'بانتظار المقابلة',
+                    'scientific_production_approved'    => true,
+                    'scientific_production_substatus'   => 'completed',
+                    'scientific_production_decision_no' => $committee->decision_no,
+                    'scientific_production_date'        => $lastDate->format('Y-m-d'),
+                    'rejection_reason'                  => null,
+                ]);
 
-            if (!$wasAlreadyMoved) {
                 $application->notifyUniversityOfStatusChange(
                     'بانتظار المقابلة',
-                    'تمت الموافقة على الإنتاج العلمي (نجاح الدفعة رقم ' . $committee->round_number . ') وإحالة المرشح إلى مقابلة الأهلية.'
+                    'تمت الموافقة على الإنتاج العلمي (نجاح اللجنة رقم ' . $committee->round_number . ') وإحالة المرشح إلى مقابلة الأهلية.'
                 );
             }
             return 'approved';
         } elseif ($negCount >= 2) {
             $committee->update(['status' => 'rejected']);
 
-            if ($committee->round_number < 2) {
+            // الفرصة الأولى (اللجنة الأساسية): عند ورود تقييمين سلبيين ينتقل فوراً لحالة التظلم (يحق له تظلم واحد فقط)
+            if ((int) $committee->round_number < 2) {
+                $wasAlreadyAppeal = ($application->scientific_production_substatus === 'awaiting_appeal');
                 $application->update([
-                    'scientific_production_substatus' => 'awaiting_appeal',
+                    'scientific_production_substatus'   => 'awaiting_appeal',
                     'scientific_production_decision_no' => $committee->decision_no,
-                    'scientific_production_date' => $lastDate->format('Y-m-d'),
+                    'scientific_production_date'        => $lastDate->format('Y-m-d'),
                 ]);
+
+                if (!$wasAlreadyAppeal) {
+                    $application->notifyUniversityOfStatusChange(
+                        'بانتظار لجنة إنتاج علمي',
+                        'ورد تقييمان سلبيان في اللجنة الأساسية للإنتاج العلمي؛ انتقل الطلب إلى حالة (بانتظار التظلم) ويحق للمرشح تقديم طلب تظلم واحد فقط لتشكيل لجنة جديدة.'
+                    );
+                }
                 return 'awaiting_appeal';
             }
 
-            // بعد رفض لجنة التظلم (الدفعة 2) يصبح المرشح مرفوضاً نهائياً
+            // الفرصة الثانية والأخيرة (لجنة التظلم): عند ورود تقييمين سلبيين أو أكثر يفقد المرشح حقه في التقديم ويتحول لمرفوض نهائياً
             $wasAlreadyRejected = ($application->status === 'مرفوض');
             $reason = $application->rejection_reason
-                ?: 'عدم استيفاء معايير الإنتاج العلمي والأبحاث المحكمة بعد التقييم وتقديم التظلم.';
+                ?: 'عدم استيفاء معايير الإنتاج العلمي والأبحاث المحكمة بعد التقييم وتقديم التظلم (استنفاد الفرصتين المعتمدتين).';
 
             $application->update([
-                'status' => 'مرفوض',
-                'scientific_production_approved' => false,
-                'scientific_production_substatus' => 'final_rejected',
+                'status'                            => 'مرفوض',
+                'scientific_production_approved'    => false,
+                'scientific_production_substatus'   => 'final_rejected',
                 'scientific_production_decision_no' => $committee->decision_no,
-                'scientific_production_date' => $lastDate->format('Y-m-d'),
-                'scientific_production_notes' => $reason,
-                'rejection_reason' => $reason,
+                'scientific_production_date'        => $lastDate->format('Y-m-d'),
+                'scientific_production_notes'       => $reason,
+                'rejection_reason'                  => $reason,
             ]);
 
             if (!$wasAlreadyRejected) {
@@ -1100,7 +1187,9 @@ class ScientificProductionController extends Controller
             return 'final_rejected';
         } else {
             $committee->update(['status' => 'pending']);
-            $application->update(['scientific_production_substatus' => 'in_evaluation']);
+            if ($application->status === 'بانتظار لجنة إنتاج علمي') {
+                $application->update(['scientific_production_substatus' => 'in_evaluation']);
+            }
             return 'pending';
         }
     }

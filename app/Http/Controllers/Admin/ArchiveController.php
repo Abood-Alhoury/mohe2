@@ -114,13 +114,45 @@ class ArchiveController extends Controller
 
     private function buildArchiveQuery(Request $request)
     {
-        $query = Application::with([
-                'candidate',
-                'workUniversity',
-                'educations.level',
-                'decisions',
-                'latestDecision'
+        $query = Application::query()
+            ->select([
+                'id',
+                'candidate_id',
+                'parent_application_id',
+                'service_type_id',
+                'application_no',
+                'request_type',
+                'application_purpose',
+                'previous_service_code',
+                'work_university_id',
+                'work_faculty',
+                'work_department',
+                'status',
+                'created_at',
+                'updated_at',
             ])
+            ->with([
+                'candidate:id,full_name,national_id',
+                'workUniversity:id,name',
+                'parentApplication:id,work_university_id',
+                'parentApplication.workUniversity:id,name',
+                'decisions:id,application_id,decision_no,decision_date,file_path,eligibility_decision_no,eligibility_decision_date,document_type,created_at',
+                'latestDecision' => function ($q) {
+                    $q->select([
+                        'application_decisions.id',
+                        'application_decisions.application_id',
+                        'application_decisions.decision_no',
+                        'application_decisions.decision_date',
+                        'application_decisions.file_path',
+                        'application_decisions.eligibility_decision_no',
+                        'application_decisions.eligibility_decision_date',
+                        'application_decisions.document_type',
+                        'application_decisions.created_at',
+                    ]);
+                },
+            ])
+            ->where('status', '!=', 'ملغى')
+            ->excludeTransferredOut()
             ->where(function ($query) {
                 $query->whereIn('status', ['تم الصدور', 8, '8'])
                       ->orWhereHas('decisions');

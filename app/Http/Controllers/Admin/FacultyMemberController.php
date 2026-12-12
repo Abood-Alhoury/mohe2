@@ -303,7 +303,10 @@ class FacultyMemberController extends Controller
         if ($request->filled('university_name_manual')) {
             $name = trim($request->university_name_manual);
             $uni = LookupUniversity::findOfficialByName($name)
-                ?? LookupUniversity::firstOrCreate(['name' => $name], ['country_id' => 1]);
+                ?? LookupUniversity::firstOrCreate(
+                    ['name' => $name],
+                    ['country_id' => LookupUniversity::SYRIA_COUNTRY_ID, 'type' => LookupUniversity::TYPE_PRIVATE]
+                );
             return [$uni->id, $uni->name];
         }
         if ($existing) {

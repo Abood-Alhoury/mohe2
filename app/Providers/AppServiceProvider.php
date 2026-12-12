@@ -4,10 +4,23 @@ namespace App\Providers;
 
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\View;
+use App\Models\Application;
+use App\Models\ApplicationDecision;
 use App\Models\ApplicationMessage;
+use App\Models\EquivalenceProfile;
+use App\Models\FacultyMember;
+use App\Models\LookupCountry;
+use App\Models\LookupEducationLevel;
+use App\Models\LookupUniversity;
+use App\Models\ScientificProductionCommittee;
+use App\Models\ScientificProductionEvaluator;
+use App\Models\SiteSetting;
+use App\Models\User;
+use App\Observers\AuditModelObserver;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -24,6 +37,25 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Paginator::useBootstrapFive();
+
+        // تسجيل مراقب سجل العمليات الإدارية (Audit Log) على كافة الجداول التشغيلية الأساسية
+        foreach ([
+            Application::class,
+            ApplicationDecision::class,
+            ScientificProductionCommittee::class,
+            ScientificProductionEvaluator::class,
+            FacultyMember::class,
+            User::class,
+            SiteSetting::class,
+            LookupUniversity::class,
+            LookupCountry::class,
+            LookupEducationLevel::class,
+            EquivalenceProfile::class,
+        ] as $auditableModel) {
+            $auditableModel::observe(AuditModelObserver::class);
+        }
+
         RateLimiter::for('login', function (Request $request) {
             $email = mb_strtolower((string) $request->input('email', ''));
 
@@ -41,6 +73,8 @@ class AppServiceProvider extends ServiceProvider
                     ->take(10)
                     ->get();
                 $view->with('adminNotifications', $adminNotifications);
+
+                \App\Services\DataRetentionService::schedulePassiveDailyCheck();
             }
         });
 

@@ -8,13 +8,18 @@ use App\Models\Builders\ApplicationBuilder;
 
 class Application extends Model
 {
+    public const MAX_INTERVIEW_ATTEMPTS = 3;
+
     protected $table = 'applications';
 
     protected $fillable = [
         'candidate_id',
         'parent_application_id',
+        'previous_service_code',
+        'service_type_id',
         'application_no',
         'request_type',
+        'application_purpose',
         'work_university_id',
         'work_faculty',
         'work_department',
@@ -28,6 +33,9 @@ class Application extends Model
         'interview_date',
         'interview_time',
         'interview_notes',
+        'interview_absences_count',
+        'interview_absence_history',
+        'interview_last_result',
         'eligibility_decision_no',
         'eligibility_decision_date',
         'user_id',
@@ -39,11 +47,36 @@ class Application extends Model
         'scientific_production_notes',
         'scientific_production_substatus',
         'rejection_reason',
+        'cancelled_at',
+        'cancellation_reason',
+        'custom_fields_data',
     ];
 
     protected $casts = [
-        'is_residence_exempt' => 'boolean',
+        'is_residence_exempt'       => 'boolean',
+        'interview_absences_count'  => 'integer',
+        'interview_absence_history' => 'array',
+        'custom_fields_data'        => 'array',
+        'cancelled_at'              => 'datetime',
     ];
+
+    public const ADMIN_SIDEBAR_BADGES_CACHE_KEY = 'mohe_admin_sidebar_badges_v1';
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => static::flushAdminSidebarBadgesCache());
+        static::deleted(fn () => static::flushAdminSidebarBadgesCache());
+    }
+
+    public static function flushAdminSidebarBadgesCache(): void
+    {
+        try {
+            \Illuminate\Support\Facades\Cache::forget(self::ADMIN_SIDEBAR_BADGES_CACHE_KEY);
+            \Illuminate\Support\Facades\Cache::forget(self::ADMIN_SIDEBAR_BADGES_CACHE_KEY . '_sp');
+        } catch (\Throwable $e) {
+            // تجاهل عند غياب الكاش
+        }
+    }
 
     public function newEloquentBuilder($query)
     {
@@ -53,7 +86,7 @@ class Application extends Model
     public function getStatusAttribute($value)
     {
         if (is_numeric($value)) {
-            return ApplicationStatus::find($value)?->name ?? $value;
+            return ApplicationStatus::nameById((int) $value) ?? $value;
         }
         return $value;
     }
@@ -62,9 +95,9 @@ class Application extends Model
     {
         if (is_string($value) && !is_numeric($value)) {
             if ($value === 'إنتاج علمي' || $value === 'بانتظار لجنة الإنتاج العلمي') {
-                $id = ApplicationStatus::where('name', 'بانتظار لجنة إنتاج علمي')->value('id') ?? 5;
+                $id = ApplicationStatus::idByName('بانتظار لجنة إنتاج علمي') ?? 5;
             } else {
-                $id = ApplicationStatus::where('name', $value)->value('id');
+                $id = ApplicationStatus::idByName($value);
             }
             $this->attributes['status'] = $id ?? 2;
         } else {
@@ -75,7 +108,7 @@ class Application extends Model
     public function getRequestTypeAttribute($value)
     {
         if (is_numeric($value)) {
-            return ApplicationRequestType::find($value)?->name ?? $value;
+            return ApplicationRequestType::nameById((int) $value) ?? $value;
         }
         return $value;
     }
@@ -83,7 +116,7 @@ class Application extends Model
     public function setRequestTypeAttribute($value)
     {
         if (is_string($value) && !is_numeric($value)) {
-            $id = ApplicationRequestType::where('name', $value)->value('id');
+            $id = ApplicationRequestType::idByName($value);
             $this->attributes['request_type'] = $id ?? 1;
         } else {
             $this->attributes['request_type'] = $value;
@@ -117,7 +150,11 @@ class Application extends Model
     {
         $typeName = (string) ($this->request_type ?? $this->requestType?->name ?? '');
 
-        if (str_contains($typeName, 'تطبيقي') || str_contains($typeName, 'سماح') || str_contains($typeName, 'هيئة تدريسية')) {
+        if (
+            str_contains($typeName, 'تطبيقي') ||
+            str_contains($typeName, 'سماح') ||
+            str_contains($typeName, 'هيئة تدريسية')
+        ) {
             return false;
         }
 
@@ -125,8 +162,246 @@ class Application extends Model
             return true;
         }
 
+        if (str_contains($typeName, 'ماجستير') && (str_contains($typeName, 'خارجي') || str_contains($typeName, 'غير سوري'))) {
+            return false;
+        }
+
         $rawId = (int) ($this->attributes['request_type'] ?? 0);
         return in_array($rawId, [2, 3, 6, 7], true);
+    }
+
+    public function serviceType()
+    {
+        return $this->belongsTo(ServiceType::class, 'service_type_id');
+    }
+
+    public function isCancelled(): bool
+    {
+        return $this->status === 'ملغى' || $this->cancelled_at !== null;
+    }
+
+    /**
+     * التحقق مما إذا كان الطلب قد أُرشف رسمياً في سجل الأرشيف لدى الجامعة
+     * (إما بصدور القرار النهائي «تم الصدور / موافقة» أو بإصدار ورفع قرار رسمي أو كتاب عدم موافقة في application_decisions).
+     */
+    public function isInUniversityArchive(): bool
+    {
+        $rawStatus = $this->getRawOriginal('status');
+        $statusName = trim((string) $this->status);
+
+        if (
+            (is_numeric($rawStatus) && (int) $rawStatus === 8)
+            || in_array($statusName, ['تم الصدور', 'موافقة'], true)
+        ) {
+            return true;
+        }
+
+        return $this->relationLoaded('decisions')
+            ? $this->decisions->isNotEmpty()
+            : $this->decisions()->exists();
+    }
+
+    /**
+     * التحقق مما إذا كان يحق للجامعة حذف هذا الطلب نهائياً من بوابتها.
+     * القاعدة المعتمدة: يُسمح للجامعة بحذف الطلب نهائياً في أي مرحلة قبل الأرشفة،
+     * ومتى ما تأرشف الطلب في أرشيف الجامعة لا يمكن حذفه من عندها إطلاقاً.
+     */
+    public function canBeDeletedByUniversity(): bool
+    {
+        return !$this->isInUniversityArchive();
+    }
+
+    public function isUpgrade(): bool
+    {
+        return ($this->application_purpose ?? 'new') === 'upgrade';
+    }
+
+    public function isTransfer(): bool
+    {
+        return ($this->application_purpose ?? 'new') === 'transfer';
+    }
+
+    /**
+     * التحقق مما إذا كانت المعاملة «ترقية مع نقل تلقائي» من جامعة أخرى.
+     */
+    public function isUpgradeWithTransfer(): bool
+    {
+        if (!$this->isUpgrade() || !$this->parent_application_id) {
+            return false;
+        }
+
+        $parentUniId = $this->relationLoaded('parentApplication')
+            ? (int) ($this->parentApplication?->work_university_id ?? 0)
+            : (int) (self::where('id', $this->parent_application_id)->value('work_university_id') ?? 0);
+
+        return $parentUniId > 0 && $parentUniId !== (int) $this->work_university_id;
+    }
+
+    public function purposeLabel(): string
+    {
+        if ($this->isUpgradeWithTransfer()) {
+            return 'ترقية ونقل';
+        }
+
+        return match ($this->application_purpose ?? 'new') {
+            'upgrade'  => 'ترقية',
+            'transfer' => 'نقل مرشح',
+            default    => 'طلب جديد',
+        };
+    }
+
+    public function childApplications()
+    {
+        return $this->hasMany(self::class, 'parent_application_id');
+    }
+
+    /**
+     * استبعاد السجلات المؤرشفة القديمة للمرشحين الذين نُقلوا لاحقاً (بنقل أو بترقية+نقل معتمدة) إلى جامعة أخرى،
+     * بحيث يظهر المرشح فقط في أرشيف جامعته الجديدة دون بقاء سجله في أرشيف الجامعة السابقة.
+     */
+    public function scopeExcludeTransferredOut($query)
+    {
+        $issuedId = ApplicationStatus::idByName('تم الصدور') ?? 8;
+        $rejectedId = ApplicationStatus::idByName('مرفوض') ?? 9;
+
+        return $query->where(function ($outer) use ($issuedId, $rejectedId) {
+            // لا نُخفي قرارات الرفض المستقلة؛ نُخفي فقط السجل المعتمد السابق إذا صدر للمرشح قرار أحدث في جامعة أخرى
+            $outer->whereIn('applications.status', [$rejectedId, 'مرفوض', 9, '9', 10, '10'])
+                ->orWhereNotExists(function ($sub) use ($issuedId) {
+                    $sub->select(\Illuminate\Support\Facades\DB::raw(1))
+                        ->from('applications as newer_apps')
+                        ->whereColumn('newer_apps.candidate_id', 'applications.candidate_id')
+                        ->whereColumn('newer_apps.id', '>', 'applications.id')
+                        ->whereColumn('newer_apps.work_university_id', '!=', 'applications.work_university_id')
+                        ->whereNull('newer_apps.cancelled_at')
+                        ->whereIn('newer_apps.status', [$issuedId, 'تم الصدور', 8, '8']);
+                });
+        });
+    }
+
+    /**
+     * تحديد الرمز المعياري للخدمة (service_types.code) لهذا الطلب.
+     */
+    public function serviceCode(): string
+    {
+        if ($this->relationLoaded('serviceType') && $this->serviceType?->code) {
+            return (string) $this->serviceType->code;
+        }
+        if (!empty($this->service_type_id)) {
+            $code = ServiceType::where('id', $this->service_type_id)->value('code');
+            if ($code) {
+                return (string) $code;
+            }
+        }
+
+        $typeName = (string) ($this->request_type ?? $this->requestType?->name ?? '');
+        $rawId = (int) ($this->attributes['request_type'] ?? 0);
+
+        if ($rawId === 4 || str_contains($typeName, 'سماح') || str_contains($typeName, 'هيئة تدريسية')) {
+            return 'permission_request';
+        }
+        if (str_contains($typeName, 'دكتور')) {
+            return (str_contains($typeName, 'خارج') || str_contains($typeName, 'غير سور') || $rawId === 7)
+                ? 'phd_external_theoretical'
+                : 'phd_internal_theoretical';
+        }
+        if (str_contains($typeName, 'خارج') || str_contains($typeName, 'غير سور') || $rawId === 5) {
+            return str_contains($typeName, 'نظري')
+                ? 'master_external_theoretical'
+                : 'master_external_applied';
+        }
+        if (str_contains($typeName, 'نظري') || $rawId === 2) {
+            return 'master_internal_theoretical';
+        }
+
+        return 'master_internal_applied';
+    }
+
+    public function previousServiceLabel(): ?string
+    {
+        if (empty($this->previous_service_code)) {
+            return null;
+        }
+        return \App\Services\CandidateEligibilityService::serviceLabel((string) $this->previous_service_code);
+    }
+
+    /**
+     * التحقق مما إذا كانت المعاملة تتطلب لجنة إنتاج علمي (الدكتوراه الداخلية والخارجية حصراً، دون الماجستير والسماح بالتدريس)
+     */
+    public function requiresScientificProduction(): bool
+    {
+        $typeName = (string) ($this->request_type ?? $this->requestType?->name ?? '');
+
+        if (
+            str_contains($typeName, 'ماجستير') ||
+            str_contains($typeName, 'سماح') ||
+            str_contains($typeName, 'هيئة تدريسية')
+        ) {
+            return false;
+        }
+
+        if (str_contains($typeName, 'دكتوراه') || str_contains($typeName, 'دكتورة')) {
+            return true;
+        }
+
+        $rawId = (int) ($this->attributes['request_type'] ?? 0);
+        return in_array($rawId, [3, 7], true);
+    }
+
+    /**
+     * هل المعاملة دكتوراه سورية (داخلية)؟
+     */
+    public function isInternalDoctorate(): bool
+    {
+        if (!$this->requiresScientificProduction()) {
+            return false;
+        }
+        $typeName = (string) ($this->request_type ?? $this->requestType?->name ?? '');
+        $rawId = (int) ($this->attributes['request_type'] ?? 0);
+
+        return $rawId === 3
+            || str_contains($typeName, 'داخلي')
+            || (str_contains($typeName, 'سوري') && !str_contains($typeName, 'غير سوري'));
+    }
+
+    /**
+     * هل المعاملة دكتوراه غير سورية (خارجية)؟
+     */
+    public function isForeignDoctorate(): bool
+    {
+        if (!$this->requiresScientificProduction()) {
+            return false;
+        }
+        $typeName = (string) ($this->request_type ?? $this->requestType?->name ?? '');
+        $rawId = (int) ($this->attributes['request_type'] ?? 0);
+
+        return $rawId === 7
+            || str_contains($typeName, 'خارجي')
+            || str_contains($typeName, 'غير سوري');
+    }
+
+    /**
+     * نطاق استعلام موحد لمعاملات الدكتوراه الخاضعة للإنتاج العلمي (الداخلية والخارجية حصراً)
+     */
+    public function scopeDoctorateScientificProduction($query)
+    {
+        $doctorateTypeIds = ApplicationRequestType::cachedAll()
+            ->filter(function ($type) {
+                $name = (string) ($type->name ?? '');
+                return str_contains($name, 'دكتور')
+                    && !str_contains($name, 'سماح')
+                    && !str_contains($name, 'هيئة تدريسية')
+                    && !str_contains($name, 'ماجستير');
+            })
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $ids = array_values(array_unique(array_merge([3, 7], $doctorateTypeIds)));
+
+        return $query->whereIn('request_type', $ids);
     }
 
     public function statusRelation()
@@ -382,6 +657,14 @@ class Application extends Model
         return $this->hasMany(ApplicationCommitteeMember::class, 'application_id')
             ->where('role_type', 'reserve')
             ->orderBy('id');
+    }
+
+    public function apologizedCommitteeMembers()
+    {
+        return $this->hasMany(ApplicationCommitteeMember::class, 'application_id')
+            ->where('role_type', 'apologized')
+            ->orderByDesc('apologized_at')
+            ->orderByDesc('id');
     }
 }
 
