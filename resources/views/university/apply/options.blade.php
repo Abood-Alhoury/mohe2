@@ -47,11 +47,11 @@
             </div>
             <h5 class="fw-bold mb-1" style="color: var(--primary-container);">دكتوراه سورية</h5>
             <span class="label-sm text-muted d-block mb-3">Syrian Doctorate</span>
-            <p class="body-md small text-muted mb-0">لتعادل درجة الدكتوراه الصادرة عن إحدى الجامعات السورية الحكومية أو الخاصة.</p>
+            <p class="body-md small text-muted mb-0">لتعادل وتقييم درجة الدكتوراه الصادرة عن الجامعات السورية (تقييم الإنتاج العلمي ومقابلة الأهلية).</p>
         </a>
     </div>
 
-    <!-- Option 4A: Foreign Master's - Applied Track (ACTIVE) -->
+    <!-- Option 4: Foreign Master's - Applied Track Only (ACTIVE) -->
     <div class="col-md-4">
         <a href="{{ route('university.apply.foreign_masters_applied') }}" class="card text-center p-4 h-100 text-decoration-none mohe-card active-option-card position-relative" style="border-radius: 8px; border-top: 3.5px solid var(--heritage-gold) !important;">
             <div class="card-option-badge">متاح للتقديم</div>
@@ -61,19 +61,6 @@
             <h5 class="fw-bold mb-1" style="color: var(--primary-container);">ماجستير خارجي (مسار تطبيقي)</h5>
             <span class="label-sm text-muted d-block mb-3">Foreign Master's (Applied Track)</span>
             <p class="body-md small text-muted mb-0">لتعادل درجة الماجستير غير السورية لتدريس الجوانب التطبيقية (بدون شرط خبرة السنتين، مع حركات الإقامة أو الإعفاء للتخصصات النظرية).</p>
-        </a>
-    </div>
-
-    <!-- Option 4B: Foreign Master's - Theoretical Track (ACTIVE) -->
-    <div class="col-md-4">
-        <a href="{{ route('university.apply.foreign_masters_theoretical') }}" class="card text-center p-4 h-100 text-decoration-none mohe-card active-option-card position-relative" style="border-radius: 8px; border-top: 3.5px solid var(--heritage-gold) !important;">
-            <div class="card-option-badge">متاح للتقديم</div>
-            <div class="option-icon-wrapper mx-auto mb-3">
-                <i class="fa-solid fa-globe fs-1" style="color: var(--heritage-gold);"></i>
-            </div>
-            <h5 class="fw-bold mb-1" style="color: var(--primary-container);">ماجستير خارجي (مسار نظري)</h5>
-            <span class="label-sm text-muted d-block mb-3">Foreign Master's (Theoretical Track)</span>
-            <p class="body-md small text-muted mb-0">لتعادل درجة الماجستير غير السورية لتدريس المقررات النظرية (يتطلب خبرة سنتين فأكثر مع عقود وإيصالات وشهادة خبرة وإثبات الإقامة أو الإعفاء).</p>
         </a>
     </div>
 

@@ -33,7 +33,7 @@
                     </td>
                     <td style="width: 28%; text-align: center; vertical-align: top;">
                         @if(!empty($logoDataUri))
-                            <img src="{{ $logoDataUri }}" alt="الشعار الرسمي" style="width: 82px; opacity: 0.35; object-fit: contain;">
+                            <img src="{{ $logoDataUri }}" alt="الشعار الرسمي" style="width: 82px; height: auto; object-fit: contain;">
                         @endif
                     </td>
                     <td dir="ltr" style="width: 36%; text-align: center; vertical-align: top; font-size: 11.5pt; font-weight: 700; line-height: 1.4;">
@@ -130,7 +130,7 @@
                     </td>
                     <td style="width: 24%; text-align: center; vertical-align: top;">
                         @if(!empty($logoDataUri))
-                            <img src="{{ $logoDataUri }}" alt="الشعار الرسمي" style="width: 82px; opacity: 0.35; object-fit: contain;">
+                            <img src="{{ $logoDataUri }}" alt="الشعار الرسمي" style="width: 82px; height: auto; object-fit: contain;">
                         @endif
                     </td>
                     <td dir="ltr" style="width: 38%; text-align: left; vertical-align: top; font-size: 11.5pt; font-weight: 700; line-height: 1.4;">

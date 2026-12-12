@@ -1,448 +1,255 @@
-<!-- MOZHAKKARA DOCUMENT PAPER SNIPPET -->
+<!-- MOZHAKKARA OFFICIAL BLACK & WHITE A4 PAPER SNIPPET -->
 @php
-    $reqType = $application->request_type ?? '';
+    $reqType = (string) ($application->request_type ?? '');
     $isForeignDoctorate = str_contains($reqType, 'دكتورة خارجية') || str_contains($reqType, 'دكتوراه خارجية');
-    $isForeignMaster = !$isForeignDoctorate && (str_contains($reqType, 'ماجستير خارجي') || (str_contains($reqType, 'خارجي') && !str_contains($reqType, 'دكتور')) || str_contains($reqType, 'غير سوري'));
-    $isFacultyPermission = !$isForeignMaster && !$isForeignDoctorate && (str_contains($reqType, 'سماح') || str_contains($reqType, 'هيئة تدريسية'));
+    $isInternalDoctorate = !$isForeignDoctorate && (str_contains($reqType, 'دكتور') || str_contains($reqType, 'دكتورة'));
+    $isAnyDoctorate = $isForeignDoctorate || $isInternalDoctorate;
+    $isForeignMaster = !$isAnyDoctorate && (str_contains($reqType, 'ماجستير خارجي') || (str_contains($reqType, 'خارجي') && !str_contains($reqType, 'دكتور')) || str_contains($reqType, 'غير سوري'));
+    $isFacultyPermission = !$isForeignMaster && !$isAnyDoctorate && (str_contains($reqType, 'سماح') || str_contains($reqType, 'هيئة تدريسية'));
+
     $govEd = $govEd ?? ($application->educations ? $application->educations->first(function($e) {
         return $e->thesis_title === 'عضو هيئة تدريسية في جامعة حكومية' || (optional($e->level)->name && str_contains(optional($e->level)->name, 'حكومية'));
     }) : null);
+
     if (!isset($phdEd) || str_contains($phdEd->thesis_title ?? '', 'هيئة تدريسية') || str_contains($phdEd->thesis_title ?? '', 'مركز بحوث')) {
         $phdEd = $application->educations ? $application->educations->first(function($e) {
-            return $e->thesis_title === 'شهادة الدكتوراه' || (optional($e->level)->name == 'دكتوراه' && !str_contains($e->thesis_title ?? '', 'هيئة تدريسية') && !str_contains($e->thesis_title ?? '', 'مركز بحوث'));
+            return $e->thesis_title === 'شهادة الدكتوراه'
+                || ((optional($e->level)->name === 'دكتوراه' || (int) $e->education_level_id === 3)
+                    && !str_contains($e->thesis_title ?? '', 'هيئة تدريسية')
+                    && !str_contains($e->thesis_title ?? '', 'مركز بحوث'));
         }) : null;
     }
+
+    $residences = collect();
+    if ($isForeignMaster && $masterEd && $masterEd->residences) {
+        $residences = $masterEd->residences->sortBy('entry_date')->values();
+    } elseif ($phdEd && $phdEd->residences && $phdEd->residences->count() > 0) {
+        $residences = $phdEd->residences->sortBy('entry_date')->values();
+    }
+    $showResidencesSection = $isForeignMaster || $isForeignDoctorate || !empty($application->is_residence_exempt) || $residences->count() > 0;
+    $staySummary = $showResidencesSection ? \App\Models\Application::calculateResidenceSummary($residences) : null;
 @endphp
 
-<div class="moz-wrapper">
-    <div class="moz-header d-flex justify-content-between align-items-center mb-2 pb-2" style="border-bottom: 3px double var(--heritage-gold, #C5A059);">
-        <div class="d-flex align-items-center gap-3">
-            <div class="mohe-emblem-ring" style="border: none; background: transparent; box-shadow: none;">
-                <img src="{{ asset('assets/report_logo.png') }}" alt="شعار الجمهورية العربية السورية" style="width: 98px; height: 98px; object-fit: contain;">
-            </div>
-            <div class="moz-header-text text-start">
-                <div class="ar" style="font-weight: 700; color: #1A2A44; font-size: 1.15rem; line-height: 1.3;">الجمهورية العربية السورية</div>
-                <div class="ar" style="font-weight: 700; color: #1A2A44; font-size: 1.15rem; line-height: 1.3;">وزارة التعليم العالي والبحث العلمي</div>
-                <div class="en" style="font-size: 0.72rem; color: #555; letter-spacing: 0.5px;">MINISTRY OF HIGHER EDUCATION AND SCIENTIFIC RESEARCH</div>
-            </div>
-        </div>
+<div class="moz-wrapper" id="mozA4Wrapper">
+<div class="moz-fit-inner" id="mozA4Inner">
+    {{-- الترويسة الرسمية ثلاثية الأعمدة بالأبيض والأسود --}}
+    <table class="moz-header-table">
+        <tr>
+            <td class="moz-hdr-ar">
+                <div>الجمهورية العربية السورية</div>
+                <div>مجلس التعليم العالي</div>
+            </td>
+            <td class="moz-hdr-emblem">
+                <img src="{{ asset('assets/syrian_eagle_gold.png') }}?v=20261210" alt="شعار الجمهورية العربية السورية">
+            </td>
+            <td class="moz-hdr-en" dir="ltr">
+                <div>Syrian Arab Republic</div>
+                <div>Council of Higher Education</div>
+            </td>
+        </tr>
+    </table>
+
+    {{-- عنوان المذكرة --}}
+    <div class="moz-title-box">
+        <div class="moz-title">مذكرة عرض بيانات المرشح</div>
+        <div class="moz-subtitle">{{ $reqType ?: 'معادلة شهادة علمية' }}</div>
     </div>
-    
+
+    {{-- شريط بيانات الطلب الأساسية --}}
+    <table class="moz-meta-strip">
+        <tr>
+            <td class="ml"><i class="fa-solid fa-hashtag ms-1"></i> رقم الطلب :</td>
+            <td class="mv" style="font-family: monospace; font-size: 12px;">{{ $application->application_no ?? ('#' . $application->id) }}</td>
+            <td class="ml"><i class="fa-regular fa-calendar ms-1"></i> تاريخ الطلب :</td>
+            <td class="mv">{{ format_sys_date($application->created_at ?? now()) }}</td>
+        </tr>
+        <tr>
+            <td class="ml"><i class="fa-solid fa-file-lines ms-1"></i> نوع الطلب :</td>
+            <td class="mv">{{ $reqType ?: 'تعادل شهادة' }}</td>
+            <td class="ml"><i class="fa-solid fa-building-columns ms-1"></i> الجامعة الطالبة :</td>
+            <td class="mv">{{ optional($application->workUniversity)->name ?? '---' }}</td>
+        </tr>
+        @if($application->new_uni_request_no || $application->new_uni_request_date || $application->work_faculty || $application->work_department)
+        <tr>
+            <td class="ml"><i class="fa-solid fa-envelope-open-text ms-1"></i> كتاب الجامعة :</td>
+            <td class="mv">
+                @if($application->new_uni_request_no || $application->new_uni_request_date)
+                    رقم ({{ $application->new_uni_request_no ?: '---' }}) — تاريخ {{ format_sys_date($application->new_uni_request_date) }}
+                @else
+                    ---
+                @endif
+            </td>
+            <td class="ml"><i class="fa-solid fa-sitemap ms-1"></i> الكلية / القسم :</td>
+            <td class="mv">{{ $application->work_faculty ?: '---' }}{{ $application->work_department ? (' — ' . $application->work_department) : '' }}</td>
+        </tr>
+        @endif
+    </table>
+
+    {{-- 1. البيانات الشخصية للمرشح --}}
+    <div class="moz-section">
+        <span><i class="fa-solid fa-user"></i> أولاً: البيانات الشخصية للمرشح</span>
+    </div>
+    <div class="cname">الاسم الكامل للمرشح : {{ $candidate->full_name ?? '---' }}</div>
+    <table class="mt">
+        <tr>
+            <td class="l">الرقم الوطني :</td>
+            <td class="v" style="font-weight: 700; font-family: monospace;">{{ $candidate->national_id ?? '---' }}</td>
+            <td class="l">الجنسية :</td>
+            <td class="v">{{ $candidate->is_syrian ? 'سورية' : (optional($candidate->nationality)->name ?? 'غير سورية') }}</td>
+        </tr>
+        <tr>
+            <td class="l">تاريخ الميلاد :</td>
+            <td class="v">{{ format_sys_date($candidate->dob) }}</td>
+            <td class="l">الصفة / الوظيفة :</td>
+            <td class="v">{{ $isFacultyPermission ? (optional($govEd)->rank ?? $candidate->job_title ?? 'عضو هيئة تدريسية') : ($candidate->job_title ?: '---') }}</td>
+        </tr>
+        <tr>
+            <td class="l">رقم الجوال :</td>
+            <td class="v">{{ $candidate->mobile ?: '---' }}</td>
+            <td class="l">رقم الهاتف :</td>
+            <td class="v">{{ $candidate->phone ?: '---' }}</td>
+        </tr>
+        <tr>
+            <td class="l">البريد الإلكتروني :</td>
+            <td class="v">{{ $candidate->email ?: '---' }}</td>
+            <td class="l">العنوان التفصيلي :</td>
+            <td class="v">{{ $candidate->address ?: '---' }}</td>
+        </tr>
+    </table>
+
+    {{-- بيانات التعيين في الجامعة الحكومية (لمعاملة السماح بالتدريس فقط) --}}
     @if($isFacultyPermission)
-        {{-- =========================================================================
-             CUSTOM MOZHAKKARA FOR FACULTY TEACHING PERMISSION (عضو هيئة تدريسية - سماح)
-        ========================================================================= --}}
-        <div class="moz-title">(مذكرة العرض - سماح بالتدريس)</div>
-
-        {{-- 1. البيانات الشخصية --}}
-        <div class="moz-section"><i class="fa-solid fa-user me-1"></i> البيانات الشخصية للمرشح :</div>
-        <table class="mt">
-            <tr>
-                <td class="l">نوع المعاملة :</td>
-                <td style="font-weight:bold; color: var(--imperial-navy);">
-                    {{ $application->request_type ?? 'عضو هيئة تدريسية - سماح بالتدريس' }}
-                </td>
-                <td class="l">رقم المعاملة :</td>
-                <td class="fw-bold">{{ $application->application_no ?? $candidate->id }}</td>
-            </tr>
-        </table>
-        
-        <div class="cname">اسم المرشح : {{ $candidate->full_name }}</div>
-        
-        <table class="mt">
-            <tr><td class="l">الرقم الوطني :</td><td class="fw-bold">{{ $candidate->national_id }}</td><td class="l">الجنسية :</td><td>{{ $candidate->is_syrian ? 'سورية' : (optional($candidate->nationality)->name ?? 'سورية') }}</td></tr>
-            <tr><td class="l">تاريخ الميلاد :</td><td>{{ format_sys_date($candidate->dob) }}</td><td class="l">الصفة الأكاديمية :</td><td>{{ optional($govEd)->rank ?? $candidate->job_title ?? 'عضو هيئة تدريسية' }}</td></tr>
-            <tr><td class="l">رقم الهاتف :</td><td>{{ $candidate->phone ?? '---' }}</td><td class="l">رقم الجوال :</td><td>{{ $candidate->mobile }}</td></tr>
-            <tr><td class="l">البريد الإلكتروني :</td><td colspan="3" style="color: var(--imperial-navy); font-weight: 600;">{{ $candidate->email }}</td></tr>
-            <tr><td class="l">العنوان التفصيلي :</td><td colspan="3">{{ $candidate->address }}</td></tr>
-        </table>
-
-        {{-- 2. بيانات كتاب طلب التقييم الصادر عن الجامعة الخاصة --}}
-        <div class="moz-section"><i class="fa-solid fa-file-signature me-1"></i> بيانات كتاب طلب التقييم الصادر عن الجامعة :</div>
-        <table class="mt">
-            <tr>
-                <td class="l">الجامعة الخاصة الطالبة :</td>
-                <td style="font-weight:bold; color: var(--imperial-navy);">{{ optional($application->workUniversity)->name ?? '---' }}</td>
-                <td class="l">رقم وتاريخ الكتاب :</td>
-                <td><strong>رقم:</strong> {{ $application->new_uni_request_no ?? '---' }} | <strong>بتاريخ:</strong> {{ format_sys_date($application->new_uni_request_date) }}</td>
-            </tr>
-        </table>
-
-        {{-- 3. بيانات التعيين في الجامعة الحكومية السورية --}}
-        <div class="moz-section"><i class="fa-solid fa-building-columns me-1"></i> بيانات التعيين والصفة بالجامعة الحكومية السورية :</div>
+        <div class="moz-section">
+            <span><i class="fa-solid fa-landmark"></i> ثانياً: بيانات التعيين في الجامعة الحكومية السورية</span>
+        </div>
         <table class="mt">
             <tr>
                 <td class="l">الجامعة الحكومية :</td>
-                <td style="font-weight:bold; color: var(--imperial-navy);">{{ $govEd?->university?->name ?? $govEd?->university_other ?? '---' }}</td>
+                <td class="v" style="font-weight: 700;">{{ $govEd?->university?->name ?? $govEd?->university_other ?? '---' }}</td>
                 <td class="l">الرتبة الأكاديمية :</td>
-                <td style="font-weight:bold;">{{ optional($govEd)->rank ?? 'مدرس' }}</td>
+                <td class="v" style="font-weight: 700;">{{ optional($govEd)->rank ?? 'مدرس' }}</td>
             </tr>
             <tr>
-                <td class="l">الكلية التابع لها :</td>
-                <td>{{ optional($govEd)->faculty ?: optional($govEd)->general_specialization ?: '---' }}</td>
-                <td class="l">القسم التابع له :</td>
-                <td>{{ optional($govEd)->department ?: optional($govEd)->exact_specialization ?: '---' }}</td>
+                <td class="l">الكلية :</td>
+                <td class="v">{{ optional($govEd)->faculty ?: optional($govEd)->general_specialization ?: '---' }}</td>
+                <td class="l">القسم :</td>
+                <td class="v">{{ optional($govEd)->department ?: optional($govEd)->exact_specialization ?: '---' }}</td>
             </tr>
         </table>
+    @endif
 
-        {{-- 4. بيانات شهادة الدكتوراه (المؤهل الأساسي) --}}
-        <div class="moz-section"><i class="fa-solid fa-graduation-cap me-1"></i> بيانات شهادة الدكتوراه (المؤهل العلمي الأساسي) :</div>
-        <table class="mt">
-            <tr>
-                <td class="l">الجامعة المانحة للدكتوراه :</td>
-                <td style="font-weight:bold; color: var(--imperial-navy);">{{ $phdEd?->university?->name ?? $phdEd?->university_other ?? '---' }}{{ $phdEd?->country?->name ? ' (' . $phdEd->country->name . ')' : '' }}</td>
-                <td class="l">تاريخ / سنة المنح :</td>
-                <td>{{ format_sys_date(optional($phdEd)->grant_date) }}</td>
-            </tr>
-            <tr>
-                <td class="l">الكلية المانحة :</td>
-                <td>{{ optional($phdEd)->faculty ?: optional($phdEd)->general_specialization ?: '---' }}</td>
-                <td class="l">القسم / الاختصاص الدقيق :</td>
-                <td>{{ optional($phdEd)->exact_specialization ?: optional($phdEd)->department ?: '---' }}</td>
-            </tr>
-        </table>
-
-    @elseif($isForeignMaster)
-        {{-- =========================================================================
-             CUSTOM MOZHAKKARA FOR FOREIGN MASTER'S (معادلة ماجستير خارجي)
-        ========================================================================= --}}
-        @php
-            $residences = optional($masterEd)->residences ?? collect();
-            $staySummary = \App\Models\Application::calculateResidenceSummary($residences);
-            $stayYears = $staySummary['years'];
-            $stayMonths = $staySummary['months'];
-            $stayDays = $staySummary['days'];
-
-            $hasExp = $application->has_previous_degree || str_contains($application->request_type, 'نظري') || (optional($masterEd)->experience_from_year);
-        @endphp
-
-        <div class="moz-title">(مذكرة العرض - تعادل ماجستير خارجي)</div>
-
-        {{-- 1. البيانات الشخصية --}}
-        <div class="moz-section"><i class="fa-solid fa-user me-1"></i> البيانات الشخصية للمرشح :</div>
-        <table class="mt">
-            <tr>
-                <td class="l">نوع المعاملة :</td>
-                <td style="font-weight:bold; color: var(--imperial-navy);">
-                    {{ $application->request_type ?? 'تعادل ماجستير خارجي' }}
-                </td>
-                <td class="l">رقم المعاملة :</td>
-                <td class="fw-bold">{{ $application->application_no ?? $candidate->id }}</td>
-            </tr>
-        </table>
-        
-        <div class="cname">اسم المرشح : {{ $candidate->full_name }}</div>
-        
-        <table class="mt">
-            <tr><td class="l">الرقم الوطني :</td><td class="fw-bold">{{ $candidate->national_id }}</td><td class="l">الجنسية :</td><td>{{ $candidate->is_syrian ? 'سورية' : (optional($candidate->nationality)->name ?? 'سورية') }}</td></tr>
-            <tr><td class="l">تاريخ الميلاد :</td><td>{{ format_sys_date($candidate->dob) }}</td><td class="l">الوظيفة / الصفة :</td><td>{{ $candidate->job_title ?? 'مرشح تعادل ماجستير خارجي' }}</td></tr>
-            <tr><td class="l">رقم الهاتف :</td><td>{{ $candidate->phone ?? '---' }}</td><td class="l">رقم الجوال :</td><td>{{ $candidate->mobile }}</td></tr>
-            <tr><td class="l">البريد الإلكتروني :</td><td colspan="3" style="color: var(--imperial-navy); font-weight: 600;">{{ $candidate->email }}</td></tr>
-            <tr><td class="l">العنوان :</td><td colspan="3">{{ $candidate->address }}</td></tr>
-        </table>
-
-        {{-- 2. بيانات كتاب طلب التقييم الصادر عن الجامعة --}}
-        <div class="moz-section"><i class="fa-solid fa-file-signature me-1"></i> بيانات كتاب طلب التقييم الصادر عن الجامعة :</div>
-        <table class="mt">
-            <tr>
-                <td class="l">الجامعة الطالبة :</td>
-                <td style="font-weight:bold; color: var(--imperial-navy);">{{ optional($application->workUniversity)->name ?? '---' }}</td>
-                <td class="l">رقم وتاريخ الكتاب :</td>
-                <td><strong>رقم:</strong> {{ $application->new_uni_request_no ?? '---' }} | <strong>بتاريخ:</strong> {{ format_sys_date($application->new_uni_request_date) }}</td>
-            </tr>
-            <tr>
-                <td class="l">الكلية والفرع المطلوب :</td>
-                <td colspan="3">{{ $application->work_faculty }} - {{ $application->work_department }}</td>
-            </tr>
-        </table>
-
-        {{-- 3. الإجازة الجامعية الأولى (إن وجدت) - الثانوية العامة مستبعدة كما طُلب --}}
-        @if($bachelorEd)
-        <div class="moz-section"><i class="fa-solid fa-graduation-cap me-1"></i> الإجازة الجامعية الأولى :</div>
-        <table class="mt">
-            <tr>
-                <td class="l">بلد المنح والجامعة :</td>
-                <td>{{ optional($bachelorEd->country)->name }} - {{ optional($bachelorEd->university)->name ?? $bachelorEd->university_other }}</td>
-                <td class="l">الكلية والفرع :</td>
-                <td>{{ $bachelorEd->general_specialization ?: ($bachelorEd->faculty ?: '---') }} - {{ $bachelorEd->exact_specialization ?: $bachelorEd->department }}</td>
-            </tr>
-            <tr>
-                <td class="l">تاريخ المنح والتقدير :</td>
-                <td>{{ format_sys_date($bachelorEd->grant_date) }} | <strong>التقدير:</strong> {{ $bachelorEd->rank_or_grade }}</td>
-                <td class="l">قرار المعادلة :</td>
-                <td>{{ $bachelorEd->notes ?: ($bachelorEd->decision_no ? 'رقم: ' . $bachelorEd->decision_no : 'لا يوجد') }}</td>
-            </tr>
-        </table>
-        @endif
-
-        {{-- 4. درجة الماجستير الخارجي المراد تعادلها --}}
-        <div class="moz-section"><i class="fa-solid fa-award me-1"></i> درجة الماجستير الخارجي المراد تعادلها :</div>
-        @if($masterEd)
-        <table class="mt">
-            <tr>
-                <td class="l">بلد الدراسة والجامعة :</td>
-                <td style="font-weight:bold; color: var(--imperial-navy);">{{ optional($masterEd->country)->name ?? '---' }} - {{ $masterEd->university_other ?: (optional($masterEd->university)->name ?? '---') }}</td>
-                <td class="l">الكلية والقسم :</td>
-                <td>{{ $masterEd->faculty }} - {{ $masterEd->department ?: ($masterEd->general_specialization ?: '---') }}</td>
-            </tr>
-            <tr>
-                <td class="l">الاختصاص الدقيق :</td>
-                <td>{{ $masterEd->section_name ?: ($masterEd->exact_specialization ?: '---') }}</td>
-                <td class="l">نظام ولغة الدراسة :</td>
-                <td>{{ $masterEd->study_system ?: 'فصلي / سنوي' }} (لغة: {{ $masterEd->study_language ?: 'العربية' }})</td>
-            </tr>
-            <tr>
-                <td class="l">تاريخ التسجيل والمناقشة :</td>
-                <td><strong>تسجيل:</strong> {{ format_sys_date($masterEd->registration_date) }} | <strong>مناقشة:</strong> {{ format_sys_date($masterEd->defense_date) }}</td>
-                <td class="l">تاريخ المنح والتقدير :</td>
-                <td><strong>منح:</strong> {{ format_sys_date($masterEd->grant_date) }} | <strong>التقدير:</strong> {{ $masterEd->rank_or_grade }}</td>
-            </tr>
-            @if($masterEd->supervisor_name)
-            <tr>
-                <td class="l">الأستاذ المشرف :</td>
-                <td colspan="3">{{ $masterEd->supervisor_name }}</td>
-            </tr>
-            @endif
-            @if($masterEd->thesis_title)
-            <tr>
-                <td class="l">عنوان رسالة الماجستير :</td>
-                <td colspan="3" style="font-weight: 600; color: var(--imperial-navy);">{{ $masterEd->thesis_title }}</td>
-            </tr>
-            @endif
-      
-           
-       
-            
-        </table>
-        @endif
-
-        {{-- 5. تفاصيل حركات الإقامة ببلد الدراسة ومدة الإقامة المحسوبة --}}
-        <div class="moz-section d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <span><i class="fa-solid fa-passport me-1"></i> تفصيل حركات الإقامة ببلد الدراسة (من واقع جواز السفر) :</span>
-            @if(!empty($application->is_residence_exempt))
-                <span class="badge bg-info text-dark fs-8">معفى من شرط الإقامة (تخصص نظري / دراسة عن بعد)</span>
-            @else
-                <span class="badge bg-primary fs-8">
-                    إجمالي مدة الإقامة المحسوبة: {{ $stayYears }} سنة و {{ $stayMonths }} شهر و {{ $stayDays }} يوم ({{ $staySummary['total_days'] ?? 0 }} يوماً)
-                </span>
-            @endif
+    {{-- 2. الشهادة الثانوية (البكالوريا) --}}
+    @if(!$isFacultyPermission && $highSchoolEd)
+        <div class="moz-section">
+            <span><i class="fa-solid fa-school"></i> معلومات الشهادة الثانوية (البكالوريا)</span>
         </div>
-
-        @if($residences->count() > 0)
-        <table class="table table-bordered text-center align-middle mb-3" style="font-size: 0.82rem; border-color: #cbd5e1;">
-            <thead style="background-color: #f1f5f9; color: var(--imperial-navy); font-weight: bold;">
-                <tr>
-                    <th style="width: 5%;">#</th>
-                    <th style="width: 14%;">تاريخ الدخول</th>
-                    <th style="width: 16%;">منفذ / مطار الدخول</th>
-                    <th style="width: 14%;">تاريخ الخروج</th>
-                    <th style="width: 16%;">منفذ / مطار الخروج</th>
-                    <th style="width: 12%;">رقم الصفحة</th>
-                    <th style="width: 23%;">مدة الإقامة المحسوبة</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach($residences as $idx => $res)
-                    @php
-                        $inD = \Carbon\Carbon::parse($res->entry_date);
-                        $outD = \Carbon\Carbon::parse($res->exit_date);
-                        if ($inD && $outD && $outD->gte($inD)) {
-                            $diff = $inD->diff($outD);
-                            $y = $diff->y;
-                            $m = $diff->m;
-                            $d = $diff->d;
-                        } else {
-                            $y = 0; $m = 0; $d = 0;
-                        }
-                    @endphp
-                    <tr>
-                        <td>{{ $idx + 1 }}</td>
-                        <td><strong>{{ format_sys_date($res->entry_date) }}</strong></td>
-                        <td>{{ $res->entry_airport ?: '---' }}</td>
-                        <td><strong>{{ format_sys_date($res->exit_date) }}</strong></td>
-                        <td>{{ $res->exit_airport ?: '---' }}</td>
-                        <td><span class="badge bg-secondary">{{ $res->page_number ?: '---' }}</span></td>
-                        <td><span class="badge bg-success-subtle text-success border border-success">{{ $y }} سنة و {{ $m }} شهر و {{ $d }} يوم</span></td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-        @else
-        <div class="wblock text-muted">لا توجد حركات إقامة مسجلة لهذه المعاملة.</div>
-        @endif
-
-        {{-- 6. تفاصيل فترات الخبرة التدريسية المعتمدة (داخل سوريا) إن وجدت --}}
-        @if($application->experiences && $application->experiences->count() > 0)
-        @php
-            $expDays = $application->total_experience_days;
-            $expYears = floor($expDays / 365);
-            $expMonths = floor(($expDays % 365) / 30);
-            $expRemDays = ($expDays % 365) % 30;
-            $isTheoretical = $application->has_two_years_experience;
-        @endphp
-        <div class="moz-section d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <span><i class="fa-solid fa-chalkboard-user me-1"></i> بيان الخبرات التدريسية المعتمدة داخل الجمهورية العربية السورية :</span>
-            <span class="badge {{ $isTheoretical ? 'bg-success' : 'bg-primary' }} fs-8">
-                إجمالي الخبرة: {{ $expYears }} سنة و {{ $expMonths }} شهر و {{ $expRemDays }} يوم ({{ $expDays }} يوماً) - {{ $isTheoretical ? 'ماجستير نظري (مستوفي شرط السنتين ≥ 730 يوماً)' : 'ماجستير تطبيقي' }}
-            </span>
-        </div>
-
-        <table class="table table-bordered text-center align-middle mb-3" style="font-size: 0.82rem; border-color: #cbd5e1;">
-            <thead style="background-color: #f1f5f9; color: var(--imperial-navy); font-weight: bold;">
-                <tr>
-                    <th style="width: 5%;">#</th>
-                    <th style="width: 28%;">الجامعة / الكلية / الجهة التعليمية</th>
-                    <th style="width: 20%;">الصفة أو المقرر التدريسي</th>
-                    <th style="width: 13%;">تاريخ البدء</th>
-                    <th style="width: 13%;">تاريخ الانتهاء</th>
-                    <th style="width: 21%;">المدة المحسوبة</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach($application->experiences as $idx => $exp)
-                    <tr>
-                        <td>{{ $idx + 1 }}</td>
-                        <td class="text-start pe-2"><strong>{{ $exp->institution_name }}</strong></td>
-                        <td>{{ $exp->role_or_subject ?: '---' }}</td>
-                        <td><strong>{{ format_sys_date($exp->start_date) }}</strong></td>
-                        <td><strong>{{ format_sys_date($exp->end_date) }}</strong></td>
-                        <td><span class="badge bg-success-subtle text-success border border-success">{{ $exp->formatted_duration }}</span></td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-        @endif
-
-    @else
-        {{-- =========================================================================
-             STANDARD MOZHAKKARA FOR MASTERS / PHD / EQUIVALENCE REQUESTS
-        ========================================================================= --}}
-        <div class="moz-title">(مذكرة العرض)</div>
-
-        {{-- 1. البيانات الشخصية --}}
-        <div class="moz-section"><i class="fa-solid fa-user me-1"></i> البيانات الشخصية للمرشح :</div>
-        <table class="mt">
-            <tr>
-                <td class="l">نوع الطلب :</td>
-                <td style="font-weight:bold; color: var(--imperial-navy);">
-                    {{ $application->request_type ?? 'تعادل شهادة' }}
-                </td>
-                <td class="l">ID :</td>
-                <td class="fw-bold">{{ $candidate->id }}</td>
-            </tr>
-        </table>
-        
-        <div class="cname">اسم المرشح : {{ $candidate->full_name }}</div>
-        
-        <table class="mt">
-            <tr><td class="l">الرقم الوطني :</td><td class="fw-bold">{{ $candidate->national_id }}</td><td class="l">الجنسية :</td><td>{{ $candidate->is_syrian ? 'سورية' : 'غير سورية' }}</td></tr>
-            <tr><td class="l">تاريخ الميلاد :</td><td>{{ format_sys_date($candidate->dob) }}</td><td class="l">الوظيفة :</td><td>{{ $candidate->job_title }}</td></tr>
-            <tr><td class="l">رقم الهاتف :</td><td>{{ $candidate->phone }}</td><td class="l">رقم الجوال :</td><td>{{ $candidate->mobile }}</td></tr>
-            <tr><td class="l">البريد الإلكتروني :</td><td colspan="3" style="color: var(--imperial-navy); font-weight: 600;">{{ $candidate->email }}</td></tr>
-            <tr><td class="l">العنوان :</td><td colspan="3">{{ $candidate->address }}</td></tr>
-        </table>
-        
-        {{-- 2. الشهادة الثانوية --}}
-        <div class="moz-section"><i class="fa-solid fa-graduation-cap me-1"></i> الشهادة الثانوية :</div>
-        @if($highSchoolEd)
         <table class="mt">
             <tr>
                 <td class="l">بلد المنح :</td>
-                <td>{{ optional($highSchoolEd->country)->name ?? 'سوريا' }}</td>
-                <td class="l">نوع الشهادة :</td>
-                <td>{{ $highSchoolEd->section_name ?: ($highSchoolEd->general_specialization ?: ($highSchoolEd->type_or_faculty ?: 'علمي')) }}</td>
+                <td class="v">{{ optional($highSchoolEd->country)->name ?? 'سوريا' }}</td>
+                <td class="l">الفرع / النوع :</td>
+                <td class="v">{{ $highSchoolEd->section_name ?: ($highSchoolEd->general_specialization ?: ($highSchoolEd->type_or_faculty ?: 'علمي')) }}</td>
+            </tr>
+            <tr>
+                <td class="l">تاريخ / سنة المنح :</td>
+                <td class="v">{{ format_sys_date($highSchoolEd->grant_date) }}</td>
+                @if(!$isAnyDoctorate && ($highSchoolEd->notes || $highSchoolEd->decision_no))
+                    <td class="l">قرار المعادلة :</td>
+                    <td class="v">{{ $highSchoolEd->notes ?: $highSchoolEd->decision_no }}</td>
+                @else
+                    <td class="l">ملاحظات :</td>
+                    <td class="v">{{ $isAnyDoctorate ? '---' : ($highSchoolEd->notes ?: '---') }}</td>
+                @endif
+            </tr>
+        </table>
+    @endif
+
+    {{-- 3. الإجازة الجامعية الأولى (البكالوريوس) --}}
+    @if(!$isFacultyPermission && $bachelorEd)
+        <div class="moz-section">
+            <span><i class="fa-solid fa-graduation-cap"></i> معلومات الإجازة الجامعية الأولى (البكالوريوس)</span>
+        </div>
+        <table class="mt">
+            <tr>
+                <td class="l">بلد المنح :</td>
+                <td class="v">{{ optional($bachelorEd->country)->name ?? 'سوريا' }}</td>
+                <td class="l">الجامعة المانحة :</td>
+                <td class="v" style="font-weight: 700;">{{ optional($bachelorEd->university)->name ?? ($bachelorEd->university_other ?? '---') }}</td>
+            </tr>
+            <tr>
+                <td class="l">الكلية :</td>
+                <td class="v">{{ $bachelorEd->faculty ?: ($bachelorEd->general_specialization ?: '---') }}</td>
+                <td class="l">القسم / الاختصاص :</td>
+                <td class="v">{{ $bachelorEd->exact_specialization ?: ($bachelorEd->department ?: ($bachelorEd->section_name ?: '---')) }}</td>
             </tr>
             <tr>
                 <td class="l">تاريخ المنح :</td>
-                <td>{{ format_sys_date($highSchoolEd->grant_date) }}</td>
-                <td class="l">قرار المعادلة :</td>
-                <td>{{ $highSchoolEd->notes ?: ($highSchoolEd->decision_no ?? 'لا يوجد') }}</td>
+                <td class="v">{{ format_sys_date($bachelorEd->grant_date) }}</td>
+                <td class="l">التقدير / المعدل :</td>
+                <td class="v">{{ $bachelorEd->rank_or_grade ?: '---' }}</td>
             </tr>
         </table>
-        @else
-        <div class="wblock text-muted">لا توجد بيانات مسجلة للشهادة الثانوية.</div>
-        @endif
+    @endif
 
-        {{-- 3. الإجازة الجامعية --}}
-        <div class="moz-section"><i class="fa-solid fa-university me-1"></i> الإجازة الجامعية الأولى :</div>
-        @if($bachelorEd)
-        <table class="mt">
-            <tr>
-                <td class="l">بلد المنح والجامعة :</td>
-                <td>{{ optional($bachelorEd->country)->name ?? 'سوريا' }} - {{ optional($bachelorEd->university)->name ?? ($bachelorEd->university_other ?? '---') }}</td>
-                <td class="l">الكلية والقسم :</td>
-                <td>{{ $bachelorEd->faculty ?: ($bachelorEd->general_specialization ?: '---') }} - {{ $bachelorEd->department ?: '---' }}</td>
-            </tr>
-            <tr>
-                <td class="l">الاختصاص والتقدير :</td>
-                <td>
-                    <strong>الاختصاص:</strong> {{ $bachelorEd->section_name ?: ($bachelorEd->exact_specialization ?: '---') }} |
-                    <strong>التقدير:</strong> {{ $bachelorEd->rank_or_grade }}
-                </td>
-                <td class="l">تاريخ المنح والمعادلة :</td>
-                <td>
-                    <strong>تاريخ المنح:</strong> {{ format_sys_date($bachelorEd->grant_date) }}
-                    @if($bachelorEd->notes || $bachelorEd->decision_no)
-                        | <strong>معادلة:</strong> {{ $bachelorEd->notes ?: $bachelorEd->decision_no }}
-                    @endif
-                </td>
-            </tr>
-        </table>
-        @else
-        <div class="wblock text-muted">لا توجد بيانات مسجلة للإجازة الجامعية.</div>
-        @endif
-
-        {{-- 4. الدبلوم --}}
-        @if($diplomaEd)
-        <div class="moz-section"><i class="fa-solid fa-certificate me-1"></i> دبلوم الدراسات العليا :</div>
+    {{-- 4. دبلوم الدراسات العليا / التأهيل والتخصص (إن وُجد) --}}
+    @if($diplomaEd)
+        <div class="moz-section">
+            <span><i class="fa-solid fa-certificate"></i> معلومات دبلوم الدراسات العليا / التأهيل والتخصص</span>
+        </div>
         <table class="mt">
             <tr>
                 <td class="l">الجامعة والكلية :</td>
-                <td>{{ optional($diplomaEd->university)->name }} - {{ $diplomaEd->faculty ?: $diplomaEd->general_specialization }}</td>
-                <td class="l">التخصص :</td>
-                <td>{{ $diplomaEd->exact_specialization ?: ($diplomaEd->department ?: ($diplomaEd->section_name ?: '---')) }}</td>
+                <td class="v">{{ optional($diplomaEd->university)->name ?? ($diplomaEd->university_other ?? '---') }}{{ $diplomaEd->faculty ? (' — ' . $diplomaEd->faculty) : '' }}</td>
+                <td class="l">الاختصاص :</td>
+                <td class="v">{{ $diplomaEd->exact_specialization ?: ($diplomaEd->department ?: ($diplomaEd->section_name ?: '---')) }}</td>
             </tr>
             <tr>
                 <td class="l">تاريخ المنح :</td>
-                <td>{{ format_sys_date($diplomaEd->grant_date) }}</td>
-                <td class="l">التقدير/المعدل :</td>
-                <td>{{ $diplomaEd->rank_or_grade }}</td>
+                <td class="v">{{ format_sys_date($diplomaEd->grant_date) }}</td>
+                <td class="l">التقدير / المعدل :</td>
+                <td class="v">{{ $diplomaEd->rank_or_grade ?: '---' }}</td>
             </tr>
         </table>
-        @endif
+    @endif
 
-        {{-- 5. الماجستير --}}
-        @if($masterEd)
-        <div class="moz-section"><i class="fa-solid fa-scroll me-1"></i> درجة الماجستير :</div>
+    {{-- 5. معلومات درجة الماجستير --}}
+    @if($masterEd)
+        <div class="moz-section">
+            <span><i class="fa-solid fa-book-open"></i> معلومات درجة الماجستير</span>
+        </div>
         <table class="mt">
             <tr>
-                <td class="l">الجامعة والكلية :</td>
-                <td>
-                    {{ optional($masterEd->country)->name ? optional($masterEd->country)->name . ' - ' : '' }}{{ optional($masterEd->university)->name ?? ($masterEd->university_other ?? '---') }}
-                    @if($masterEd->faculty)
-                        - {{ $masterEd->faculty }}
-                    @endif
-                </td>
+                <td class="l">بلد الدراسة :</td>
+                <td class="v">{{ optional($masterEd->country)->name ?? 'سوريا' }}</td>
+                <td class="l">الجامعة المانحة :</td>
+                <td class="v" style="font-weight: 700;">{{ $masterEd->university_other ?: (optional($masterEd->university)->name ?? '---') }}</td>
+            </tr>
+            <tr>
+                <td class="l">الكلية :</td>
+                <td class="v">{{ $masterEd->faculty ?: '---' }}</td>
                 <td class="l">القسم :</td>
-                <td>{{ $masterEd->department ?: '---' }}</td>
+                <td class="v">{{ $masterEd->department ?: '---' }}</td>
             </tr>
             <tr>
-                <td class="l">الاختصاص العام والدقيق :</td>
-                <td>
-                    <strong>العام:</strong> {{ $masterEd->general_specialization ?: '---' }} |
-                    <strong>الدقيق:</strong> {{ $masterEd->exact_specialization ?: ($masterEd->section_name ?: '---') }}
-                </td>
-                <td class="l">تاريخ منح الدرجة :</td>
-                <td>{{ format_sys_date($masterEd->grant_date) }}</td>
+                <td class="l">الاختصاص العام :</td>
+                <td class="v">{{ $masterEd->general_specialization ?: '---' }}</td>
+                <td class="l">الاختصاص الدقيق :</td>
+                <td class="v" style="font-weight: 700;">{{ $masterEd->exact_specialization ?: ($masterEd->section_name ?: '---') }}</td>
             </tr>
-            @if($masterEd->registration_date || $masterEd->defense_date || $masterEd->rank_or_grade)
+            @if($masterEd->registration_date || $masterEd->defense_date)
             <tr>
-                <td class="l">تواريخ التسجيل والمناقشة :</td>
-                <td><strong>تسجيل:</strong> {{ format_sys_date($masterEd->registration_date) }} | <strong>مناقشة:</strong> {{ format_sys_date($masterEd->defense_date) }}</td>
-                <td class="l">التقدير :</td>
-                <td>{{ $masterEd->rank_or_grade ?: '---' }}</td>
+                <td class="l">تاريخ التسجيل :</td>
+                <td class="v">{{ format_sys_date($masterEd->registration_date) }}</td>
+                <td class="l">تاريخ المناقشة :</td>
+                <td class="v">{{ format_sys_date($masterEd->defense_date) }}</td>
             </tr>
             @endif
+            <tr>
+                <td class="l">تاريخ المنح :</td>
+                <td class="v">{{ format_sys_date($masterEd->grant_date) }}</td>
+                <td class="l">التقدير / المعدل :</td>
+                <td class="v">{{ $masterEd->rank_or_grade ?: '---' }}</td>
+            </tr>
             @if($masterEd->supervisor_name || $masterEd->supervisor)
             <tr>
                 <td class="l">الأستاذ المشرف :</td>
@@ -451,52 +258,56 @@
             @endif
             @if($masterEd->thesis_title)
             <tr>
-                <td class="l">عنوان رسالة الماجستير :</td>
-                <td colspan="3" style="font-weight: 600; color: var(--imperial-navy);">{{ $masterEd->thesis_title }}</td>
+                <td class="l">عنوان الرسالة :</td>
+                <td colspan="3" style="font-weight: 700;">{{ $masterEd->thesis_title }}</td>
             </tr>
             @endif
             @if($masterEd->notes)
             <tr>
                 <td class="l">قرار معادلة الماجستير :</td>
-                <td colspan="3" style="font-weight: 600; color: var(--heritage-gold, #8A651E);">{{ $masterEd->notes }}</td>
+                <td colspan="3">{{ $masterEd->notes }}</td>
             </tr>
             @endif
         </table>
-        @endif
+    @endif
 
-        {{-- 6. الدكتوراه --}}
-        @if($phdEd)
-        <div class="moz-section"><i class="fa-solid fa-award me-1"></i> درجة الدكتوراه المراد تعادلها :</div>
+    {{-- 6. معلومات درجة الدكتوراه --}}
+    @if($phdEd)
+        <div class="moz-section">
+            <span><i class="fa-solid fa-award"></i> معلومات درجة الدكتوراه</span>
+        </div>
         <table class="mt">
             <tr>
-                <td class="l">بلد الدراسة والجامعة :</td>
-                <td>
-                    {{ optional($phdEd->country)->name ? optional($phdEd->country)->name . ' - ' : '' }}{{ optional($phdEd->university)->name ?? ($phdEd->university_other ?? '---') }}
-                    @if($phdEd->general_specialization || $phdEd->faculty)
-                        - {{ $phdEd->faculty ?: $phdEd->general_specialization }}
-                    @endif
-                </td>
-                <td class="l">القسم والفرع :</td>
-                <td>
-                    {{ $phdEd->exact_specialization ?: ($phdEd->department ?: ($phdEd->section_name ?: '---')) }}
-                    @if($phdEd->section_name && $phdEd->section_name !== ($phdEd->exact_specialization ?: $phdEd->department))
-                        ({{ $phdEd->section_name }})
-                    @endif
-                </td>
+                <td class="l">بلد الدراسة :</td>
+                <td class="v">{{ optional($phdEd->country)->name ?? 'سوريا' }}</td>
+                <td class="l">الجامعة المانحة :</td>
+                <td class="v" style="font-weight: 700;">{{ $phdEd->university_other ?: (optional($phdEd->university)->name ?? '---') }}</td>
+            </tr>
+            <tr>
+                <td class="l">الكلية :</td>
+                <td class="v">{{ $phdEd->faculty ?: ($phdEd->general_specialization ?: '---') }}</td>
+                <td class="l">القسم :</td>
+                <td class="v">{{ $phdEd->department ?: '---' }}</td>
+            </tr>
+            <tr>
+                <td class="l">الاختصاص العام :</td>
+                <td class="v">{{ $phdEd->general_specialization ?: '---' }}</td>
+                <td class="l">الاختصاص الدقيق :</td>
+                <td class="v" style="font-weight: 700;">{{ $phdEd->exact_specialization ?: ($phdEd->section_name ?: '---') }}</td>
             </tr>
             @if($phdEd->registration_date || $phdEd->defense_date)
             <tr>
                 <td class="l">تاريخ التسجيل :</td>
-                <td>{{ format_sys_date($phdEd->registration_date) }}</td>
+                <td class="v">{{ format_sys_date($phdEd->registration_date) }}</td>
                 <td class="l">تاريخ المناقشة :</td>
-                <td>{{ format_sys_date($phdEd->defense_date) }}</td>
+                <td class="v">{{ format_sys_date($phdEd->defense_date) }}</td>
             </tr>
             @endif
             <tr>
                 <td class="l">تاريخ المنح :</td>
-                <td>{{ format_sys_date($phdEd->grant_date) }}</td>
-                <td class="l">التقدير :</td>
-                <td>{{ $phdEd->rank_or_grade }}</td>
+                <td class="v">{{ format_sys_date($phdEd->grant_date) }}</td>
+                <td class="l">التقدير / المعدل :</td>
+                <td class="v">{{ $phdEd->rank_or_grade ?: '---' }}</td>
             </tr>
             @if($phdEd->supervisor_name)
             <tr>
@@ -504,64 +315,47 @@
                 <td colspan="3">{{ $phdEd->supervisor_name }}</td>
             </tr>
             @endif
-            @if($phdEd->thesis_title)
+            @if($phdEd->thesis_title && $phdEd->thesis_title !== 'شهادة الدكتوراه')
             <tr>
                 <td class="l">عنوان الأطروحة :</td>
-                <td colspan="3" style="font-weight: 600; color: var(--imperial-navy);">{{ $phdEd->thesis_title }}</td>
+                <td colspan="3" style="font-weight: 700;">{{ $phdEd->thesis_title }}</td>
             </tr>
             @endif
         </table>
-        @endif
+    @endif
 
-        {{-- 7. بيانات التكليف والجامعة المطلوب التعادل لصالحها --}}
-        <div class="moz-section"><i class="fa-solid fa-building-columns me-1"></i> بيانات التكليف والجامعة المطلوبة :</div>
-        <table class="mt">
-            <tr><td class="l">الجامعة المعنية :</td><td style="font-weight:bold; color: var(--imperial-navy);">{{ optional($application->workUniversity)->name }}</td><td class="l">الكلية والفرع :</td><td>{{ $application->work_faculty }} - {{ $application->work_department }}</td></tr>
-        </table>
+    {{-- 7. حركات الإقامة ببلد الدراسة (للمعاملات الخارجية أو عند وجودها) --}}
+    @if($showResidencesSection)
+        <div class="moz-section">
+            <span><i class="fa-solid fa-passport"></i> بيان حركات الإقامة ببلد الدراسة</span>
+            @if(!empty($application->is_residence_exempt))
+                <span class="moz-section-badge">معفى من شرط الإقامة (تخصص نظري / دراسة عن بُعد)</span>
+            @elseif($staySummary)
+                <span class="moz-section-badge">
+                    إجمالي الإقامة: {{ $staySummary['years'] }} سنة و {{ $staySummary['months'] }} شهر و {{ $staySummary['days'] }} يوم ({{ $staySummary['total_days'] ?? 0 }} يوماً)
+                </span>
+            @endif
+        </div>
 
-        {{-- 7.5 حركات الإقامة ببلد دراسة الدكتوراه (إن وجدت أو للدكتوراه الخارجية) --}}
-        @php
-            $phdResidences = optional($phdEd)->residences ? $phdEd->residences->sortBy('entry_date')->values() : collect();
-        @endphp
-        @if($isForeignDoctorate || !empty($application->is_residence_exempt) || $phdResidences->count() > 0)
-            @php
-                $phdStaySummary = \App\Models\Application::calculateResidenceSummary($phdResidences);
-            @endphp
-            <div class="moz-section d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <span><i class="fa-solid fa-passport me-1"></i> تفصيل حركات الإقامة ببلد دراسة الدكتوراه (من واقع جواز السفر) :</span>
-                @if(!empty($application->is_residence_exempt))
-                    <span class="badge bg-info text-dark fs-8">معفى من شرط الإقامة (تخصص نظري / دراسة عن بعد)</span>
-                @else
-                    <span class="badge bg-primary fs-8">
-                        إجمالي مدة الإقامة المحسوبة: {{ $phdStaySummary['years'] }} سنة و {{ $phdStaySummary['months'] }} شهر و {{ $phdStaySummary['days'] }} يوم ({{ $phdStaySummary['total_days'] ?? 0 }} يوماً)
-                    </span>
-                @endif
-            </div>
-
-            @if($phdResidences->count() > 0)
-            <table class="table table-bordered text-center align-middle mb-3" style="font-size: 0.82rem; border-color: #cbd5e1;">
-                <thead style="background-color: #f1f5f9; color: var(--imperial-navy); font-weight: bold;">
+        @if($residences->count() > 0)
+            <table class="ct">
+                <thead>
                     <tr>
-                        <th style="width: 5%;">#</th>
+                        <th style="width: 6%;">#</th>
                         <th style="width: 14%;">تاريخ الدخول</th>
-                        <th style="width: 16%;">منفذ / مطار الدخول</th>
+                        <th style="width: 17%;">منفذ الدخول</th>
                         <th style="width: 14%;">تاريخ الخروج</th>
-                        <th style="width: 16%;">منفذ / مطار الخروج</th>
-                        <th style="width: 12%;">رقم الصفحة</th>
-                        <th style="width: 23%;">مدة الإقامة المحسوبة</th>
+                        <th style="width: 17%;">منفذ الخروج</th>
+                        <th style="width: 10%;">الصفحة</th>
+                        <th style="width: 22%;">المدة المحسوبة</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach($phdResidences as $idx => $res)
+                    @foreach($residences as $idx => $res)
                         @php
                             $inD = \Carbon\Carbon::parse($res->entry_date);
                             $outD = \Carbon\Carbon::parse($res->exit_date);
-                            if ($inD && $outD && $outD->gte($inD)) {
-                                $diff = $inD->diff($outD);
-                                $y = $diff->y; $m = $diff->m; $d = $diff->d;
-                            } else {
-                                $y = 0; $m = 0; $d = 0;
-                            }
+                            $diff = ($inD && $outD && $outD->gte($inD)) ? $inD->diff($outD) : null;
                         @endphp
                         <tr>
                             <td>{{ $idx + 1 }}</td>
@@ -569,19 +363,19 @@
                             <td>{{ $res->entry_airport ?: '---' }}</td>
                             <td><strong>{{ format_sys_date($res->exit_date) }}</strong></td>
                             <td>{{ $res->exit_airport ?: '---' }}</td>
-                            <td><span class="badge bg-secondary">{{ $res->page_number ?: '---' }}</span></td>
-                            <td><span class="badge bg-success-subtle text-success border border-success">{{ $y }} سنة و {{ $m }} شهر و {{ $d }} يوم</span></td>
+                            <td>{{ $res->page_number ?: '---' }}</td>
+                            <td><strong>{{ $diff ? "{$diff->y} سنة و {$diff->m} شهر و {$diff->d} يوم" : '---' }}</strong></td>
                         </tr>
                     @endforeach
                 </tbody>
             </table>
-            @elseif(empty($application->is_residence_exempt))
-            <div class="wblock text-muted">لا توجد حركات إقامة مسجلة لهذه المعاملة.</div>
-            @endif
+        @elseif(empty($application->is_residence_exempt))
+            <div class="wblock">لا توجد حركات إقامة مسجلة لهذه المعاملة.</div>
         @endif
+    @endif
 
-        {{-- 8. بيان فترات الخبرة التدريسية المعتمدة ومسار الماجستير (إن وجدت) --}}
-        @if($application->experiences && $application->experiences->count() > 0)
+    {{-- 8. بيان فترات الخبرة التدريسية المعتمدة (عند وجودها) --}}
+    @if($application->experiences && $application->experiences->count() > 0)
         @php
             $expDays = $application->total_experience_days;
             $expYears = floor($expDays / 365);
@@ -589,64 +383,146 @@
             $expRemDays = ($expDays % 365) % 30;
             $isTheoretical = $application->has_two_years_experience;
         @endphp
-        <div class="moz-section d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <span><i class="fa-solid fa-chalkboard-user me-1"></i> بيان فترات الخبرة التدريسية المعتمدة ومسار الماجستير :</span>
-            <span class="badge {{ $isTheoretical ? 'bg-success' : 'bg-primary' }} fs-8">
-                إجمالي الخبرة: {{ $expYears }} سنة و {{ $expMonths }} شهر و {{ $expRemDays }} يوم ({{ $expDays }} يوماً) - {{ $isTheoretical ? 'ماجستير نظري (مستوفي شرط السنتين ≥ 730 يوماً)' : 'ماجستير تطبيقي' }}
+        <div class="moz-section">
+            <span><i class="fa-solid fa-chalkboard-user"></i> بيان فترات الخبرة التدريسية المعتمدة</span>
+            <span class="moz-section-badge">
+                الإجمالي: {{ $expYears }} سنة و {{ $expMonths }} شهر و {{ $expRemDays }} يوم ({{ $expDays }} يوماً)
+                — {{ $isTheoretical ? 'مستوفي شرط السنتين (نظري)' : 'تطبيقي' }}
             </span>
         </div>
-
-        <table class="table table-bordered text-center align-middle mb-3" style="font-size: 0.82rem; border-color: #cbd5e1;">
-            <thead style="background-color: #f1f5f9; color: var(--imperial-navy); font-weight: bold;">
+        <table class="ct">
+            <thead>
                 <tr>
                     <th style="width: 5%;">#</th>
-                    <th style="width: 28%;">الجامعة / الكلية / الجهة التعليمية</th>
-                    <th style="width: 20%;">الصفة أو المقرر التدريسي</th>
-                    <th style="width: 13%;">تاريخ البدء</th>
-                    <th style="width: 13%;">تاريخ الانتهاء</th>
-                    <th style="width: 21%;">المدة المحسوبة</th>
+                    <th style="width: 20%;">الجامعة</th>
+                    <th style="width: 16%;">الكلية</th>
+                    <th style="width: 15%;">القسم</th>
+                    <th style="width: 12%;">الاختصاص العام</th>
+                    <th style="width: 10%;">من تاريخ</th>
+                    <th style="width: 10%;">إلى تاريخ</th>
+                    <th style="width: 12%;">المدة</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach($application->experiences as $idx => $exp)
                     <tr>
                         <td>{{ $idx + 1 }}</td>
-                        <td class="text-start pe-2"><strong>{{ $exp->institution_name }}</strong></td>
-                        <td>{{ $exp->role_or_subject ?: '---' }}</td>
-                        <td><strong>{{ format_sys_date($exp->start_date) }}</strong></td>
-                        <td><strong>{{ format_sys_date($exp->end_date) }}</strong></td>
-                        <td><span class="badge bg-success-subtle text-success border border-success">{{ $exp->formatted_duration }}</span></td>
+                        <td><strong>{{ $exp->university_display_name ?: '---' }}</strong></td>
+                        <td>{{ $exp->faculty ?: '---' }}</td>
+                        <td>{{ $exp->department ?: ($exp->role_or_subject ?: '---') }}</td>
+                        <td>{{ $exp->general_specialization ?: '---' }}</td>
+                        <td>{{ format_sys_date($exp->start_date) }}</td>
+                        <td>{{ format_sys_date($exp->end_date) }}</td>
+                        <td><strong>{{ $exp->formatted_duration }}</strong></td>
                     </tr>
                 @endforeach
             </tbody>
         </table>
-        @endif
     @endif
 
+    {{-- البيانات الإضافية المخصّصة (إن وُجدت في إعدادات المعاملة) --}}
+    @php
+        $customFieldsList = collect(is_array($application->custom_fields_data ?? null) ? $application->custom_fields_data : [])
+            ->filter(fn ($entry) => is_array($entry) && trim((string) ($entry['value'] ?? '')) !== '')
+            ->values();
+    @endphp
+    @if($customFieldsList->isNotEmpty())
+        <div class="moz-section">
+            <span><i class="fa-solid fa-list-ul"></i> بيانات إضافية معتمدة للمعاملة</span>
+        </div>
+        <table class="mt">
+            @foreach($customFieldsList->chunk(2) as $pair)
+                <tr>
+                    @foreach($pair as $cfItem)
+                        <td class="l">{{ $cfItem['label'] ?? 'بيان إضافي' }} :</td>
+                        <td class="v">{{ $cfItem['value'] ?? '---' }}</td>
+                    @endforeach
+                    @if($pair->count() === 1)
+                        <td class="l"></td>
+                        <td class="v"></td>
+                    @endif
+                </tr>
+            @endforeach
+        </table>
+    @endif
 
-    <!-- OFFICIAL FOOTER: CANDIDATE SIGNATURE (RIGHT) & SUBMISSION DATE (LEFT) -->
-    <div style="margin-top: 16px; border-top: 2px solid var(--heritage-gold, #C5A059); padding-top: 8px; page-break-inside: avoid; break-inside: avoid;">
-        <table style="width: 100%; border-collapse: collapse;" border="0" cellspacing="0" cellpadding="0">
+    {{-- التذييل الرسمي: إقرار المرشح + التوقيع + تاريخ الطلب وتاريخ التوقيع --}}
+    <div class="moz-footer">
+        <div class="moz-declaration">
+            <i class="fa-solid fa-check-double ms-1"></i>
+            أقرّ أنا المرشح المذكور أعلاه بصحة كافة البيانات والمعلومات الشخصية والأكاديمية الواردة في هذه المذكرة، وأتحمل كامل المسؤولية القانونية عن دقتها، وأتعهّد بإبراز هذه المذكرة موقّعة أصولاً عند حضور المقابلة.
+        </div>
+        <table class="moz-sign-table">
             <tr>
-                <!-- Right side: Candidate Signature -->
-                <td style="width: 50%; text-align: right; vertical-align: top;" align="right">
-                    <div style="font-weight: bold; color: #1A2A44; font-size: 12px; margin-bottom: 4px;">
-                        <i class="fa-solid fa-signature me-1.5" style="color: var(--heritage-gold, #C5A059);"></i> توقيع المرشح صاحب العلاقة :
+                <td style="width: 55%; text-align: right;">
+                    <div style="font-weight: 700; font-size: 12px;">
+                        <i class="fa-solid fa-pen-nib ms-1"></i> توقيع المرشح (العارض) :
                     </div>
-                    <div style="margin-top: 14px; border-bottom: 1.5px dashed #1A2A44; width: 190px; height: 1px;"></div>
-                    <div style="font-size: 10px; color: #666; margin-top: 3px;">(التوقيع والاسم الثلاثي للمرشح)</div>
+                    <div style="font-size: 11px; margin-top: 3px;">الاسم الثلاثي: <strong>{{ $candidate->full_name ?? '---' }}</strong></div>
+                    <div class="moz-sign-line"></div>
+                    <div style="font-size: 10px; color: #333333; margin-top: 3px;">(توقيع المرشح بخط اليد)</div>
                 </td>
-
-                <!-- Left side: Submission Date -->
-                <td style="width: 50%; text-align: left; vertical-align: top;" align="left">
-                    <div style="font-weight: bold; color: #1A2A44; font-size: 12px; margin-bottom: 4px; text-align: left;">
-                        <i class="fa-regular fa-calendar-check me-1.5" style="color: var(--heritage-gold, #C5A059);"></i> تاريخ تقديم الطلب :
+                <td style="width: 45%; text-align: left;">
+                    <div style="font-weight: 700; font-size: 12px;">
+                        <i class="fa-regular fa-calendar-check ms-1"></i> تاريخ تقديم الطلب :
+                        <span style="font-family: monospace; font-size: 12px;">{{ format_sys_date($application->created_at ?? now()) }}</span>
                     </div>
-                    <div style="font-size: 0.95rem; font-weight: 700; color: #111C2C; margin-top: 4px; text-align: left;">
-                        {{ format_sys_date($application->created_at ?? now()) }}
+                    <div style="font-weight: 700; font-size: 11px; margin-top: 10px;">
+                        تاريخ التوقيع : <span style="display: inline-block; min-width: 110px; border-bottom: 1.5px dotted #000000;">&nbsp;</span>
                     </div>
                 </td>
             </tr>
         </table>
     </div>
 </div>
+</div>
+
+<script>
+(function() {
+    function fitMozhakkaraToSingleA4() {
+        const wrapper = document.getElementById('mozA4Wrapper');
+        const inner = document.getElementById('mozA4Inner');
+        if (!wrapper || !inner) return;
+
+        // إعادة التعيين قبل القياس
+        wrapper.classList.remove('moz-compact-1', 'moz-compact-2');
+        inner.style.transform = '';
+        inner.style.width = '';
+
+        const getAvailableHeight = () => {
+            const style = window.getComputedStyle(wrapper);
+            const padTop = parseFloat(style.paddingTop) || 0;
+            const padBot = parseFloat(style.paddingBottom) || 0;
+            return wrapper.clientHeight - padTop - padBot - 2;
+        };
+
+        // الخطوة 1: التضييق التلقائي الأول عند تجاوز ارتفاع صفحة A4 واحدة
+        if (inner.scrollHeight > getAvailableHeight()) {
+            wrapper.classList.add('moz-compact-1');
+        }
+
+        // الخطوة 2: التضييق التلقائي الثاني عند كثافة البيانات العالية
+        if (inner.scrollHeight > getAvailableHeight()) {
+            wrapper.classList.remove('moz-compact-1');
+            wrapper.classList.add('moz-compact-2');
+        }
+
+        // الخطوة 3: ضبط نسبي دقيق للمقياس إذا تجاوز المحتوى الاستثنائي ارتفاع الورقة
+        const avail = getAvailableHeight();
+        const contentH = inner.scrollHeight;
+        if (contentH > avail && avail > 100) {
+            const scale = Math.max(0.55, (avail / contentH) * 0.99);
+            inner.style.transform = `scale(${scale.toFixed(4)})`;
+            inner.style.width = `${(100 / scale).toFixed(3)}%`;
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', fitMozhakkaraToSingleA4);
+    window.addEventListener('load', fitMozhakkaraToSingleA4);
+    window.addEventListener('resize', fitMozhakkaraToSingleA4);
+    window.addEventListener('beforeprint', fitMozhakkaraToSingleA4);
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(fitMozhakkaraToSingleA4);
+    }
+})();
+</script>

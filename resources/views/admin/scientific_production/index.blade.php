@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'إدارة الإنتاج العلمي للجان الدكتوراه الخارجية')
+@section('title', 'إدارة الإنتاج العلمي للجان الدكتوراه (داخلية وخارجية)')
 
 @section('content')
 <style>
@@ -347,7 +347,7 @@
     @include('admin.scientific_production.partials._nav_tabs')
 
     {{-- شريط المؤشرات الوزاري (كحلي وذهبي فقط) --}}
-    <div class="sp-kpi-grid">
+    <div class="sp-kpi-grid" id="sp-index-kpis" data-ajax-sync="1">
         <div class="sp-kpi-box">
             <div>
                 <div class="sp-kpi-box-label">الطلبات قيد الإنتاج العلمي</div>
@@ -390,12 +390,13 @@
             @endif
 
             <div class="col-md-5 col-lg-5">
-                <input type="text" name="search" value="{{ $search }}" class="sp-search-input"
+                <input type="search" name="search" value="{{ $search }}" class="sp-search-input"
+                       autocomplete="off"
                        placeholder="بحث برقم الطلب، الاسم الكامل للمرشح، أو الرقم الوطني...">
             </div>
 
             @if($tab === 'pending')
-                <div class="col-md-5 col-lg-5">
+                <div class="col-md-5 col-lg-5" id="sp-index-chips" data-ajax-sync="1">
                     @php
                         $chips = [
                             '' => 'الكل',
@@ -407,6 +408,7 @@
                     <div class="sp-seg-bar">
                         @foreach($chips as $val => $lbl)
                             <a href="{{ route('admin.scientific_production.index', array_filter(['tab' => 'pending', 'substatus' => $val !== '' ? $val : null, 'search' => $search !== '' ? $search : null])) }}"
+                               data-ajax-nav="1"
                                class="sp-seg-link {{ $subFilter === $val ? 'active' : '' }}">
                                 {{ $lbl }}
                             </a>
@@ -438,11 +440,11 @@
     </div>
 
     {{-- جدول الطلبات (6 أعمدة نظيفة رسمية دون عمود نتائج المقيمين ودون كتاب/جامعة الطلب) --}}
-    <div class="sp-card">
+    <div class="sp-card" id="sp-index-results" data-ajax-results="1">
         <div class="sp-card-header sp-card-header-navy">
             <div class="fw-bold d-flex align-items-center gap-2" style="font-size: 0.86rem;">
                 <i class="fa-solid {{ $tab === 'archive' ? 'fa-box-archive' : 'fa-layer-group' }}" style="color: #d4b475;"></i>
-                <span>{{ $tab === 'archive' ? 'أرشيف الإنتاج العلمي ومتابعة التقييمات المتبقية' : 'طلبات الدكتوراه الخارجية المحالة للإنتاج العلمي' }}</span>
+                <span>{{ $tab === 'archive' ? 'أرشيف الإنتاج العلمي ومتابعة التقييمات المتبقية' : 'طلبات الدكتوراه (داخلية وخارجية) المحالة للإنتاج العلمي' }}</span>
             </div>
             <span style="font-size: 0.74rem; padding: 0.2rem 0.68rem; border-radius: 999px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); font-variant-numeric: tabular-nums;">
                 إجمالي النتائج: {{ $applications->total() }}
@@ -471,10 +473,11 @@
                         <tr>
                             <td class="text-nowrap">
                                 <span class="sp-app-no" dir="ltr">{{ $app->application_no ?? '#' . $app->id }}</span>
+                                <div class="sp-cand-nid">{{ $app->isInternalDoctorate() ? 'دكتوراه داخلية' : 'دكتوراه خارجية' }}</div>
                             </td>
                             <td class="text-nowrap">
                                 <div class="sp-cand-name">{{ optional($app->candidate)->full_name ?? '---' }}</div>
-                                <div class="sp-cand-nid">الوطني: <span dir="ltr">{{ optional($app->candidate)->national_id ?? '---' }}</span></div>
+                                <div class="sp-cand-nid">الوطني/الجواز: <span dir="ltr">{{ optional($app->candidate)->national_id ?? '---' }}</span></div>
                             </td>
                             <td style="max-width: 295px;">
                                 <div class="sp-spec-main">
@@ -508,6 +511,17 @@
                                             </span>
                                         @endif
                                     </div>
+                                    @if(($app->apologized_committee_members_count ?? 0) > 0)
+                                        <div class="mt-1">
+                                            <a href="{{ route('admin.scientific_production.show', $app->id) }}#apologizedEvaluatorsCard"
+                                               class="sp-status-tag sp-status-slate text-decoration-none"
+                                               style="padding: 0.12rem 0.5rem; font-size: 0.7rem;"
+                                               title="عرض قائمة الدكاترة المعتذرين لهذا المرشح">
+                                                <i class="fa-solid fa-user-clock"></i>
+                                                معتذرون: {{ $app->apologized_committee_members_count }}
+                                            </a>
+                                        </div>
+                                    @endif
                                 @else
                                     <span style="font-size: 0.75rem; color: #64748b;">لم تُشكل لجنة بعد</span>
                                 @endif
@@ -575,7 +589,7 @@
                         <tr>
                             <td colspan="6" class="text-center py-5" style="color: #64748b;">
                                 <i class="fa-solid fa-flask fs-2 d-block mb-2 opacity-50"></i>
-                                لا توجد طلبات دكتوراه خارجية مطابقة ضمن هذا التبويب حالياً.
+                                لا توجد طلبات دكتوراه مطابقة ضمن هذا التبويب حالياً.
                             </td>
                         </tr>
                     @endforelse

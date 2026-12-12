@@ -92,9 +92,7 @@
                     <td>{{ $app->workUniversity->name ?? 'جامعة غير محددة' }}</td>
                     <td>{{ $app->work_faculty ?? 'غ/م' }}</td>
                     <td class="text-center">
-                        @if($app->status == 'تم الصدور' || $app->status == 'موافقة')
-                            <span class="badge-status badge-approved">تم الصدور</span>
-                        @elseif($app->status == 'بانتظار الوثائق' || $app->status == 'معلق')
+                        @if($app->status == 'بانتظار الوثائق' || $app->status == 'معلق')
                             <span class="badge-status badge-paper">{{ $app->status }}</span>
                         @elseif($app->status == 'مرفوض')
                             <span class="badge-status badge-rejected">عدم موافقة</span>

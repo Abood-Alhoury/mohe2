@@ -5,7 +5,7 @@
 @php
     $spDecisionFont = $studioData['decision_font'] ?? \App\Models\SiteSetting::decisionFontConfig();
     $spFontCss = $spDecisionFont['css_stack'] ?? "'Traditional Arabic', 'Amiri', 'Noto Naskh Arabic', serif";
-    $spGoogleFontImport = !empty($spDecisionFont['google_import_url']) ? $spDecisionFont['google_import_url'] : 'https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap';
+    $spGoogleFontImport = !empty($spDecisionFont['google_import_url']) ? $spDecisionFont['google_import_url'] : asset('vendor/fonts/fonts.css');
 @endphp
 
 @push('styles')
@@ -231,23 +231,23 @@
             </div>
 
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <button type="button" onclick="downloadLiveDocx('active')"
+                <button type="button" onclick="downloadLiveDocx('active', this)"
                         class="sp-ds-btn sp-ds-icon sp-ds-word"
                         title="تحميل الورقة الحالية (Word)" aria-label="تحميل الورقة الحالية (Word)">
                     <span style="font-family: Georgia, 'Times New Roman', serif; font-weight: 900; font-size: 0.96rem; line-height: 1;">W</span>
                 </button>
-                <button type="button" onclick="downloadLiveDocx('zip_all')"
+                <button type="button" onclick="downloadLiveDocx('zip_all', this)"
                         class="sp-ds-btn sp-ds-gold"
                         title="تحميل الـ 4 ملفات Word مضغوطة (ZIP)">
                     <i class="fa-solid fa-file-zipper"></i>
                     <span>Word ZIP</span>
                 </button>
-                <button type="button" onclick="downloadLivePdf('active')"
+                <button type="button" onclick="downloadLivePdf('active', this)"
                         class="sp-ds-btn sp-ds-icon sp-ds-pdf-outline"
                         title="تنزيل الورقة الحالية (PDF)" aria-label="تنزيل الورقة الحالية (PDF)">
                     <i class="fa-regular fa-file-pdf"></i>
                 </button>
-                <button type="button" onclick="downloadLivePdf('zip_all')"
+                <button type="button" onclick="downloadLivePdf('zip_all', this)"
                         class="sp-ds-btn sp-ds-pdf-red"
                         title="تنزيل 4 ملفات PDF منفصلة: القرار الرئيسي والثلاث فرعيات (ZIP)"
                         aria-label="تنزيل الـ 4 ملفات PDF">
@@ -338,7 +338,7 @@
                         {{ $studioData['council_header_ar'] ?? 'مجلس التعليم العالي' }}
                     </td>
                     <td style="width: 28%; text-align: center; vertical-align: top;">
-                        <img src="{{ asset('assets/report_logo.png') }}" alt="الشعار الرسمي" style="width: 82px; opacity: 0.35; object-fit: contain;">
+                        <img src="{{ asset('assets/report_logo.png') }}?v=20261210" alt="الشعار الرسمي" style="width: 82px; height: auto; object-fit: contain;">
                     </td>
                     <td dir="ltr" style="width: 36%; text-align: center; vertical-align: top; font-size: 11.5pt; font-weight: 700; line-height: 1.4;">
                         {{ $studioData['country_header_en'] ?? 'Syrian Arab Republic' }}<br>
@@ -429,7 +429,7 @@
                             التاريخ : <span contenteditable="true" class="sync-dec-date">{{ $studioData['decision_date'] }}</span> م
                         </td>
                         <td style="width: 24%; text-align: center; vertical-align: top;">
-                            <img src="{{ asset('assets/report_logo.png') }}" alt="الشعار الرسمي" style="width: 82px; opacity: 0.35; object-fit: contain;">
+                            <img src="{{ asset('assets/report_logo.png') }}?v=20261210" alt="الشعار الرسمي" style="width: 82px; height: auto; object-fit: contain;">
                         </td>
                         <td dir="ltr" style="width: 38%; text-align: left; vertical-align: top; font-size: 11.5pt; font-weight: 700; line-height: 1.4;">
                             {{ $studioData['country_header_en'] ?? 'Syrian Arab Republic' }}<br>
@@ -650,14 +650,70 @@ document.addEventListener('DOMContentLoaded', function () {
         };
     };
 
-    window.downloadLiveDocx = function (mode) {
+    async function triggerAsyncFileDownload(formId, triggerBtn) {
+        const form = document.getElementById(formId);
+        if (!form) return;
+
+        let prevHtml = null;
+        if (triggerBtn) {
+            if (triggerBtn.dataset.busy === '1') return;
+            triggerBtn.dataset.busy = '1';
+            triggerBtn.disabled = true;
+            prevHtml = triggerBtn.innerHTML;
+            triggerBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+        }
+
+        try {
+            const resp = await fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            });
+
+            if (!resp.ok) {
+                throw new Error('HTTP ' + resp.status);
+            }
+
+            const disp = resp.headers.get('Content-Disposition') || '';
+            let filename = 'decision';
+            const utf8Match = disp.match(/filename\*=UTF-8''([^;\n]+)/i);
+            const plainMatch = disp.match(/filename="?([^";\n]+)"?/i);
+            if (utf8Match && utf8Match[1]) {
+                try { filename = decodeURIComponent(utf8Match[1]); } catch (_) { filename = utf8Match[1]; }
+            } else if (plainMatch && plainMatch[1]) {
+                filename = plainMatch[1];
+            }
+
+            const blob = await resp.blob();
+            const blobUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = blobUrl;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
+        } catch (err) {
+            console.error('Download failed:', err);
+            alert('تعذر تحميل الملف حالياً، يرجى المحاولة مرة أخرى.');
+        } finally {
+            if (triggerBtn) {
+                triggerBtn.dataset.busy = '0';
+                triggerBtn.disabled = false;
+                if (prevHtml !== null) triggerBtn.innerHTML = prevHtml;
+            }
+        }
+    }
+
+    window.downloadLiveDocx = function (mode, btnEl) {
         const scope = (mode === 'zip_all') ? 'zip_all' : activeScope;
         document.getElementById('streamDocScope').value = scope;
         document.getElementById('streamLivePayload').value = JSON.stringify(window.collectLivePayload());
-        document.getElementById('liveDocStreamForm').submit();
+        triggerAsyncFileDownload('liveDocStreamForm', btnEl || (window.event && window.event.currentTarget));
     };
 
-    window.downloadLivePdf = function (mode) {
+    window.downloadLivePdf = function (mode, btnEl) {
         applyAllNumerals();
         const scope = (mode === 'merged_all' || mode === 'zip_all' || String(mode).startsWith('branch_')) ? mode : activeScope;
         const panesMap = {};
@@ -667,7 +723,7 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('streamPdfScope').value = scope;
         document.getElementById('streamPdfPayload').value = JSON.stringify(window.collectLivePayload());
         document.getElementById('streamPdfPanes').value = JSON.stringify(panesMap);
-        document.getElementById('livePdfStreamForm').submit();
+        triggerAsyncFileDownload('livePdfStreamForm', btnEl || (window.event && window.event.currentTarget));
     };
 
     window.sendEvaluatorWhatsapp = function (idx) {

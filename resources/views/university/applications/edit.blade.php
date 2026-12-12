@@ -75,7 +75,7 @@
                     <input type="text" name="candidate[father_name]" class="form-control" value="{{ $candidate->father_name }}">
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label fw-bold" style="color: var(--primary-container);">اسم الأم ونسبتها :</label>
+                    <label class="form-label fw-bold" style="color: var(--primary-container);">اسم الأم :</label>
                     <input type="text" name="candidate[mother_name]" class="form-control" value="{{ $candidate->mother_name }}">
                 </div>
                 <div class="col-md-4">

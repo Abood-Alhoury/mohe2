@@ -11,21 +11,19 @@
     <link rel="icon" type="image/jpeg" href="{{ asset('assets/logo.jpg') }}">
     <link rel="shortcut icon" type="image/jpeg" href="{{ asset('assets/logo.jpg') }}">
     
-    <!-- Google Fonts: IBM Plex Sans Arabic (UI) + Amiri / Noto Naskh Arabic (Reports) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Local Fonts: IBM Plex Sans Arabic + Tajawal + Amiri + Noto Naskh Arabic + Cairo -->
+    <link rel="stylesheet" href="{{ asset('vendor/fonts/fonts.css') }}">
 
-    <!-- Bootstrap 5 RTL CSS (Single unified UI framework) -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.rtl.min.css">
-    <!-- FontAwesome 6 -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <!-- Bootstrap 5 RTL CSS (Local) -->
+    <link rel="stylesheet" href="{{ asset('vendor/bootstrap/css/bootstrap.rtl.min.css') }}">
+    <!-- FontAwesome 6 (Local) -->
+    <link rel="stylesheet" href="{{ asset('vendor/fontawesome/css/all.min.css') }}">
 
     <!-- Custom MoHE Theme -->
     <link rel="stylesheet" href="{{ asset('assets/css/mohe.css') }}?v={{ filemtime(public_path('assets/css/mohe.css')) }}">
     
-    <!-- Alpine.js -->
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <!-- Alpine.js (Local) -->
+    <script defer src="{{ asset('vendor/alpinejs/alpine.min.js') }}"></script>
 
     <style>
         /* Global System-Wide Print Optimization Rules */
@@ -80,9 +78,14 @@
 
     <!-- الترويسة العلوية -->
     <header class="mohe-header">
+        @php
+            $currentStaff = Auth::user();
+            $isFullAdmin = $currentStaff && $currentStaff->isAdmin();
+            $isSpOfficer = $currentStaff && $currentStaff->isScientificProductionOfficer();
+        @endphp
         <div class="container-fluid px-4 d-flex align-items-center justify-content-between">
             <div class="d-flex align-items-center gap-3">
-                <a href="{{ route('admin.dashboard') }}" class="d-flex align-items-center gap-3 text-decoration-none">
+                <a href="{{ $isSpOfficer ? route('admin.scientific_production.index') : route('admin.dashboard') }}" class="d-flex align-items-center gap-3 text-decoration-none">
                     <div class="mohe-emblem-ring">
                         <img src="{{ asset('assets/logo.jpg') }}" 
                              alt="وزارة التعليم العالي" 
@@ -116,6 +119,7 @@
                     </span>
                 @endif
 
+                @if($isFullAdmin)
                 <!-- ADMIN NOTIFICATIONS DROPDOWN BUTTON -->
                 <div class="dropdown">
                     <button class="btn position-relative p-2" type="button" id="adminNotifDropdown" data-bs-toggle="dropdown" aria-expanded="false" 
@@ -164,16 +168,17 @@
                         </div>
                     </div>
                 </div>
+                @endif
 
                 <!-- MODERN INSTITUTIONAL USER PROFILE DROPDOWN -->
                 <div class="dropdown">
                     <div class="user-menu-pill" data-bs-toggle="dropdown" aria-expanded="false" role="button">
                         <div class="user-avatar-circle">
-                            <i class="fa-solid fa-user-shield"></i>
+                            <i class="fa-solid {{ $isSpOfficer ? 'fa-flask' : 'fa-user-shield' }}"></i>
                         </div>
                         <div class="d-none d-sm-block text-start pe-1">
                             <span class="fw-bold d-block lh-1 text-white" style="font-size: 0.88rem;">{{ Auth::user()->name ?? 'مدير التعادل' }}</span>
-                            <span class="text-white-50 lh-1" style="font-size: 0.72rem;">مدير النظام (Admin)</span>
+                            <span class="text-white-50 lh-1" style="font-size: 0.72rem;">{{ Auth::user()?->roleLabel() ?? 'مدير النظام' }}</span>
                         </div>
                         <i class="fa-solid fa-chevron-down ms-1" style="font-size: 0.75rem; color: var(--heritage-gold);"></i>
                     </div>
@@ -181,21 +186,27 @@
                     <div class="dropdown-menu dropdown-menu-end user-dropdown-card shadow-lg p-0">
                         <div class="user-dropdown-header">
                             <div class="d-inline-flex align-items-center justify-content-center p-1 rounded-circle bg-white shadow-sm mb-2" style="border: 2px solid var(--heritage-gold); width: 54px; height: 54px;">
-                                <i class="fa-solid fa-user-shield fs-4" style="color: var(--imperial-navy);"></i>
+                                <i class="fa-solid {{ $isSpOfficer ? 'fa-flask' : 'fa-user-shield' }} fs-4" style="color: var(--imperial-navy);"></i>
                             </div>
                             <h6 class="fw-bold mb-0 text-white">{{ Auth::user()->name ?? 'مدير التعادل' }}</h6>
                             <small class="text-white-50 fs-8">{{ Auth::user()->email ?? 'admin@mohe.gov.sy' }}</small>
                         </div>
                         <div class="py-2 bg-white">
-                            <a class="user-dropdown-item" href="{{ route('admin.messages.index') }}">
-                                <i class="fa-regular fa-comments text-primary fs-5"></i>
-                                <span>مركز المحادثات والرسائل</span>
-                            </a>
-                            <a class="user-dropdown-item" href="{{ route('admin.settings') }}">
-                                <i class="fa-solid fa-gear text-secondary fs-5"></i>
-                                <span>إعدادات الموقع والحسابات</span>
-                            </a>
-                            <div class="dropdown-divider my-1"></div>
+                            @if($isFullAdmin)
+                                <a class="user-dropdown-item" href="{{ route('admin.messages.index') }}">
+                                    <i class="fa-regular fa-comments text-primary fs-5"></i>
+                                    <span>مركز المحادثات والرسائل</span>
+                                </a>
+                                <a class="user-dropdown-item" href="{{ route('admin.audit_logs.index') }}">
+                                    <i class="fa-solid fa-clock-rotate-left text-secondary fs-5"></i>
+                                    <span>سجل العمليات والرقابة</span>
+                                </a>
+                                <a class="user-dropdown-item" href="{{ route('admin.settings') }}">
+                                    <i class="fa-solid fa-gear text-secondary fs-5"></i>
+                                    <span>إعدادات الموقع والحسابات</span>
+                                </a>
+                                <div class="dropdown-divider my-1"></div>
+                            @endif
                             <form action="{{ route('logout') }}" method="POST" class="m-0">
                                 @csrf
                                 <button class="user-dropdown-item logout-item w-100 border-0 bg-transparent text-start" type="submit">
@@ -225,15 +236,15 @@
             <!-- User Profile Box inside Sidebar -->
             <div class="sidebar-profile-box text-center p-3 mb-2 border-bottom border-secondary-subtle">
                 <div class="d-inline-flex align-items-center justify-content-center p-1.5 rounded-circle bg-white shadow-sm mb-2" style="border: 2px solid var(--heritage-gold); width: 60px; height: 60px;">
-                    <i class="fa-solid fa-user-gear fs-3" style="color: var(--imperial-navy);"></i>
+                    <i class="fa-solid {{ $isSpOfficer ? 'fa-flask' : 'fa-user-gear' }} fs-3" style="color: var(--imperial-navy);"></i>
                 </div>
-                <h6 class="fw-bold mb-0 text-truncate" style="color: var(--imperial-navy);">مدير النظام</h6>
-                <small class="text-muted">لوحة التحكم الإدارية</small>
+                <h6 class="fw-bold mb-0 text-truncate" style="color: var(--imperial-navy);">{{ Auth::user()->name ?? 'مدير النظام' }}</h6>
+                <small class="text-muted">{{ Auth::user()?->roleLabel() ?? 'لوحة التحكم الإدارية' }}</small>
             </div>
 
             <!-- Side Navigation Links -->
             <nav class="d-flex flex-column gap-1 p-2">
-                
+                @if($isFullAdmin)
                 <a href="{{ route('admin.dashboard') }}" 
                    class="sidebar-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" 
                    :title="!isExpanded ? 'لوحة التحكم الرئيسية' : ''">
@@ -261,24 +272,34 @@
                     <span class="sidebar-text-label">سجل طلبات التعادل</span>
                 </a>
 
+                @php
+                    $sidebarBadges = \Illuminate\Support\Facades\Cache::remember(
+                        \App\Models\Application::ADMIN_SIDEBAR_BADGES_CACHE_KEY,
+                        60,
+                        function () {
+                            return [
+                                'interviews' => \App\Models\Application::where('status', 'بانتظار المقابلة')
+                                    ->where('request_type', 'not like', '%تطبيقي%')
+                                    ->where('request_type', 'not like', '%سماح%')
+                                    ->where('request_type', 'not like', '%تدريسية%')
+                                    ->where('request_type', 'not like', '%بحوث%')
+                                    ->count(),
+                                'sp' => \App\Models\Application::where('status', 'بانتظار لجنة إنتاج علمي')->count(),
+                            ];
+                        }
+                    );
+                    $awaitingInterviewsBadge = (int) ($sidebarBadges['interviews'] ?? 0);
+                @endphp
                 <a href="{{ route('admin.interviews.index') }}" 
                    class="sidebar-link {{ request()->routeIs('admin.interviews.index') ? 'active' : '' }}"
                    :title="!isExpanded ? 'بانتظار المقابلات' : ''">
                     <div class="sidebar-icon-tile">
                         <i class="fa-solid fa-calendar-check"></i>
+                        @if($awaitingInterviewsBadge > 0)
+                            <span class="sidebar-notif-badge">{{ $awaitingInterviewsBadge }}</span>
+                        @endif
                     </div>
                     <span class="sidebar-text-label">بانتظار المقابلات</span>
-                    @php
-                        $awaitingInterviewsBadge = \App\Models\Application::where('status', 'بانتظار المقابلة')
-                            ->where('request_type', 'not like', '%تطبيقي%')
-                            ->where('request_type', 'not like', '%سماح%')
-                            ->where('request_type', 'not like', '%تدريسية%')
-                            ->where('request_type', 'not like', '%بحوث%')
-                            ->count();
-                    @endphp
-                    @if($awaitingInterviewsBadge > 0)
-                        <span class="badge rounded-pill ms-auto" style="font-size: 0.72rem; background-color: var(--mohe-primary) !important; color: #ffffff !important;">{{ $awaitingInterviewsBadge }}</span>
-                    @endif
                 </a>
 
                 <a href="{{ route('admin.messages.index') }}" 
@@ -298,22 +319,50 @@
                     </div>
                     <span class="sidebar-text-label">مواضيع اللجنة العامة</span>
                 </a>
+                @endif
 
+                @php
+                    $awaitingSpBadge = isset($sidebarBadges)
+                        ? (int) ($sidebarBadges['sp'] ?? 0)
+                        : (int) \Illuminate\Support\Facades\Cache::remember(
+                            \App\Models\Application::ADMIN_SIDEBAR_BADGES_CACHE_KEY . '_sp',
+                            60,
+                            fn () => \App\Models\Application::where('status', 'بانتظار لجنة إنتاج علمي')->count()
+                        );
+                @endphp
                 <a href="{{ route('admin.scientific_production.index') }}" 
-                   class="sidebar-link {{ request()->routeIs('admin.scientific_production*') || request()->routeIs('admin.faculty_members*') ? 'active' : '' }}"
+                   class="sidebar-link {{ request()->routeIs('admin.scientific_production.index') || request()->routeIs('admin.scientific_production.show') || request()->routeIs('admin.scientific_production.committees*') ? 'active' : '' }}"
                    :title="!isExpanded ? 'لجنة الإنتاج العلمي' : ''">
                     <div class="sidebar-icon-tile">
                         <i class="fa-solid fa-flask"></i>
+                        @if($awaitingSpBadge > 0)
+                            <span class="sidebar-notif-badge">{{ $awaitingSpBadge }}</span>
+                        @endif
                     </div>
                     <span class="sidebar-text-label">لجنة الإنتاج العلمي</span>
-                    @php
-                        $awaitingSpBadge = \App\Models\Application::where('status', 'بانتظار لجنة إنتاج علمي')->count();
-                    @endphp
-                    @if($awaitingSpBadge > 0)
-                        <span class="badge rounded-pill ms-auto" style="font-size: 0.72rem; background-color: var(--mohe-primary) !important; color: #ffffff !important;">{{ $awaitingSpBadge }}</span>
-                    @endif
                 </a>
 
+                @if($isSpOfficer)
+                <a href="{{ route('admin.scientific_production.faculty.index') }}"
+                   class="sidebar-link {{ request()->routeIs('admin.scientific_production.faculty*') || request()->routeIs('admin.faculty_members*') ? 'active' : '' }}"
+                   :title="!isExpanded ? 'دليل أعضاء الهيئة التدريسية' : ''">
+                    <div class="sidebar-icon-tile">
+                        <i class="fa-solid fa-users-line"></i>
+                    </div>
+                    <span class="sidebar-text-label">أعضاء الهيئة التدريسية</span>
+                </a>
+
+                <a href="{{ route('admin.scientific_production.rewards.index') }}"
+                   class="sidebar-link {{ request()->routeIs('admin.scientific_production.rewards*') ? 'active' : '' }}"
+                   :title="!isExpanded ? 'المكافآت وكشوف شام كاش' : ''">
+                    <div class="sidebar-icon-tile">
+                        <i class="fa-solid fa-file-invoice-dollar"></i>
+                    </div>
+                    <span class="sidebar-text-label">المكافآت وشام كاش</span>
+                </a>
+                @endif
+
+                @if($isFullAdmin)
                 <a href="{{ route('admin.reports.index') }}" 
                    class="sidebar-link {{ request()->routeIs('admin.reports*') ? 'active' : '' }}"
                    :title="!isExpanded ? 'التقارير السنوية' : ''">
@@ -340,6 +389,16 @@
                     </div>
                     <span class="sidebar-text-label">الأرشيف المركزي</span>
                 </a>
+
+                <a href="{{ route('admin.audit_logs.index') }}" 
+                   class="sidebar-link {{ request()->routeIs('admin.audit_logs*') ? 'active' : '' }}"
+                   :title="!isExpanded ? 'سجل العمليات والرقابة' : ''">
+                    <div class="sidebar-icon-tile">
+                        <i class="fa-solid fa-clock-rotate-left"></i>
+                    </div>
+                    <span class="sidebar-text-label">سجل العمليات والرقابة</span>
+                </a>
+                @endif
 
             </nav>
         </aside>
@@ -409,7 +468,7 @@
     @include('partials.footer')
 
     <!-- Bootstrap 5 JS Bundle -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ asset('vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
 
     <!-- Global File Size Validation (5MB for Theses/Dissertations/Abstracts, 2MB for Standard Files) -->
     <script>
@@ -425,17 +484,25 @@
                                       (e.target.closest('.upload-field-row')?.querySelector('span')?.textContent || '') + ' ' +
                                       (e.target.getAttribute('title') || '');
 
-                    // 5MB allowed for Master's thesis / PhD dissertation / abstracts / full thesis
+                    // Dynamic max MB: explicit data-max-mb first, then 10MB for full PhD thesis, 5MB for summaries/abstracts, 2MB default
+                    const explicitMaxMb = parseInt(e.target.dataset.maxMb || e.target.dataset.maxSize || '', 10);
+                    const is10MB = (
+                        explicitMaxMb === 10 ||
+                        name === 'file_phd_full_thesis' ||
+                        id.includes('fullthesis') ||
+                        (labelText.includes('أطروحة') && !labelText.includes('ملخص') && !labelText.includes('إيصال') && !name.includes('receipt'))
+                    );
                     const is5MB = (
-                        e.target.dataset.maxMb === '5' ||
-                        e.target.dataset.maxSize === '5' ||
-                        ['file_thesis_summary', 'file_thesis_abstract', 'file_master_thesis_abstract', 'file_phd_thesis_abstract', 'file_phd_full_thesis', 'file_ma_thesis_summary', 'file_thesis', 'file_dissertation'].includes(name) ||
-                        name.includes('thesis') || name.includes('abstract') || name.includes('dissertation') ||
-                        id.includes('thesissummary') || id.includes('thesisabstract') || id.includes('fullthesis') ||
-                        ((labelText.includes('رسالة') || labelText.includes('أطروحة') || labelText.includes('ملخص')) && !labelText.includes('إيصال') && !name.includes('receipt'))
+                        explicitMaxMb === 5 ||
+                        ['file_thesis_summary', 'file_thesis_abstract', 'file_master_thesis_abstract', 'file_phd_thesis_abstract', 'file_ma_thesis_summary'].includes(name) ||
+                        name.includes('abstract') || name.includes('summary') ||
+                        id.includes('thesissummary') || id.includes('thesisabstract') ||
+                        ((labelText.includes('رسالة') || labelText.includes('ملخص')) && !labelText.includes('إيصال') && !name.includes('receipt'))
                     );
 
-                    const maxLimitMB = is5MB ? 5 : 2;
+                    const maxLimitMB = (!isNaN(explicitMaxMb) && explicitMaxMb > 0)
+                        ? explicitMaxMb
+                        : (is10MB ? 10 : (is5MB ? 5 : 2));
                     const maxBytes = maxLimitMB * 1024 * 1024;
 
                     if (file.size > maxBytes) {
@@ -471,9 +538,131 @@
         });
     </script>
 
-    <!-- Universal Instant Table Search (AJAX / Client-Side Live Filter with Zero Page Reload) -->
+    <!-- Universal Instant Live AJAX Search & Pagination Styling -->
+    <style>
+        .pagination { margin-bottom: 0; gap: 4px; flex-wrap: wrap; }
+        .pagination .page-link { color: var(--imperial-navy, #0f1b2d); border-radius: 6px !important; font-size: 0.82rem; font-weight: 600; padding: 0.35rem 0.72rem; border-color: #d5dee8; }
+        .pagination .page-item.active .page-link { background-color: var(--imperial-navy, #0f1b2d); border-color: var(--imperial-navy, #0f1b2d); color: #fff; }
+        .pagination svg, nav[role="navigation"] svg { width: 1rem !important; height: 1rem !important; max-width: 1rem !important; max-height: 1rem !important; vertical-align: middle; }
+        [data-ajax-loading="1"] { opacity: 0.62; transition: opacity 0.15s ease; pointer-events: none; }
+    </style>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
+            // 1. Ensure [onkeyup] search inputs also react to input/search/clear events (Cut, Paste, Clear X, Backspace)
+            document.querySelectorAll('input[onkeyup]').forEach(function(inp) {
+                if (inp.type === 'text' || inp.type === 'search' || !inp.type) {
+                    const triggerKeyup = function() { inp.dispatchEvent(new KeyboardEvent('keyup')); };
+                    inp.addEventListener('input', triggerKeyup);
+                    inp.addEventListener('search', triggerKeyup);
+                }
+            });
+
+            // 2. Server-Side Live AJAX Forms (data-server-search="true")
+            document.querySelectorAll('form[data-server-search="true"]').forEach(function(form, formIdx) {
+                if (!form.id) form.id = 'mohe-live-ajax-form-' + formIdx;
+                let timer = null;
+                let abortCtrl = null;
+
+                function buildFormUrl(extraPageUrl) {
+                    if (extraPageUrl) return new URL(extraPageUrl, window.location.origin);
+                    const base = form.getAttribute('action') || window.location.pathname;
+                    const url = new URL(base, window.location.origin);
+                    const fd = new FormData(form);
+                    for (const [k, v] of fd.entries()) {
+                        const str = String(v ?? '').trim();
+                        if (str !== '') {
+                            url.searchParams.set(k, str);
+                        }
+                    }
+                    return url;
+                }
+
+                function runAjaxFetch(explicitUrl) {
+                    if (abortCtrl) abortCtrl.abort();
+                    abortCtrl = new AbortController();
+
+                    const targetUrl = buildFormUrl(explicitUrl);
+                    const resultsZones = document.querySelectorAll('[data-ajax-results]');
+                    resultsZones.forEach(z => z.setAttribute('data-ajax-loading', '1'));
+
+                    fetch(targetUrl.toString(), {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' },
+                        signal: abortCtrl.signal
+                    })
+                    .then(res => {
+                        if (!res.ok) throw new Error('HTTP ' + res.status);
+                        return res.text();
+                    })
+                    .then(html => {
+                        const doc = new DOMParser().parseFromString(html, 'text/html');
+
+                        document.querySelectorAll('[data-ajax-results][id], [data-ajax-sync][id]').forEach(function(el) {
+                            const nextEl = doc.getElementById(el.id);
+                            if (nextEl) {
+                                el.innerHTML = nextEl.innerHTML;
+                                if (el.tagName === 'A' && nextEl.hasAttribute('href')) {
+                                    el.setAttribute('href', nextEl.getAttribute('href'));
+                                }
+                            }
+                        });
+
+                        // Sync hidden inputs inside form (e.g. view, tab, substatus, status_filter)
+                        const nextForm = doc.getElementById(form.id) || doc.querySelector('form[data-server-search="true"]');
+                        if (nextForm) {
+                            form.querySelectorAll('input[type="hidden"][name]').forEach(h => h.remove());
+                            nextForm.querySelectorAll('input[type="hidden"][name]').forEach(nh => {
+                                const clone = document.createElement('input');
+                                clone.type = 'hidden';
+                                clone.name = nh.name;
+                                clone.value = nh.value;
+                                form.prepend(clone);
+                            });
+                        }
+
+                        window.history.replaceState({}, '', targetUrl.toString());
+                    })
+                    .catch(err => {
+                        if (err.name !== 'AbortError') console.error('Live AJAX filter error:', err);
+                    })
+                    .finally(() => {
+                        resultsZones.forEach(z => z.removeAttribute('data-ajax-loading'));
+                    });
+                }
+
+                form.querySelectorAll('input[name="search"], input[type="search"]').forEach(function(sInp) {
+                    const onTypeOrClear = function() {
+                        if (timer) clearTimeout(timer);
+                        const isCleared = this.value.trim() === '';
+                        timer = setTimeout(() => runAjaxFetch(), isCleared ? 0 : 220);
+                    };
+                    sInp.addEventListener('input', onTypeOrClear);
+                    sInp.addEventListener('search', onTypeOrClear);
+                });
+
+                form.querySelectorAll('select').forEach(function(sel) {
+                    sel.addEventListener('change', function() {
+                        if (timer) clearTimeout(timer);
+                        setTimeout(() => runAjaxFetch(), 10);
+                    });
+                });
+
+                form.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    if (timer) clearTimeout(timer);
+                    runAjaxFetch();
+                });
+
+                document.addEventListener('click', function(e) {
+                    const ajaxLink = e.target.closest('[data-ajax-results] .pagination a, a[data-ajax-nav]');
+                    if (ajaxLink && ajaxLink.href) {
+                        e.preventDefault();
+                        if (timer) clearTimeout(timer);
+                        runAjaxFetch(ajaxLink.href);
+                    }
+                });
+            });
+
+            // 3. Client-Side Instant Table Search for standalone search inputs
             document.querySelectorAll('input[name="search"]').forEach(function(input) {
                 const form = input.closest('form');
                 if (
@@ -493,8 +682,8 @@
                 if (table) {
                     const tbody = table.querySelector('tbody');
                     if (tbody) {
-                        input.addEventListener('input', function() {
-                            const term = this.value.trim().toLowerCase();
+                        const filterRows = function() {
+                            const term = input.value.trim().toLowerCase();
                             const rows = tbody.querySelectorAll('tr:not(.client-search-empty-row)');
                             let visibleCount = 0;
 
@@ -534,11 +723,14 @@
                             } else if (emptyMsg) {
                                 emptyMsg.remove();
                             }
-                        });
+                        };
+
+                        input.addEventListener('input', filterRows);
+                        input.addEventListener('search', filterRows);
 
                         form.addEventListener('submit', function(e) {
                             e.preventDefault();
-                            input.dispatchEvent(new Event('input'));
+                            filterRows();
                         });
                     }
                 }

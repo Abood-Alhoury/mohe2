@@ -54,11 +54,11 @@
            :title="!isExpanded ? 'أرشيف القرارات والمعاملات' : ''">
             <div class="nav-icon-squircle icon-gold">
                 <i class="fa-solid fa-stamp"></i>
+                @if(isset($approvedCount) && $approvedCount > 0)
+                    <span class="nav-icon-badge">{{ $approvedCount }}</span>
+                @endif
             </div>
             <span class="nav-text">أرشيف القرارات والمعاملات</span>
-            @if(isset($approvedCount) && $approvedCount > 0)
-                <span class="nav-counter-badge emerald ms-auto">{{ $approvedCount }}</span>
-            @endif
         </a>
 
         <!-- 4. Saved Drafts -->
@@ -67,11 +67,11 @@
            :title="!isExpanded ? 'إدارة المسودات المحفوظة' : ''">
             <div class="nav-icon-squircle icon-amber">
                 <i class="fa-solid fa-box-archive"></i>
+                @if(isset($draftsCount) && $draftsCount > 0)
+                    <span class="nav-icon-badge">{{ $draftsCount }}</span>
+                @endif
             </div>
             <span class="nav-text">إدارة المسودات المحفوظة</span>
-            @if(isset($draftsCount) && $draftsCount > 0)
-                <span class="nav-counter-badge amber ms-auto">{{ $draftsCount }}</span>
-            @endif
         </a>
 
         <!-- 4. Messages & Notifications -->
@@ -80,11 +80,11 @@
            :title="!isExpanded ? 'المراسلات والإشعارات' : ''">
             <div class="nav-icon-squircle icon-sky">
                 <i class="fa-solid fa-comments"></i>
+                @if(isset($notifications) && $notifications->count() > 0)
+                    <span class="nav-icon-badge danger">{{ $notifications->count() }}</span>
+                @endif
             </div>
             <span class="nav-text">المراسلات والإشعارات</span>
-            @if(isset($notifications) && $notifications->count() > 0)
-                <span class="nav-counter-badge danger ms-auto">{{ $notifications->count() }}</span>
-            @endif
         </a>
 
         <!-- 5. Required Documents -->
@@ -95,6 +95,16 @@
                 <i class="fa-solid fa-folder-open"></i>
             </div>
             <span class="nav-text">الأوراق المطلوبة للتعادل</span>
+        </a>
+
+        <!-- 6. University & Delegate Profile -->
+        <a href="{{ route('university.profile.edit') }}" 
+           class="nav-item-link {{ request()->routeIs('university.profile*') ? 'active' : '' }}"
+           :title="!isExpanded ? 'ملف الجامعة والمندوب' : ''">
+            <div class="nav-icon-squircle icon-navy">
+                <i class="fa-solid fa-id-card-clip"></i>
+            </div>
+            <span class="nav-text">ملف الجامعة والمندوب</span>
         </a>
     </nav>
 </aside>

@@ -1,10 +1,10 @@
 @extends('layouts.admin')
 
-@section('title', 'تقرير وجدول المقابلات الرسمي - مجلس التعليم العالي')
+@section('title', 'تقرير وجدول مقابلات الأهلية الرسمي - مجلس التعليم العالي')
 
 @push('styles')
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap');
+@import url('{{ asset('vendor/fonts/fonts.css') }}');
 
 .report-toolbar-card {
     background: #ffffff;
@@ -29,7 +29,7 @@
 }
 
 .report-candidate-list {
-    max-height: 240px;
+    max-height: 230px;
     overflow-y: auto;
     border: 1px solid #e2e8f0;
     border-radius: 8px;
@@ -38,12 +38,12 @@
 
 .report-candidate-item {
     display: grid;
-    grid-template-columns: 32px 1.4fr 1.4fr 90px 1.2fr 105px 68px;
+    grid-template-columns: 32px 1.4fr 1.35fr 85px 1.2fr 105px 62px;
     gap: 8px;
     align-items: center;
-    padding: 8px 12px;
+    padding: 7px 12px;
     border-bottom: 1px solid #e2e8f0;
-    font-size: 0.82rem;
+    font-size: 0.81rem;
     background: #ffffff;
 }
 
@@ -62,7 +62,8 @@
 }
 
 /* ============================================================
-   الورقة الرسمية للطباعة (مطابقة لتصميم النموذج المرفق A4)
+   الورقة الرسمية للطباعة (مطابقة للنموذج الرسمي A4 ذي الصفحات المتعددة)
+   الترويسة ورأس الجدول في الصفحة الأولى فقط + توقيع الأمين في الصفحة الأخيرة فقط
    ============================================================ */
 #interview-report-sheet {
     direction: rtl;
@@ -70,7 +71,7 @@
     color: #000000;
     width: 210mm;
     min-height: 297mm;
-    padding: 12mm 15mm 14mm 15mm;
+    padding: 13mm 15mm 14mm 15mm;
     margin: 0 auto 30px auto;
     box-shadow: 0 10px 35px rgba(0, 0, 0, 0.12);
     border: 1px solid #cbd5e1;
@@ -91,7 +92,7 @@
 .ir-header-table {
     width: 100%;
     border-collapse: collapse;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
 }
 
 .ir-header-table td {
@@ -105,52 +106,65 @@
     text-align: right;
     font-size: 14.5px;
     font-weight: 700;
-    line-height: 1.55;
+    line-height: 1.6;
+}
+
+.ir-hdr-ar-lines {
+    display: inline-block;
+    text-align: center;
 }
 
 .ir-hdr-logo {
     width: 22%;
     text-align: center;
-    vertical-align: middle !important;
+    vertical-align: top !important;
+    padding-top: 2px !important;
 }
 
 .ir-hdr-logo img {
-    width: 112px;
-    max-height: 76px;
+    width: 96px;
+    max-height: 82px;
     object-fit: contain;
-    opacity: 0.95;
-    filter: grayscale(100%) brightness(0.86) contrast(1.35);
+    display: inline-block;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
 }
 
 .ir-hdr-left {
     width: 39%;
-    text-align: center;
+    text-align: left;
     vertical-align: top;
-    font-size: 14px;
+    font-size: 14.5px;
     font-weight: 700;
-    line-height: 1.5;
-    padding-top: 4px !important;
+    line-height: 1.55;
+    padding-top: 6px !important;
+}
+
+.ir-hdr-en-lines {
+    display: inline-block;
+    text-align: center;
 }
 
 .ir-meta-block {
     margin-top: 10px;
     font-size: 14px;
     font-weight: 700;
-    line-height: 1.65;
+    line-height: 1.75;
+    text-align: right;
 }
 
 .ir-addressee {
     text-align: center;
-    font-size: 16px;
+    font-size: 16.5px;
     font-weight: 700;
-    margin: 12px 0 12px 0;
+    margin: 10px 0 12px 0;
 }
 
 .ir-preamble {
     font-size: 14.5px;
-    line-height: 1.72;
+    line-height: 1.78;
     text-align: right;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
 }
 
 .ir-preamble-line {
@@ -161,7 +175,7 @@
     width: 100%;
     border-collapse: collapse;
     table-layout: fixed;
-    margin-top: 6px;
+    margin-top: 4px;
 }
 
 .ir-table th,
@@ -169,7 +183,7 @@
     border: 1px solid #000000;
     padding: 4px 6px;
     font-size: 13.5px;
-    line-height: 1.35;
+    line-height: 1.38;
     vertical-align: middle;
     word-wrap: break-word;
 }
@@ -184,20 +198,42 @@
 .ir-table tr.ir-group-row td {
     text-align: center;
     font-weight: 700;
-    font-size: 14.5px;
+    font-size: 15px;
     padding: 5px;
 }
 
 .ir-table tbody td {
-    height: 31px;
+    height: 30px;
 }
 
-.ir-col-no { width: 7%; text-align: center; }
-.ir-col-name { width: 23%; text-align: right; }
-.ir-col-spec { width: 25%; text-align: right; }
-.ir-col-deg { width: 12%; text-align: center; }
-.ir-col-uni { width: 21%; text-align: center; }
-.ir-col-res { width: 12%; text-align: center; }
+.ir-col-no   { width: 7%;  text-align: center; }
+.ir-col-name { width: 23%; text-align: center; }
+.ir-col-spec { width: 26%; text-align: center; }
+.ir-col-deg  { width: 11%; text-align: center; }
+.ir-col-uni  { width: 21%; text-align: center; }
+.ir-col-res  { width: 12%; text-align: center; }
+
+/* التوقيع في نهاية التقرير (الصفحة الأخيرة فقط - الجهة اليسرى كالنموذج الرسمي) */
+.ir-footer-sign {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 26px;
+    padding-left: 18px;
+    page-break-inside: avoid;
+    break-inside: avoid;
+}
+
+.ir-sign-box {
+    text-align: center;
+    min-width: 210px;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.65;
+}
+
+.ir-sign-space {
+    height: 38px;
+}
 
 #interview-report-sheet [contenteditable="true"] {
     outline: none;
@@ -217,7 +253,7 @@
 
 .editable-blank {
     display: inline-block;
-    min-width: 85px;
+    min-width: 95px;
     min-height: 18px;
     border-bottom: 1px dashed #cbd5e1;
     padding: 0 4px;
@@ -226,7 +262,7 @@
 @media print {
     @page {
         size: A4 portrait;
-        margin: 10mm 13mm 10mm 13mm;
+        margin: 12mm 13mm 12mm 13mm;
     }
 
     html, body {
@@ -282,11 +318,17 @@
         background: transparent !important;
     }
 
+    /* مهم: الترويسة ورأس الجدول في الصفحة الأولى فقط ولا تتكرر في الصفحات التالية */
     .ir-table thead {
-        display: table-header-group;
+        display: table-row-group !important;
     }
 
     .ir-table tr {
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
+
+    .ir-footer-sign {
         page-break-inside: avoid;
         break-inside: avoid;
     }
@@ -299,17 +341,17 @@
     <div class="d-flex flex-column align-items-center w-100">
 
         {{-- ============================================================
-             لوحة التحكم وإعداد بيانات التقرير والمرشحين (لا تُطبع)
+             لوحة إعداد متغيرات وتصفية التقرير (لا تُطبع — بدون إضافة يدوية)
              ============================================================ --}}
         <div class="report-toolbar-card mb-4 no-print">
             <div class="report-toolbar-header">
                 <div class="d-flex align-items-center gap-2 flex-wrap">
                     <a href="{{ route('admin.interviews.index') }}" class="btn btn-sm btn-outline-light fw-bold px-3">
-                        <i class="fa-solid fa-arrow-right me-1"></i> عودة للمقابلات
+                        <i class="fa-solid fa-arrow-right me-1"></i> عودة لمقابلات الأهلية
                     </a>
                     <span class="fw-bold fs-6">
                         <i class="fa-solid fa-clipboard-list me-1" style="color: #f5d77f;"></i>
-                        إعداد وطباعة تقرير المقابلات الرسمي (A4)
+                        تقرير مقابلات الأهلية الرسمي (A4)
                     </span>
                 </div>
 
@@ -321,14 +363,14 @@
             </div>
 
             <div class="p-3">
-                {{-- 1. متغيرات الترويسة وموعد ومكان المقابلة --}}
+                {{-- 1. متغيرات الترويسة والموعد والساعة واليوم والطابق --}}
                 <div class="row g-2 mb-3">
                     <div class="col-md-2 col-6">
-                        <label class="form-label small fw-bold text-dark mb-1">الرقم (أعلى الورقة):</label>
+                        <label class="form-label small fw-bold text-dark mb-1">الرقم (قابل للكتابة):</label>
                         <input type="text" id="ctrl-doc-no" class="form-control form-control-sm" value="" placeholder="فارغ افتراضياً">
                     </div>
                     <div class="col-md-2 col-6">
-                        <label class="form-label small fw-bold text-dark mb-1">التاريخ (أعلى الورقة):</label>
+                        <label class="form-label small fw-bold text-dark mb-1">التاريخ (قابل للكتابة):</label>
                         <input type="text" id="ctrl-doc-date" class="form-control form-control-sm" value="" placeholder="فارغ افتراضياً">
                     </div>
                     <div class="col-md-2 col-6">
@@ -336,12 +378,12 @@
                         <input type="date" id="ctrl-interview-date" class="form-control form-control-sm fw-bold" value="{{ $initialDate }}">
                     </div>
                     <div class="col-md-2 col-6">
-                        <label class="form-label small fw-bold text-dark mb-1">اليوم:</label>
-                        <input type="text" id="ctrl-interview-day" class="form-control form-control-sm fw-bold" value="">
+                        <label class="form-label small fw-bold text-dark mb-1">اليوم (قابل للتعديل):</label>
+                        <input type="text" id="ctrl-interview-day" class="form-control form-control-sm fw-bold" value="" placeholder="الأربعاء">
                     </div>
                     <div class="col-md-2 col-6">
                         <label class="form-label small fw-bold text-dark mb-1">الساعة:</label>
-                        <input type="text" id="ctrl-interview-hour" class="form-control form-control-sm fw-bold" value="{{ $initialHour }}" placeholder="12">
+                        <input type="text" id="ctrl-interview-hour" class="form-control form-control-sm fw-bold" value="{{ $initialHour }}" placeholder="10:00">
                     </div>
                     <div class="col-md-2 col-6">
                         <label class="form-label small fw-bold text-dark mb-1">الفترة:</label>
@@ -352,32 +394,43 @@
                             <option value="">(بدون)</option>
                         </select>
                     </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-bold text-dark mb-1">مكان المقابلة:</label>
-                        <input type="text" id="ctrl-interview-place" class="form-control form-control-sm fw-bold" value="{{ $initialPlace }}">
+
+                    <div class="col-md-4 col-12">
+                        <label class="form-label small fw-bold text-dark mb-1">المكان:</label>
+                        <input type="text" id="ctrl-place-base" class="form-control form-control-sm fw-bold" value="{{ $initialPlaceBase }}">
                     </div>
-                    <div class="col-md-6 d-flex align-items-end gap-3 flex-wrap pb-1">
+                    <div class="col-md-3 col-6">
+                        <label class="form-label small fw-bold text-dark mb-1">اختيار الطابق السريع:</label>
+                        <select id="ctrl-floor-preset" class="form-select form-select-sm fw-bold">
+                            <option value="ط -1" {{ $initialFloor === 'ط -1' ? 'selected' : '' }}>الطابق -1 (ط -1)</option>
+                            <option value="ط 6" {{ $initialFloor === 'ط 6' ? 'selected' : '' }}>الطابق السادس (ط 6)</option>
+                            @if(!in_array($initialFloor, ['ط -1', 'ط 6'], true))
+                                <option value="{{ $initialFloor }}" selected>{{ $initialFloor }}</option>
+                            @endif
+                        </select>
+                    </div>
+                    <div class="col-md-2 col-6">
+                        <label class="form-label small fw-bold text-dark mb-1">نص الطابق (قابل للتعديل):</label>
+                        <input type="text" id="ctrl-interview-floor" class="form-control form-control-sm fw-bold" value="{{ $initialFloor }}" placeholder="ط -1">
+                    </div>
+                    <div class="col-md-3 col-12 d-flex align-items-end pb-1">
                         <div class="form-check mb-0">
                             <input class="form-check-input" type="checkbox" id="ctrl-arabic-digits" checked>
                             <label class="form-check-label small fw-bold text-dark" for="ctrl-arabic-digits">
                                 أرقام عربية مشرقية (١، ٢، ٣)
                             </label>
                         </div>
-                        <div class="form-check mb-0">
-                            <input class="form-check-input" type="checkbox" id="ctrl-pad-rows" checked>
-                            <label class="form-check-label small fw-bold text-dark" for="ctrl-pad-rows">
-                                تكميل الصفوف الفارغة حتى ١٦ صفاً
-                            </label>
-                        </div>
                     </div>
                 </div>
 
-                {{-- 2. اختيار وترتيب وإضافة المرشحين داخل التقرير --}}
+                {{-- 2. اختيار وترتيب المرشحين المجلوبين مباشرة من قاعدة البيانات --}}
                 <div class="border-top pt-3">
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                         <div class="small fw-bold" style="color: var(--mohe-primary);">
                             <i class="fa-solid fa-users text-warning me-1"></i>
-                            المرشحون المدرجون في التقرير (<span id="ctrl-active-count">0</span> مرشح)
+                            المرشحون المدرجون بالتقرير من النظام:
+                            <span id="ctrl-active-count">0</span> مرشح
+                            (<span id="ctrl-doc-count">0</span> دكتوراه — <span id="ctrl-ma-count">0</span> ماجستير)
                         </div>
                         <div class="d-flex flex-wrap align-items-center gap-2">
                             <select id="ctrl-filter-uni" class="form-select form-select-sm" style="width: auto; min-width: 150px;">
@@ -399,70 +452,44 @@
                             </select>
                             <button type="button" class="btn btn-sm btn-outline-primary fw-bold" onclick="selectVisibleCandidates(true)">تحديد الظاهر</button>
                             <button type="button" class="btn btn-sm btn-outline-secondary fw-bold" onclick="selectVisibleCandidates(false)">إلغاء الكل</button>
-                            <button type="button" class="btn btn-sm btn-success fw-bold" onclick="toggleManualForm()">
-                                <i class="fa-solid fa-plus me-1"></i> إضافة مرشح يدوياً
-                            </button>
-                        </div>
-                    </div>
-
-                    {{-- نموذج إضافة صف يدوي --}}
-                    <div id="manual-candidate-form" class="p-2 mb-2 bg-light border rounded" style="display: none;">
-                        <div class="row g-2 align-items-end">
-                            <div class="col-md-3">
-                                <label class="form-label small fw-bold mb-0">الاسم</label>
-                                <input type="text" id="manual-name" class="form-control form-control-sm" placeholder="اسم المرشح الكامل">
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label small fw-bold mb-0">الاختصاص</label>
-                                <input type="text" id="manual-spec" class="form-control form-control-sm" placeholder="الاختصاص">
-                            </div>
-                            <div class="col-md-2">
-                                <label class="form-label small fw-bold mb-0">الدرجة</label>
-                                <select id="manual-degree" class="form-select form-select-sm">
-                                    <option value="دكتوراه">دكتوراه</option>
-                                    <option value="ماجستير">ماجستير</option>
-                                </select>
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label small fw-bold mb-0">الجامعة الخاصة</label>
-                                <input type="text" id="manual-uni" class="form-control form-control-sm" placeholder="اسم الجامعة الخاصة">
-                            </div>
-                            <div class="col-md-1">
-                                <button type="button" class="btn btn-sm btn-primary w-100 fw-bold" onclick="addManualCandidate()">إضافة</button>
-                            </div>
                         </div>
                     </div>
 
                     <div id="ctrl-candidate-list" class="report-candidate-list"></div>
                     <div class="small text-muted mt-1">
                         <i class="fa-solid fa-circle-info me-1 text-primary"></i>
-                        يمكنك النقر مباشرة على أي خانة أو خلية داخل ورقة التقرير أدناه لتعديل النص أو تعديل خانة الرقم والتاريخ قبل الطباعة.
+                        يُجلب المرشحون تلقائياً من قاعدة البيانات ويُقسّمون إلى (دكتوراه) ثم (الماجستير) بترقيم مستقل لكل قسم، مع ترويسة في الصفحة الأولى فقط وعمود «النتيجة» فارغاً للطباعة. يمكنك تعديل الرقم والتاريخ والساعة واليوم والطابق مباشرة على الورقة أيضاً.
                     </div>
                 </div>
             </div>
         </div>
 
         {{-- ============================================================
-             ورقة التقرير الرسمية القابلة للطباعة (A4)
+             ورقة التقرير الرسمية القابلة للطباعة (A4 — مطابقة للنموذج الرسمي)
              ============================================================ --}}
         <div id="interview-report-sheet">
+            {{-- ترويسة الصفحة الأولى فقط --}}
             <table class="ir-header-table">
                 <tr>
                     <td class="ir-hdr-right">
-                        <div>الجمهورية العربية السورية</div>
-                        <div>مجلس التعليم العالي</div>
-                        <div>لجنة التأهيل ومعادلة الدرجات العلمية</div>
+                        <div class="ir-hdr-ar-lines" contenteditable="true">
+                            <div>{{ $officials['country_header_ar'] ?? 'الجمهورية العربية السورية' }}</div>
+                            <div>{{ $officials['council_header_ar'] ?? 'مجلس التعليم العالي' }}</div>
+                            <div>{{ $officials['committee_header_ar'] ?? 'لجنة التأهيل ومعادلة الدرجات العلمية' }}</div>
+                        </div>
                         <div class="ir-meta-block">
                             <div>الرقم: <span id="paper-doc-no" class="editable-blank" contenteditable="true"></span></div>
                             <div>التاريخ: <span id="paper-doc-date" class="editable-blank" contenteditable="true"></span></div>
                         </div>
                     </td>
                     <td class="ir-hdr-logo">
-                        <img src="{{ asset('assets/report_logo.png') }}" alt="شعار الجمهورية العربية السورية">
+                        <img src="{{ asset('assets/syrian_eagle_gold.png') }}?v=20261210" alt="شعار الجمهورية العربية السورية">
                     </td>
                     <td class="ir-hdr-left" dir="ltr">
-                        <div>Syrian Arab Republic</div>
-                        <div>council of Higher Education</div>
+                        <div class="ir-hdr-en-lines" contenteditable="true">
+                            <div>{{ $officials['country_header_en'] ?? 'Syrian Arab Republic' }}</div>
+                            <div>{{ $officials['council_header_en'] ?? 'council of Higher Education' }}</div>
+                        </div>
                     </td>
                 </tr>
             </table>
@@ -476,10 +503,10 @@
                     إشارة الى قرار مجلس التعليم العالي رقم /<span id="paper-ref-no" contenteditable="true">١٧٥</span>/ تاريخ <span id="paper-ref-date" contenteditable="true">٢٠٢٢/٦/١٦</span>، المتضمن تكليف المرشحين للتدريس بالجامعات الخاصة بإجراء مقابلة
                 </div>
                 <div class="ir-preamble-line">
-                    يحدد موعد إجراء المقابلة عند الساعة / <span id="paper-hour" contenteditable="true">١٢</span> / <span id="paper-period" contenteditable="true">صباحاً</span> من يوم <span id="paper-day" contenteditable="true">الخميس</span> الواقع في <span id="paper-date" contenteditable="true">٢٠٢٦/١٠/٢٩</span>
+                    يحدد موعد إجراء المقابلة عند الساعة / <span id="paper-hour" contenteditable="true">١٠:٠٠</span> / <span id="paper-period" contenteditable="true">صباحاً</span> من يوم <span id="paper-day" contenteditable="true">الأربعاء</span> الواقع في <span id="paper-date" contenteditable="true">٢٠٢٦/١٠/٢٨</span>
                 </div>
                 <div class="ir-preamble-line">
-                    يرجى تبليغ مرشحين جامعاتكم لحضور المقابلة في الموعد المحدد في <span id="paper-place" contenteditable="true">{{ $initialPlace }}</span> وهي:
+                    يرجى تبليغ مرشحين جامعاتكم لحضور المقابلة في الموعد المحدد في <span id="paper-place-base" contenteditable="true">{{ $initialPlaceBase }}</span> <span id="paper-floor" contenteditable="true">{{ $initialFloor }}</span> وهي:
                 </div>
             </div>
 
@@ -495,9 +522,18 @@
                     </tr>
                 </thead>
                 <tbody id="paper-table-body">
-                    {{-- يتم بناؤه تلقائياً بواسطة JS حسب المرشحين المحددين --}}
+                    {{-- يُبنى تلقائياً من بيانات قاعدة البيانات: قسم (دكتوراه) ثم قسم (الماجستير) بترقيم يبدأ من 1 لكل قسم --}}
                 </tbody>
             </table>
+
+            {{-- التوقيع الرسمي في أسفل الصفحة الأخيرة فقط (مطابق للصفحة 5 من النموذج) --}}
+            <div class="ir-footer-sign">
+                <div class="ir-sign-box">
+                    <div class="ir-sign-title" contenteditable="true">{{ $officials['secretary_title'] ?? 'أمين مجلس التعليم العالي' }}</div>
+                    <div class="ir-sign-space"></div>
+                    <div class="ir-sign-name" contenteditable="true">{{ $officials['secretary_name'] ?? 'الدكتور علي الجاسم' }}</div>
+                </div>
+            </div>
         </div>
 
     </div>
@@ -512,19 +548,20 @@
 
     let refNoState = '175';
     let refDateState = '2022/6/16';
+    let manualPaperDateOverride = null;
+    let manualPaperPeriodOverride = null;
 
     let reportRows = dbCandidates.map(c => ({
         uid: 'db_' + c.id,
         id: Number(c.id),
-        isManual: false,
         checked: initialSelectedIds.has(Number(c.id)),
         name: c.name || '',
         specialization: c.specialization || '',
         degree: c.degree || 'دكتوراه',
         group: c.group || 'doctorate',
         university: c.university || '',
-        result: '',
-        interview_date: c.interview_date || ''
+        interview_date: c.interview_date || '',
+        absences_count: Number(c.absences_count || 0)
     }));
 
     function toDisplayDigits(val) {
@@ -560,11 +597,12 @@
     function syncHeaderAndMetaToPaper() {
         const docNo = document.getElementById('ctrl-doc-no')?.value ?? '';
         const docDate = document.getElementById('ctrl-doc-date')?.value ?? '';
-        const hour = document.getElementById('ctrl-interview-hour')?.value ?? '12';
+        const hour = document.getElementById('ctrl-interview-hour')?.value ?? '10:00';
         const period = document.getElementById('ctrl-interview-period')?.value ?? 'صباحاً';
         const day = document.getElementById('ctrl-interview-day')?.value ?? '';
         const isoDate = document.getElementById('ctrl-interview-date')?.value ?? '';
-        const place = document.getElementById('ctrl-interview-place')?.value ?? '';
+        const placeBase = document.getElementById('ctrl-place-base')?.value ?? 'وزارة التعليم العالي والبحث العلمي';
+        const floor = document.getElementById('ctrl-interview-floor')?.value ?? 'ط -1';
 
         const paperDocNo = document.getElementById('paper-doc-no');
         const paperDocDate = document.getElementById('paper-doc-date');
@@ -581,15 +619,20 @@
         const paperPeriod = document.getElementById('paper-period');
         const paperDay = document.getElementById('paper-day');
         const paperDate = document.getElementById('paper-date');
-        const paperPlace = document.getElementById('paper-place');
+        const paperPlaceBase = document.getElementById('paper-place-base');
+        const paperFloor = document.getElementById('paper-floor');
 
         if (paperRefNo && document.activeElement !== paperRefNo) paperRefNo.textContent = toDisplayDigits(refNoState);
         if (paperRefDate && document.activeElement !== paperRefDate) paperRefDate.textContent = toDisplayDigits(refDateState);
         if (paperHour && document.activeElement !== paperHour) paperHour.textContent = toDisplayDigits(hour);
-        if (paperPeriod && document.activeElement !== paperPeriod) paperPeriod.textContent = period;
+        if (paperPeriod && document.activeElement !== paperPeriod) paperPeriod.textContent = manualPaperPeriodOverride !== null ? manualPaperPeriodOverride : period;
         if (paperDay && document.activeElement !== paperDay) paperDay.textContent = day;
-        if (paperDate && document.activeElement !== paperDate) paperDate.textContent = toDisplayDigits(formatIsoToSlashDate(isoDate));
-        if (paperPlace && document.activeElement !== paperPlace) paperPlace.textContent = toDisplayDigits(place);
+        if (paperDate && document.activeElement !== paperDate) {
+            const rawDateDisplay = manualPaperDateOverride !== null ? manualPaperDateOverride : formatIsoToSlashDate(isoDate);
+            paperDate.textContent = toDisplayDigits(rawDateDisplay);
+        }
+        if (paperPlaceBase && document.activeElement !== paperPlaceBase) paperPlaceBase.textContent = toDisplayDigits(placeBase);
+        if (paperFloor && document.activeElement !== paperFloor) paperFloor.textContent = toDisplayDigits(floor);
     }
 
     function isRowVisibleByFilter(row) {
@@ -599,7 +642,7 @@
 
         if (uniFilter && row.university !== uniFilter) return false;
         if (degFilter && row.group !== degFilter) return false;
-        if (dateFilter && !row.isManual && row.interview_date !== dateFilter) return false;
+        if (dateFilter && row.interview_date !== dateFilter) return false;
         return true;
     }
 
@@ -609,16 +652,19 @@
 
         const visibleRows = reportRows.filter(isRowVisibleByFilter);
         if (visibleRows.length === 0) {
-            listEl.innerHTML = '<div class="p-3 text-center text-muted small">لا يوجد مرشحون بحالة (بانتظار المقابلة) ضمن هذه التصفية. يمكنك استخدام زر <strong>«إضافة مرشح يدوياً»</strong> أعلاه أو تعديل الجدول مباشرة.</div>';
+            listEl.innerHTML = '<div class="p-3 text-center text-muted small">لا يوجد مرشحون بحالة (بانتظار المقابلة) ضمن هذه التصفية حالياً.</div>';
         } else {
             listEl.innerHTML = visibleRows.map((row) => {
                 const idx = reportRows.findIndex(r => r.uid === row.uid);
+                const absencePill = row.absences_count > 0
+                    ? `<span class="badge bg-warning-subtle text-dark border border-warning ms-1" style="font-size:0.68rem;">غائب ${row.absences_count}/3</span>`
+                    : '';
                 return `
                     <div class="report-candidate-item">
                         <div class="text-center">
                             <input type="checkbox" class="form-check-input" ${row.checked ? 'checked' : ''} onchange="window._toggleReportRow('${row.uid}', this.checked)">
                         </div>
-                        <div class="fw-bold text-dark">${escapeHtml(row.name)}</div>
+                        <div class="fw-bold text-dark">${escapeHtml(row.name)} ${absencePill}</div>
                         <div class="text-muted">${escapeHtml(row.specialization)}</div>
                         <div class="text-center"><span class="badge ${row.group === 'doctorate' ? 'bg-primary-subtle text-primary border border-primary' : 'bg-info-subtle text-dark border border-info'}">${escapeHtml(row.degree)}</span></div>
                         <div>${escapeHtml(row.university)}</div>
@@ -626,27 +672,33 @@
                         <div class="d-flex justify-content-end gap-1">
                             <button type="button" class="btn btn-xs btn-outline-secondary px-1 py-0" onclick="window._moveReportRow(${idx}, -1)" title="تحريك للأعلى"><i class="fa-solid fa-arrow-up"></i></button>
                             <button type="button" class="btn btn-xs btn-outline-secondary px-1 py-0" onclick="window._moveReportRow(${idx}, 1)" title="تحريك للأسفل"><i class="fa-solid fa-arrow-down"></i></button>
-                            ${row.isManual ? `<button type="button" class="btn btn-xs btn-outline-danger px-1 py-0" onclick="window._removeReportRow('${row.uid}')" title="حذف"><i class="fa-solid fa-trash"></i></button>` : ''}
                         </div>
                     </div>
                 `;
             }).join('');
         }
 
-        const activeCount = reportRows.filter(r => r.checked).length;
+        const active = reportRows.filter(r => r.checked);
+        const docCount = active.filter(r => r.group === 'doctorate').length;
+        const maCount = active.filter(r => r.group !== 'doctorate').length;
+
         const countEl = document.getElementById('ctrl-active-count');
-        if (countEl) countEl.textContent = activeCount;
+        const docEl = document.getElementById('ctrl-doc-count');
+        const maEl = document.getElementById('ctrl-ma-count');
+        if (countEl) countEl.textContent = active.length;
+        if (docEl) docEl.textContent = docCount;
+        if (maEl) maEl.textContent = maCount;
     }
 
     function createCandidateTr(serialNo, row) {
         return `
-            <tr data-uid="${row ? escapeHtml(row.uid) : ''}">
+            <tr data-uid="${escapeHtml(row.uid)}">
                 <td class="ir-col-no">${toDisplayDigits(serialNo)}</td>
-                <td class="ir-col-name" contenteditable="true" data-field="name">${row ? escapeHtml(row.name) : ''}</td>
-                <td class="ir-col-spec" contenteditable="true" data-field="specialization">${row ? escapeHtml(toDisplayDigits(row.specialization)) : ''}</td>
-                <td class="ir-col-deg" contenteditable="true" data-field="degree">${row ? escapeHtml(row.degree) : ''}</td>
-                <td class="ir-col-uni" contenteditable="true" data-field="university">${row ? escapeHtml(row.university) : ''}</td>
-                <td class="ir-col-res" contenteditable="true" data-field="result">${row ? escapeHtml(row.result) : ''}</td>
+                <td class="ir-col-name" contenteditable="true" data-field="name">${escapeHtml(row.name)}</td>
+                <td class="ir-col-spec" contenteditable="true" data-field="specialization">${escapeHtml(toDisplayDigits(row.specialization))}</td>
+                <td class="ir-col-deg" contenteditable="true" data-field="degree">${escapeHtml(row.degree)}</td>
+                <td class="ir-col-uni" contenteditable="true" data-field="university">${escapeHtml(row.university)}</td>
+                <td class="ir-col-res"></td>
             </tr>
         `;
     }
@@ -658,34 +710,34 @@
         const active = reportRows.filter(r => r.checked);
         const docRows = active.filter(r => r.group === 'doctorate');
         const maRows = active.filter(r => r.group !== 'doctorate');
-        const padTo16 = !!document.getElementById('ctrl-pad-rows')?.checked;
 
         let html = '';
-        let serial = 1;
 
-        if (docRows.length > 0 && maRows.length > 0) {
+        // 1. قسم الدكتوراه (ترقيم مستقل يبدأ من 1)
+        if (docRows.length > 0) {
+            let docSerial = 1;
             html += `<tr class="ir-group-row"><td colspan="6" contenteditable="true">دكتوراه</td></tr>`;
-            docRows.forEach(r => { html += createCandidateTr(serial++, r); });
-
-            html += `<tr class="ir-group-row"><td colspan="6" contenteditable="true">ماجستير</td></tr>`;
-            maRows.forEach(r => { html += createCandidateTr(serial++, r); });
-        } else if (maRows.length > 0) {
-            html += `<tr class="ir-group-row"><td colspan="6" contenteditable="true">ماجستير</td></tr>`;
-            maRows.forEach(r => { html += createCandidateTr(serial++, r); });
-        } else {
-            html += `<tr class="ir-group-row"><td colspan="6" contenteditable="true">دكتوراه</td></tr>`;
-            docRows.forEach(r => { html += createCandidateTr(serial++, r); });
+            docRows.forEach(r => {
+                html += createCandidateTr(docSerial++, r);
+            });
         }
 
-        if (padTo16) {
-            while (serial <= 16) {
-                html += createCandidateTr(serial++, null);
-            }
+        // 2. قسم الماجستير (ترقيم مستقل يبدأ من 1 كما في النموذج الرسمي)
+        if (maRows.length > 0) {
+            let maSerial = 1;
+            html += `<tr class="ir-group-row"><td colspan="6" contenteditable="true">الماجستير</td></tr>`;
+            maRows.forEach(r => {
+                html += createCandidateTr(maSerial++, r);
+            });
+        }
+
+        if (docRows.length === 0 && maRows.length === 0) {
+            html = `<tr><td colspan="6" class="text-center py-4 text-muted">لم يتم تحديد أي مرشحين لعرضهم في جدول مقابلات الأهلية.</td></tr>`;
         }
 
         tbody.innerHTML = html;
 
-        // حفظ أي تعديل مباشر يجريه المستخدم على خلايا الجدول بالورقة
+        // حفظ التعديلات المباشرة على خلايا الجدول (ما عدا عمود النتيجة الذي يبقى فارغاً)
         tbody.querySelectorAll('tr[data-uid]').forEach(tr => {
             const uid = tr.dataset.uid;
             if (!uid) return;
@@ -725,11 +777,6 @@
         renderAll();
     };
 
-    window._removeReportRow = function(uid) {
-        reportRows = reportRows.filter(r => r.uid !== uid);
-        renderAll();
-    };
-
     window.selectVisibleCandidates = function(checked) {
         reportRows.forEach(r => {
             if (isRowVisibleByFilter(r)) {
@@ -739,54 +786,19 @@
         renderAll();
     };
 
-    window.toggleManualForm = function() {
-        const form = document.getElementById('manual-candidate-form');
-        if (form) {
-            form.style.display = (form.style.display === 'none' || !form.style.display) ? 'block' : 'none';
-        }
-    };
-
-    window.addManualCandidate = function() {
-        const name = (document.getElementById('manual-name')?.value || '').trim();
-        const spec = (document.getElementById('manual-spec')?.value || '').trim();
-        const degree = document.getElementById('manual-degree')?.value || 'دكتوراه';
-        const uni = (document.getElementById('manual-uni')?.value || '').trim();
-
-        if (!name) {
-            alert('يرجى إدخال اسم المرشح.');
-            return;
-        }
-
-        reportRows.push({
-            uid: 'manual_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
-            id: null,
-            isManual: true,
-            checked: true,
-            name,
-            specialization: spec || '---',
-            degree,
-            group: degree === 'دكتوراه' ? 'doctorate' : 'masters',
-            university: uni || '---',
-            result: '',
-            interview_date: ''
-        });
-
-        document.getElementById('manual-name').value = '';
-        document.getElementById('manual-spec').value = '';
-        document.getElementById('manual-uni').value = '';
-        renderAll();
-    };
-
     document.addEventListener('DOMContentLoaded', () => {
         const dateInput = document.getElementById('ctrl-interview-date');
         const dayInput = document.getElementById('ctrl-interview-day');
+        const floorPreset = document.getElementById('ctrl-floor-preset');
+        const floorInput = document.getElementById('ctrl-interview-floor');
 
         if (dateInput && dayInput && !dayInput.value.trim()) {
-            dayInput.value = computeArabicDayFromDateStr(dateInput.value) || 'الخميس';
+            dayInput.value = computeArabicDayFromDateStr(dateInput.value) || 'الأربعاء';
         }
 
         if (dateInput) {
             dateInput.addEventListener('change', () => {
+                manualPaperDateOverride = null;
                 if (dayInput) {
                     const computed = computeArabicDayFromDateStr(dateInput.value);
                     if (computed) dayInput.value = computed;
@@ -795,7 +807,30 @@
             });
         }
 
-        ['ctrl-doc-no', 'ctrl-doc-date', 'ctrl-interview-day', 'ctrl-interview-hour', 'ctrl-interview-period', 'ctrl-interview-place'].forEach(id => {
+        const periodSelect = document.getElementById('ctrl-interview-period');
+        if (periodSelect) {
+            periodSelect.addEventListener('change', () => {
+                manualPaperPeriodOverride = null;
+                syncHeaderAndMetaToPaper();
+            });
+        }
+
+        if (floorPreset && floorInput) {
+            floorPreset.addEventListener('change', () => {
+                floorInput.value = floorPreset.value;
+                syncHeaderAndMetaToPaper();
+            });
+        }
+
+        [
+            'ctrl-doc-no',
+            'ctrl-doc-date',
+            'ctrl-interview-day',
+            'ctrl-interview-hour',
+            'ctrl-interview-period',
+            'ctrl-place-base',
+            'ctrl-interview-floor'
+        ].forEach(id => {
             const el = document.getElementById(id);
             if (el) {
                 el.addEventListener('input', syncHeaderAndMetaToPaper);
@@ -803,12 +838,10 @@
             }
         });
 
-        ['ctrl-arabic-digits', 'ctrl-pad-rows'].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) {
-                el.addEventListener('change', renderAll);
-            }
-        });
+        const digitsCheckbox = document.getElementById('ctrl-arabic-digits');
+        if (digitsCheckbox) {
+            digitsCheckbox.addEventListener('change', renderAll);
+        }
 
         ['ctrl-filter-uni', 'ctrl-filter-degree', 'ctrl-filter-date'].forEach(id => {
             const el = document.getElementById(id);
@@ -823,7 +856,8 @@
             ['paper-doc-date', 'ctrl-doc-date'],
             ['paper-hour', 'ctrl-interview-hour'],
             ['paper-day', 'ctrl-interview-day'],
-            ['paper-place', 'ctrl-interview-place']
+            ['paper-place-base', 'ctrl-place-base'],
+            ['paper-floor', 'ctrl-interview-floor']
         ].forEach(([paperId, ctrlId]) => {
             const pEl = document.getElementById(paperId);
             const cEl = document.getElementById(ctrlId);
@@ -831,6 +865,29 @@
                 pEl.addEventListener('input', () => { cEl.value = pEl.textContent.trim(); });
             }
         });
+
+        const paperDateEl = document.getElementById('paper-date');
+        if (paperDateEl) {
+            paperDateEl.addEventListener('input', () => {
+                const raw = paperDateEl.textContent.trim();
+                const latin = raw.replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+                const match = latin.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+                if (match && dateInput) {
+                    const iso = `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`;
+                    dateInput.value = iso;
+                    manualPaperDateOverride = null;
+                } else {
+                    manualPaperDateOverride = raw;
+                }
+            });
+        }
+
+        const paperPeriodEl = document.getElementById('paper-period');
+        if (paperPeriodEl) {
+            paperPeriodEl.addEventListener('input', () => {
+                manualPaperPeriodOverride = paperPeriodEl.textContent.trim();
+            });
+        }
 
         const paperRefNo = document.getElementById('paper-ref-no');
         if (paperRefNo) {

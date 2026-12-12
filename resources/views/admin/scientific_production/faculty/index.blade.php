@@ -8,9 +8,11 @@
        تصميم وزاري رسمي هادئ ومُحكم لصفحة أعضاء الهيئة التدريسية والمقيمين
        لوحة ألوان رسمية موحدة: كحلي ملكي (#18263D) + رمادي صخري + أبيض نقي + لمسة ذهبية خفيفة
        ========================================================================= */
-    .fac-page {
-        --fac-navy: var(--mohe-primary);
-        --fac-navy-deep: var(--mohe-primary-dark);
+    :root,
+    .fac-page,
+    .modal {
+        --fac-navy: var(--mohe-primary, #094239);
+        --fac-navy-deep: var(--mohe-primary-dark, #002623);
         --fac-ink: #1e293b;
         --fac-muted: #64748b;
         --fac-slate: #475569;
@@ -19,7 +21,7 @@
         --fac-mist: #f1f5f9;
         --fac-border: #e2e8f0;
         --fac-border-strong: #cbd5e1;
-        --fac-gold: var(--heritage-gold);
+        --fac-gold: var(--heritage-gold, #b8964c);
         --fac-gold-soft: #f7f3ea;
         --fac-gold-border: #dfd1b1;
         --fac-gold-ink: #6e531b;
@@ -187,14 +189,14 @@
         color: #4f3a10;
     }
     .fac-btn-navy {
-        background: var(--fac-navy);
-        color: #ffffff;
-        border-color: var(--fac-navy);
+        background: var(--fac-navy, var(--mohe-primary, #094239)) !important;
+        color: #ffffff !important;
+        border-color: var(--fac-navy, var(--mohe-primary, #094239)) !important;
     }
     .fac-btn-navy:hover {
-        background: var(--fac-navy-deep);
-        border-color: var(--fac-navy-deep);
-        color: #ffffff;
+        background: var(--fac-navy-deep, var(--mohe-primary-dark, #002623)) !important;
+        border-color: var(--fac-navy-deep, var(--mohe-primary-dark, #002623)) !important;
+        color: #ffffff !important;
     }
 
     /* شبكة الفلتر المترابطة في صف واحد متناسق */
@@ -483,9 +485,9 @@
         border-top: 1px solid var(--fac-border);
     }
     .fac-modal-header {
-        background: var(--fac-navy);
-        color: #ffffff;
-        border-bottom: 2px solid var(--fac-gold);
+        background: var(--fac-navy, var(--mohe-primary, #094239)) !important;
+        color: #ffffff !important;
+        border-bottom: 2px solid var(--fac-gold, var(--heritage-gold, #b8964c));
     }
     .fac-modal-note {
         background: var(--fac-soft);
@@ -548,18 +550,21 @@
     {{-- شريط الأدوات والتصفية المترابطة (الجامعات من الدليل الوزاري PDF، والكلية والاختصاصات من الإكسل) --}}
     <div class="fac-panel mb-3">
         <div class="fac-toolbar">
-            <div class="fac-segmented" role="tablist" aria-label="تصفية حسب حالة العضو">
+            <div class="fac-segmented" id="fac-seg-tabs" data-ajax-sync="1" role="tablist" aria-label="تصفية حسب حالة العضو">
                 <a href="{{ route('admin.faculty_members.index', array_filter(['search' => $search, 'university_id' => $uniFilter, 'faculty' => $facultyFilter, 'specialization' => $genSpecFilter, 'exact_specialization' => $exactSpecFilter])) }}"
+                   data-ajax-nav="1"
                    class="fac-seg-item {{ $activeFilter === '' ? 'active' : '' }}">
                     <span>الجميع</span>
                     <span class="fac-seg-count">{{ number_format($stats['total']) }}</span>
                 </a>
                 <a href="{{ route('admin.faculty_members.index', array_filter(['status_filter' => 'active', 'search' => $search, 'university_id' => $uniFilter, 'faculty' => $facultyFilter, 'specialization' => $genSpecFilter, 'exact_specialization' => $exactSpecFilter])) }}"
+                   data-ajax-nav="1"
                    class="fac-seg-item {{ $activeFilter === 'active' ? 'active' : '' }}">
                     <span>النشطون</span>
                     <span class="fac-seg-count">{{ number_format($stats['active']) }}</span>
                 </a>
                 <a href="{{ route('admin.faculty_members.index', array_filter(['status_filter' => 'inactive', 'search' => $search, 'university_id' => $uniFilter, 'faculty' => $facultyFilter, 'specialization' => $genSpecFilter, 'exact_specialization' => $exactSpecFilter])) }}"
+                   data-ajax-nav="1"
                    class="fac-seg-item {{ $activeFilter === 'inactive' ? 'active' : '' }}">
                     <span>الأرشيف</span>
                     <span class="fac-seg-count">{{ number_format($stats['inactive']) }}</span>
@@ -590,7 +595,8 @@
 
                 <div>
                     <label for="facFilterSearch" class="fac-filter-label">بحث عام</label>
-                    <input type="text" name="search" id="facFilterSearch" value="{{ $search }}" class="fac-control"
+                    <input type="search" name="search" id="facFilterSearch" value="{{ $search }}" class="fac-control"
+                           autocomplete="off"
                            placeholder="الاسم، القسم، الاختصاص، الرقم الوطني، الهاتف...">
                 </div>
 
@@ -652,7 +658,7 @@
     </div>
 
     {{-- جدول دليل أعضاء الهيئة التدريسية (مرتب بدقة حسب ملف الإكسل وبنفس الـ ID بدون سكرول جانبي) --}}
-    <div class="fac-panel">
+    <div class="fac-panel" id="fac-index-results" data-ajax-results="1">
         <div class="fac-table-headbar">
             <div class="fac-table-title">
                 <i class="fa-solid fa-address-book" style="color: #d4b475;"></i>
@@ -832,17 +838,16 @@
 
 {{-- مودال استيراد ملف إكسل --}}
 <div class="modal fade" id="importExcelModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form method="POST" action="{{ route('admin.faculty_members.import') }}" enctype="multipart/form-data" class="modal-content border-0 shadow">
+            @csrf
             <div class="modal-header fac-modal-header">
                 <h6 class="modal-title fw-bold mb-0">
                     <i class="fa-solid fa-file-excel me-1" style="color: #d4b475;"></i> استيراد أعضاء الهيئة التدريسية من Excel
                 </h6>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
-            <form method="POST" action="{{ route('admin.faculty_members.import') }}" enctype="multipart/form-data">
-                @csrf
-                <div class="modal-body p-4">
+            <div class="modal-body p-4">
                     <div class="fac-modal-note mb-3">
                         <div class="fw-bold mb-1" style="color: var(--mohe-primary);">النموذج القياسي المعتمد (Book1 — 12 عموداً):</div>
                         <div class="mb-2" style="font-size: 0.74rem; color: #334155;">
@@ -872,29 +877,27 @@
                         </select>
                     </div>
                 </div>
-                <div class="modal-footer bg-light">
-                    <button type="button" class="fac-btn fac-btn-ghost" data-bs-dismiss="modal">إلغاء</button>
-                    <button type="submit" class="fac-btn fac-btn-navy px-4">استيراد ومعالجة الملف</button>
-                </div>
-            </form>
-        </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="fac-btn fac-btn-ghost" data-bs-dismiss="modal">إلغاء</button>
+                <button type="submit" class="fac-btn fac-btn-navy px-4">استيراد ومعالجة الملف</button>
+            </div>
+        </form>
     </div>
 </div>
 
 {{-- مودال إضافة عضو هيئة تدريسية يدوياً --}}
 <div class="modal fade" id="addFacultyModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <form method="POST" action="{{ route('admin.scientific_production.faculty.store') }}" class="modal-content border-0 shadow">
+            @csrf
             <div class="modal-header fac-modal-header">
                 <h6 class="modal-title fw-bold mb-0">
                     <i class="fa-solid fa-user-plus me-1" style="color: #d4b475;"></i> إضافة عضو هيئة تدريسية جديد يدوياً
                 </h6>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
-            <form method="POST" action="{{ route('admin.scientific_production.faculty.store') }}">
-                @csrf
-                <div class="modal-body p-4">
-                    <div class="row g-3">
+            <div class="modal-body p-3.5">
+                <div class="row g-2.5">
                         <div class="col-md-5">
                             <label class="form-label small fw-bold">الاسم الثلاثي (دون اللقب) <span class="fac-req-mark">*</span></label>
                             <input type="text" name="full_name" class="form-control" required placeholder="مثال: عبد الله محمد الأحمد">
@@ -968,30 +971,31 @@
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer bg-light">
-                    <button type="button" class="fac-btn fac-btn-ghost" data-bs-dismiss="modal">إلغاء</button>
-                    <button type="submit" class="fac-btn fac-btn-navy px-4">حفظ بيانات العضو</button>
-                </div>
-            </form>
-        </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="fac-btn fac-btn-ghost" data-bs-dismiss="modal">إلغاء</button>
+                <button type="submit" class="fac-btn fac-btn-navy px-4">
+                    <i class="fa-solid fa-user-plus"></i>
+                    <span>حفظ وإضافة العضو</span>
+                </button>
+            </div>
+        </form>
     </div>
 </div>
 
 {{-- مودال تعديل بيانات عضو هيئة تدريسية --}}
 <div class="modal fade" id="editFacultyModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <form method="POST" id="editFacultyForm" class="modal-content border-0 shadow">
+            @csrf
+            @method('PUT')
             <div class="modal-header fac-modal-header">
                 <h6 class="modal-title fw-bold mb-0">
                     <i class="fa-solid fa-pen-to-square me-1" style="color: #d4b475;"></i> تعديل بيانات: <span id="editModalTitleName"></span>
                 </h6>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
-            <form method="POST" id="editFacultyForm">
-                @csrf
-                @method('PUT')
-                <div class="modal-body p-4">
-                    <div class="row g-3">
+            <div class="modal-body p-3.5">
+                <div class="row g-2.5">
                         <div class="col-md-5">
                             <label class="form-label small fw-bold">الاسم الثلاثي <span class="fac-req-mark">*</span></label>
                             <input type="text" name="full_name" id="efFullName" class="form-control" required>
@@ -1072,12 +1076,14 @@
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer bg-light">
-                    <button type="button" class="fac-btn fac-btn-ghost" data-bs-dismiss="modal">إلغاء</button>
-                    <button type="submit" class="fac-btn fac-btn-navy px-4">حفظ التعديلات</button>
-                </div>
-            </form>
-        </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="fac-btn fac-btn-ghost" data-bs-dismiss="modal">إلغاء</button>
+                <button type="submit" class="fac-btn fac-btn-navy px-4">
+                    <i class="fa-solid fa-check"></i>
+                    <span>حفظ التعديلات</span>
+                </button>
+            </div>
+        </form>
     </div>
 </div>
 
@@ -1170,31 +1176,31 @@ document.addEventListener('DOMContentLoaded', function () {
     const editModalEl = document.getElementById('editFacultyModal');
     const editModal = editModalEl ? new bootstrap.Modal(editModalEl) : null;
 
-    document.querySelectorAll('.btn-edit-member').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const m = JSON.parse(btn.dataset.member);
-            document.getElementById('editFacultyForm').action = btn.dataset.action;
-            document.getElementById('editModalTitleName').textContent = m.full_name || '';
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('.btn-edit-member');
+        if (!btn || !editModal) return;
+        const m = JSON.parse(btn.dataset.member);
+        document.getElementById('editFacultyForm').action = btn.dataset.action;
+        document.getElementById('editModalTitleName').textContent = m.full_name || '';
 
-            document.getElementById('efFullName').value = m.full_name || '';
-            document.getElementById('efGender').value = m.gender || 'ذكر';
-            document.getElementById('efRank').value = m.academic_rank || '';
-            document.getElementById('efUniId').value = m.university_id ? String(m.university_id) : '';
-            document.getElementById('efUniManual').value = m.university_name || '';
-            document.getElementById('efFaculty').value = m.faculty || '';
-            document.getElementById('efDepartment').value = m.department || '';
-            document.getElementById('efSpec').value = m.specialization || '';
-            document.getElementById('efExactSpec').value = m.exact_specialization || '';
-            document.getElementById('efStatus').value = m.current_status || 'قائم على رأس عمله';
-            document.getElementById('efIsActive').value = m.is_active_for_evaluation ? '1' : '0';
-            document.getElementById('efPhone').value = m.phone_raw || '';
-            document.getElementById('efNationalId').value = m.national_id || '';
-            document.getElementById('efShamCash').value = m.sham_cash_account || '';
-            document.getElementById('efNotes').value = m.notes || '';
+        document.getElementById('efFullName').value = m.full_name || '';
+        document.getElementById('efGender').value = m.gender || 'ذكر';
+        document.getElementById('efRank').value = m.academic_rank || '';
+        document.getElementById('efUniId').value = m.university_id ? String(m.university_id) : '';
+        document.getElementById('efUniManual').value = m.university_name || '';
+        document.getElementById('efFaculty').value = m.faculty || '';
+        document.getElementById('efDepartment').value = m.department || '';
+        document.getElementById('efSpec').value = m.specialization || '';
+        document.getElementById('efExactSpec').value = m.exact_specialization || '';
+        document.getElementById('efStatus').value = m.current_status || 'قائم على رأس عمله';
+        document.getElementById('efIsActive').value = m.is_active_for_evaluation ? '1' : '0';
+        document.getElementById('efPhone').value = m.phone_raw || '';
+        document.getElementById('efNationalId').value = m.national_id || '';
+        document.getElementById('efShamCash').value = m.sham_cash_account || '';
+        document.getElementById('efNotes').value = m.notes || '';
 
-            document.getElementById('efSpec').dispatchEvent(new Event('input'));
-            editModal.show();
-        });
+        document.getElementById('efSpec').dispatchEvent(new Event('input'));
+        editModal.show();
     });
 });
 </script>

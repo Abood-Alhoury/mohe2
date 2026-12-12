@@ -3,551 +3,552 @@
 @section('title', 'إصدار ورصد القرارات الرسمية - مجلس التعليم العالي')
 
 @push('styles')
-    <!-- خطوط عربية وأيقونات FontAwesome -->
-    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ asset('vendor/fonts/fonts.css') }}">
+<style>
+    main.flex-grow-1 {
+        min-width: 0 !important;
+    }
 
-    <style>
-        :root {
-            --bg-body: #f5f7fa;
-            --surface-card: #ffffff;
-            --border-color: #e2e8f0;
-            --text-dark: #1e293b;
-            --text-muted: #64748b;
-            --badge-phd: var(--mohe-primary);
-            --badge-master-theo: #334155;
-            --badge-master-app: #475569;
-            --badge-faculty: #6e531b;
-            --badge-rejected: #991b1b;
-        }
+    .decisions-scope {
+        --dec-ink: #0f172a;
+        --dec-slate: #334155;
+        --dec-muted: #64748b;
+        --dec-border: #e2e8f0;
+        --dec-border-strong: #cbd5e1;
+        --dec-soft: #f8fafc;
+        --dec-danger: #991b1b;
+        font-family: 'Tajawal', 'IBM Plex Sans Arabic', sans-serif;
+        color: var(--dec-ink);
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+    }
 
-        /* Ensure parent flex container never expands past viewport */
-        main.flex-grow-1 {
-            min-width: 0 !important;
-        }
+    /* الترويسة الرسمية للصفحة */
+    .dec-hero-bar {
+        background: #ffffff;
+        border: 1px solid var(--dec-border);
+        border-right: 3px solid var(--mohe-primary);
+        border-radius: 10px;
+        padding: 14px 20px;
+        margin-bottom: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
 
-        .decisions-scope {
-            font-family: 'Tajawal', sans-serif;
-            color: var(--text-dark);
-            padding: 0.2rem 0.45rem 1.25rem;
-            width: 100%;
-            max-width: 100%;
-            min-width: 0;
-            box-sizing: border-box;
-        }
+    .dec-hero-title {
+        font-size: 1.05rem;
+        font-weight: 600;
+        color: var(--dec-ink);
+        margin: 0 0 2px 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
 
-        /* Top Government Bar */
-        .gov-top-bar {
-            background: linear-gradient(135deg, var(--imperial-navy-dark) 0%, var(--imperial-navy) 100%);
-            color: white;
-            padding: 14px 24px;
-            border-bottom: 3.5px solid var(--heritage-gold);
-            border-radius: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
-            margin-bottom: 20px;
-        }
+    .dec-hero-sub {
+        font-size: 0.8rem;
+        color: var(--dec-muted);
+        margin: 0;
+    }
 
-        .gov-branding {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-        }
+    /* شريط التبويبات الخمسة الرسمي */
+    .tracks-nav {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 14px;
+        background: #ffffff;
+        padding: 6px;
+        border-radius: 10px;
+        border: 1px solid var(--dec-border);
+        width: 100%;
+        box-sizing: border-box;
+    }
 
-        .gov-logo-box {
-            width: 48px;
-            height: 48px;
-            background: rgba(255,255,255,0.08);
-            border: 1.5px solid var(--heritage-gold-light);
-            border-radius: 8px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 22px;
-            color: var(--heritage-gold-light);
-        }
+    .track-btn {
+        background: transparent;
+        border: 1px solid transparent;
+        padding: 7px 12px;
+        border-radius: 7px;
+        font-size: 0.82rem;
+        font-weight: 500;
+        color: var(--dec-slate);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        transition: all 0.15s ease;
+        white-space: nowrap;
+    }
 
-        .gov-titles h1 {
-            font-size: 1.15rem;
-            font-weight: 800;
-            margin: 0;
-            color: white;
-        }
+    .track-btn i {
+        color: var(--dec-muted);
+        font-size: 0.82rem;
+    }
 
-        .gov-titles span {
-            font-size: 0.8rem;
-            color: #94a3b8;
-            display: block;
-            margin-top: 2px;
-        }
+    .track-btn:hover {
+        background: var(--dec-soft);
+        color: var(--mohe-primary);
+    }
 
-        .gov-user-pill {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            background: rgba(255,255,255,0.06);
-            padding: 8px 16px;
-            border-radius: 30px;
-            border: 1px solid rgba(255,255,255,0.1);
-        }
+    .track-btn.active {
+        background: var(--mohe-primary);
+        border-color: var(--mohe-primary);
+        color: #ffffff;
+    }
 
-        .gov-user-avatar {
-            width: 34px;
-            height: 34px;
-            background: var(--heritage-gold);
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: bold;
-            color: var(--imperial-navy-dark);
-            font-size: 14px;
-        }
+    .track-btn.active i {
+        color: #ffffff;
+        opacity: 0.9;
+    }
 
-        /* 5 Master Tabs */
-        .tracks-nav {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 8px;
-            margin-bottom: 14px;
-            background: #ffffff;
-            padding: 8px 10px;
-            border-radius: 10px;
-            border: 1.5px solid #cbd5e1 !important;
-            box-shadow: 0 2px 10px rgba(14, 30, 56, 0.05);
-            width: 100%;
-            box-sizing: border-box;
-        }
+    .track-btn.btn-rejected.active {
+        background: #7f1d1d;
+        border-color: #7f1d1d;
+        color: #ffffff;
+    }
 
-        .track-btn {
-            background: #f8fafc;
-            border: 1px solid #cbd5e1;
-            padding: 6px 12px;
-            border-radius: 7px;
-            font-size: 0.8rem;
-            font-weight: 700;
-            color: var(--text-muted);
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            transition: all 0.2s;
-            white-space: nowrap;
-        }
+    .track-counter {
+        background: #f1f5f9;
+        color: var(--dec-slate);
+        border: 1px solid var(--dec-border);
+        padding: 0 7px;
+        height: 20px;
+        line-height: 18px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
 
-        .track-btn:hover {
-            border-color: var(--imperial-navy-light);
-            color: var(--imperial-navy);
-            background: #f1f5f9;
-        }
+    .track-btn.active .track-counter {
+        background: rgba(255, 255, 255, 0.18);
+        border-color: rgba(255, 255, 255, 0.25);
+        color: #ffffff;
+    }
 
-        .track-btn.active {
-            background: var(--imperial-navy);
-            border-color: var(--imperial-navy);
-            color: white;
-            box-shadow: 0 3px 10px rgba(14, 30, 56, 0.16);
-        }
+    /* شبكة مساحة العمل */
+    .workspace-grid {
+        display: grid;
+        grid-template-columns: 390px minmax(0, 1fr);
+        gap: 16px;
+        align-items: start;
+        width: 100%;
+        box-sizing: border-box;
+    }
 
-        .track-btn.btn-rejected.active {
-            background: var(--badge-rejected);
-            border-color: var(--badge-rejected);
-            color: white;
-        }
-
-        .track-counter {
-            background: rgba(15, 23, 42, 0.08);
-            padding: 1px 7px;
-            border-radius: 999px;
-            font-size: 0.72rem;
-            font-weight: 700;
-        }
-
-        .track-btn.active .track-counter {
-            background: var(--heritage-gold);
-            color: var(--imperial-navy-dark);
-            font-weight: 800;
-        }
-
-        /* Workspace Grid: Form (Right) + Table (Left) */
+    @media (max-width: 1120px) {
         .workspace-grid {
-            display: grid;
-            grid-template-columns: 380px minmax(0, 1fr);
-            gap: 16px;
-            align-items: start;
-            width: 100%;
-            box-sizing: border-box;
+            grid-template-columns: 1fr;
         }
+    }
 
-        @media (max-width: 1120px) {
-            .workspace-grid {
-                grid-template-columns: 1fr;
-            }
-        }
+    /* لوحة إصدار القرار (يمين) */
+    .form-card {
+        background: #ffffff;
+        border-radius: 10px;
+        border: 1px solid var(--dec-border);
+        position: sticky;
+        top: 16px;
+        overflow: hidden;
+        box-sizing: border-box;
+        min-width: 0;
+    }
 
-        /* Issuance Card (Form Panel) */
-        .form-card {
-            background: #ffffff;
-            border-radius: 12px !important;
-            border: 1.5px solid #cbd5e1 !important;
-            border-top: 3.5px solid var(--imperial-navy) !important;
-            box-shadow: 0 4px 16px rgba(14, 30, 56, 0.06) !important;
-            position: sticky;
-            top: 16px;
-            overflow: hidden;
-            box-sizing: border-box;
-            padding: 14px 16px !important;
-            min-width: 0;
-        }
+    .form-card-header {
+        padding: 13px 16px;
+        border-bottom: 1px solid var(--dec-border);
+        background: var(--dec-soft);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
 
-        .form-card-header {
-            padding: 0 0 10px 0 !important;
-            border-bottom: 1.5px solid #e2e8f0 !important;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            background: #ffffff;
-            margin-bottom: 12px !important;
-        }
+    .form-card-header h2 {
+        font-size: 0.92rem;
+        font-weight: 600;
+        color: var(--dec-ink);
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin: 0;
+        line-height: 1.35;
+    }
 
-        .form-card-header h2 {
-            font-size: 0.94rem;
-            font-weight: 800;
-            color: var(--imperial-navy);
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            margin: 0;
-            line-height: 1.35;
-        }
+    .form-card-header h2 i {
+        color: var(--mohe-primary);
+        font-size: 0.88rem;
+    }
 
-        .form-body {
-            padding: 0;
-        }
+    .form-type-chip {
+        background: #ffffff;
+        color: var(--dec-slate);
+        border: 1px solid var(--dec-border-strong);
+        padding: 2px 9px;
+        border-radius: 6px;
+        font-weight: 500;
+        font-size: 0.72rem;
+        white-space: nowrap;
+    }
 
-        .form-group {
-            margin-bottom: 10px;
-        }
+    .form-body {
+        padding: 16px;
+    }
 
-        .form-label {
-            display: block;
-            font-size: 0.76rem;
-            font-weight: 700;
-            color: #334155;
-            margin-bottom: 4px;
-            line-height: 1.3;
-        }
+    .form-group {
+        margin-bottom: 11px;
+    }
 
-        .form-control-custom {
-            width: 100%;
-            max-width: 100%;
-            box-sizing: border-box;
-            padding: 6px 10px;
-            height: 36px;
-            border: 1.5px solid #94a3b8 !important;
-            border-radius: 8px;
-            font-size: 0.81rem;
-            outline: none;
-            transition: all 0.2s;
-            background: #ffffff;
-            color: #0f172a;
-        }
+    .form-label {
+        display: block;
+        font-size: 0.78rem;
+        font-weight: 500;
+        color: var(--dec-slate);
+        margin-bottom: 4px;
+        line-height: 1.35;
+    }
 
-        textarea.form-control-custom {
-            height: auto;
-            min-height: 58px;
-        }
+    .form-control-custom {
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+        padding: 6px 10px;
+        height: 36px;
+        border: 1px solid var(--dec-border-strong);
+        border-radius: 7px;
+        font-size: 0.82rem;
+        outline: none;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        background: #ffffff;
+        color: var(--dec-ink);
+    }
 
-        input[type="file"].form-control-custom {
-            height: auto;
-            padding: 6px 10px;
-            font-size: 0.76rem;
-            border: 1.5px dashed #94a3b8 !important;
-            background: #ffffff;
-        }
+    textarea.form-control-custom {
+        height: auto;
+        min-height: 62px;
+        line-height: 1.5;
+    }
 
-        .form-control-custom[readonly] {
-            background: #f1f5f9 !important;
-            border-color: #cbd5e1 !important;
-            color: #1e293b;
-        }
+    input[type="file"].form-control-custom {
+        height: auto;
+        padding: 7px 10px;
+        font-size: 0.77rem;
+        border: 1px dashed var(--dec-border-strong);
+        background: var(--dec-soft);
+    }
 
-        .form-control-custom:focus {
-            border-color: #c59b27 !important;
-            background: #ffffff;
-            box-shadow: 0 0 0 3px rgba(197, 155, 39, 0.16);
-        }
+    .form-control-custom[readonly] {
+        background: var(--dec-soft);
+        border-color: var(--dec-border);
+        color: var(--dec-ink);
+        font-weight: 500;
+    }
 
-        /* Sub-sections for Decisions */
-        .decision-block {
-            background: #f8fafc !important;
-            border: 1.5px solid #cbd5e1 !important;
-            border-radius: 10px !important;
-            padding: 11px 13px !important;
-            margin-bottom: 11px !important;
-            position: relative;
-            box-sizing: border-box;
-            overflow: hidden;
-            box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.02);
-        }
+    .form-control-custom:focus {
+        border-color: var(--mohe-primary);
+        background: #ffffff;
+        box-shadow: 0 0 0 3px var(--mohe-tint-bg-strong, rgba(15, 27, 45, 0.08));
+    }
 
-        .decision-block.block-eligibility {
-            background: #f8fafc !important;
-            border: 1.5px solid #cbd5e1 !important;
-            border-right: 4px solid var(--mohe-primary) !important;
-        }
+    /* أقسام النموذج الفرعية */
+    .decision-block {
+        background: var(--dec-soft);
+        border: 1px solid var(--dec-border);
+        border-radius: 8px;
+        padding: 12px 13px;
+        margin-bottom: 12px;
+        box-sizing: border-box;
+    }
 
-        .decision-block.block-equivalence {
-            background: #fcfcfd !important;
-            border: 1.5px solid #cbd5e1 !important;
-            border-right: 4px solid var(--heritage-gold) !important;
-        }
+    .decision-block.block-rejected {
+        background: #fefcfc;
+        border-color: #e5d5d5;
+    }
 
-        .decision-block.block-rejected {
-            border: 1.5px solid #fecaca !important;
-            border-right: 4px solid var(--badge-rejected) !important;
-            background: #fff5f5 !important;
-        }
+    .block-title {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--dec-ink);
+        margin-bottom: 10px;
+        padding-bottom: 7px;
+        border-bottom: 1px solid var(--dec-border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+    }
 
-        .block-title {
-            font-size: 0.78rem;
-            font-weight: 800;
-            color: var(--imperial-navy);
-            margin-bottom: 9px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 6px;
-        }
+    .block-title i {
+        color: var(--mohe-primary);
+        font-size: 0.8rem;
+    }
 
-        .row-2 {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-            align-items: end;
-        }
+    .block-subtitle {
+        font-size: 0.71rem;
+        font-weight: 400;
+        color: var(--dec-muted);
+    }
 
-        .row-2 > div {
-            min-width: 0;
-        }
+    .row-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        align-items: end;
+    }
 
-        .btn-submit-decision {
-            width: 100%;
-            background: #c59b27;
-            color: #ffffff;
-            border: none;
-            padding: 9px 14px;
-            border-radius: 8px;
-            font-size: 0.84rem;
-            font-weight: 800;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 7px;
-            box-shadow: 0 3px 8px rgba(197, 155, 39, 0.25);
-            transition: all 0.2s;
-            margin-top: 6px;
-        }
+    .row-2 > div {
+        min-width: 0;
+    }
 
-        .btn-submit-decision:hover {
-            background: #b0891e;
-            transform: translateY(-1px);
-            box-shadow: 0 6px 12px rgba(197, 155, 39, 0.3);
-        }
+    /* زر توليد المسودة الثانوي */
+    .btn-draft-outline {
+        width: 100%;
+        height: 37px;
+        padding: 0 12px;
+        border-radius: 7px;
+        font-size: 0.82rem;
+        font-weight: 500;
+        background: #ffffff;
+        color: var(--dec-ink);
+        border: 1px solid var(--dec-border-strong);
+        text-decoration: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        margin-bottom: 8px;
+        transition: all 0.15s ease;
+    }
 
-        /* Pending Requests Table (Left Panel) */
-        .table-card {
-            background: #ffffff;
-            border-radius: 12px !important;
-            border: 1.5px solid #cbd5e1 !important;
-            border-top: 3.5px solid var(--heritage-gold) !important;
-            box-shadow: 0 4px 16px rgba(14, 30, 56, 0.06);
-            overflow: hidden;
-            min-width: 0;
-            width: 100%;
-            box-sizing: border-box;
-        }
+    .btn-draft-outline:hover {
+        background: var(--dec-soft);
+        border-color: var(--mohe-primary);
+        color: var(--mohe-primary);
+    }
 
-        .table-card-header {
-            padding: 11px 16px;
-            border-bottom: 1.5px solid #cbd5e1;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            background: #f8fafc;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
+    /* زر الاعتماد النهائي الرسمي الوزاري */
+    .btn-submit-decision {
+        width: 100%;
+        height: 40px;
+        background: var(--mohe-primary);
+        color: #ffffff;
+        border: 1px solid var(--mohe-primary);
+        padding: 0 16px;
+        border-radius: 7px;
+        font-size: 0.85rem;
+        font-weight: 500;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        transition: background 0.15s ease, border-color 0.15s ease;
+        margin-top: 4px;
+    }
 
-        .table-card-header h2 {
-            font-size: 0.94rem;
-            font-weight: 800;
-            color: var(--imperial-navy);
-            display: flex;
-            align-items: center;
-            gap: 7px;
-            margin: 0;
-        }
+    .btn-submit-decision:hover {
+        background: var(--mohe-primary-dark);
+        border-color: var(--mohe-primary-dark);
+    }
 
-        .search-mini {
-            position: relative;
-            width: 230px;
-            max-width: 100%;
-        }
+    .btn-submit-decision.is-rejected-mode {
+        background: #7f1d1d;
+        border-color: #7f1d1d;
+    }
 
-        .search-mini input {
-            width: 100%;
-            height: 34px;
-            padding: 5px 32px 5px 10px;
-            border: 1.5px solid #cbd5e1;
-            border-radius: 8px;
-            font-size: 0.79rem;
-            outline: none;
-            background: #ffffff;
-            box-sizing: border-box;
-        }
+    .btn-submit-decision.is-rejected-mode:hover {
+        background: #651717;
+        border-color: #651717;
+    }
 
-        .search-mini input:focus {
-            border-color: var(--heritage-gold);
-            box-shadow: 0 0 0 2px rgba(197, 155, 39, 0.15);
-        }
+    /* جدول الطلبات الجاهزة للإصدار (يسار) */
+    .table-card {
+        background: #ffffff;
+        border-radius: 10px;
+        border: 1px solid var(--dec-border);
+        overflow: hidden;
+        min-width: 0;
+        width: 100%;
+        box-sizing: border-box;
+    }
 
-        .search-mini i {
-            position: absolute;
-            right: 11px;
-            top: 50%;
-            transform: translateY(-50%);
-            color: #94a3b8;
-            font-size: 0.8rem;
-        }
+    .table-card-header {
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--dec-border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: var(--dec-soft);
+        flex-wrap: wrap;
+        gap: 10px;
+    }
 
-        table.requests-table {
-            width: 100%;
-            border-collapse: collapse;
-            text-align: right;
-            margin-bottom: 0;
-        }
+    .table-card-header h2 {
+        font-size: 0.92rem;
+        font-weight: 600;
+        color: var(--dec-ink);
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin: 0;
+    }
 
-        table.requests-table th {
-            background: #f1f5f9;
-            color: #334155;
-            font-size: 0.77rem;
-            font-weight: 800;
-            padding: 9px 12px;
-            border-bottom: 1.5px solid #cbd5e1;
-            border-left: 1px solid #e2e8f0;
-            white-space: nowrap;
-        }
+    .table-card-header h2 i {
+        color: var(--dec-muted);
+    }
 
-        table.requests-table td {
-            padding: 9px 12px;
-            border-bottom: 1px solid #cbd5e1;
-            border-left: 1px solid #e2e8f0;
-            font-size: 0.81rem;
-            vertical-align: middle;
-        }
+    .search-mini {
+        position: relative;
+        width: 240px;
+        max-width: 100%;
+    }
 
-        table.requests-table th:last-child,
-        table.requests-table td:last-child {
-            border-left: none;
-        }
+    .search-mini input {
+        width: 100%;
+        height: 34px;
+        padding: 5px 32px 5px 10px;
+        border: 1px solid var(--dec-border-strong);
+        border-radius: 7px;
+        font-size: 0.8rem;
+        outline: none;
+        background: #ffffff;
+        color: var(--dec-ink);
+        box-sizing: border-box;
+    }
 
-        table.requests-table tr:hover td {
-            background: #f8fafc;
-        }
+    .search-mini input:focus {
+        border-color: var(--mohe-primary);
+    }
 
-        table.requests-table tr.selected td {
-            background: #f1f5f9;
-            border-right: 3px solid var(--imperial-navy);
-        }
+    .search-mini i {
+        position: absolute;
+        right: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #94a3b8;
+        font-size: 0.8rem;
+    }
 
-        .cand-info strong {
-            display: block;
-            color: var(--imperial-navy);
-            font-size: 0.84rem;
-            cursor: pointer;
-        }
+    table.requests-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: right;
+        margin-bottom: 0;
+    }
 
-        .cand-info span {
-            font-size: 0.72rem;
-            color: var(--text-muted);
-            font-family: monospace;
-        }
+    table.requests-table th {
+        background: var(--dec-soft);
+        color: var(--dec-muted);
+        font-size: 0.77rem;
+        font-weight: 600;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--dec-border);
+        white-space: nowrap;
+    }
 
-        /* Action Buttons */
-        .btn-act-table {
-            padding: 5px 10px;
-            border-radius: 6px;
-            font-size: 0.76rem;
-            font-weight: 700;
-            border: 1px solid #cbd5e1;
-            background: white;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            white-space: nowrap;
-            transition: all 0.15s;
-        }
+    table.requests-table td {
+        padding: 11px 12px;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 0.82rem;
+        vertical-align: middle;
+        color: var(--dec-ink);
+    }
 
-        .btn-act-table:hover {
-            background: var(--imperial-navy);
-            color: white;
-            border-color: var(--imperial-navy);
-        }
+    table.requests-table tbody tr:hover td {
+        background: #fafbfc;
+    }
 
-        .btn-act-select {
-            background: #f1f5f9;
-            color: var(--mohe-primary);
-            border-color: #cbd5e1;
-        }
+    table.requests-table tbody tr.selected td {
+        background: #f1f5f9;
+    }
 
-        .btn-act-select:hover {
-            background: var(--mohe-primary);
-            color: white;
-        }
+    table.requests-table tbody tr.selected td:first-child {
+        box-shadow: inset -3px 0 0 0 var(--mohe-primary);
+    }
 
-        .btn-act-reject {
-            background: #fff5f5;
-            color: #991b1b;
-            border-color: #fecaca;
-        }
+    .cand-info strong {
+        display: block;
+        color: var(--dec-ink);
+        font-size: 0.84rem;
+        font-weight: 500;
+        cursor: pointer;
+    }
 
-        .btn-act-reject:hover {
-            background: #991b1b;
-            color: white;
-        }
+    .cand-info span {
+        font-size: 0.73rem;
+        color: var(--dec-muted);
+        font-family: ui-monospace, monospace;
+    }
 
+    .dec-status-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 9px;
+        border-radius: 6px;
+        font-size: 0.74rem;
+        font-weight: 500;
+        background: var(--dec-soft);
+        color: var(--dec-slate);
+        border: 1px solid var(--dec-border);
+        white-space: nowrap;
+    }
 
-        /* Success Alert Toast */
-        .toast-notify {
-            position: fixed;
-            bottom: 25px;
-            left: 25px;
-            background: var(--mohe-primary);
-            color: white;
-            padding: 12px 20px;
-            border-radius: 8px;
-            box-shadow: 0 10px 25px rgba(15,27,45,0.22);
-            font-weight: 700;
-            display: none;
-            align-items: center;
-            gap: 10px;
-            z-index: 10000;
-            border-right: 4px solid #b8964c;
-        }
-    </style>
+    .dec-table-footer {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 16px;
+        gap: 10px;
+        background: var(--dec-soft);
+        border-top: 1px solid var(--dec-border);
+    }
+
+    .toast-notify {
+        position: fixed;
+        bottom: 24px;
+        left: 24px;
+        background: var(--mohe-primary);
+        color: #ffffff;
+        padding: 11px 18px;
+        border-radius: 8px;
+        font-size: 0.84rem;
+        font-weight: 500;
+        display: none;
+        align-items: center;
+        gap: 8px;
+        z-index: 10000;
+        border: 1px solid var(--mohe-primary-dark);
+    }
+</style>
 @endpush
 
 @section('content')
 <div class="decisions-scope" dir="rtl">
 
+    <!-- ترويسة رسمية مختصرة -->
+    <section class="dec-hero-bar">
+        <div>
+            <h1 class="dec-hero-title">
+                <i class="fa-solid fa-stamp" style="color: var(--mohe-primary);"></i>
+                <span>إصدار ورصد القرارات الرسمية</span>
+            </h1>
+            <p class="dec-hero-sub">رصد أرقام وتواريخ القرارات الموقّعة والمختومة ورفع نسخها الرسمية للترحيل التلقائي إلى الأرشيف المركزي.</p>
+        </div>
+        <a href="{{ route('admin.archive.index') }}" class="btn btn-sm btn-outline-secondary px-3" style="font-weight: 500;">
+            <i class="fa-solid fa-box-archive me-1"></i> الأرشيف المركزي ({{ $issuedCount ?? 0 }})
+        </a>
+    </section>
 
-
-    <!-- 5 TABS NAVIGATION -->
+    <!-- تبويبات المسارات الخمسة -->
     <nav class="tracks-nav">
         <button type="button" class="track-btn {{ $activeTrack === 'master-theo' ? 'active' : '' }}" onclick="switchTrack('master-theo', this)">
             <i class="fa-solid fa-book-open"></i> الماجستير النظري (داخلي وخارجي)
@@ -566,19 +567,19 @@
             <span class="track-counter" id="cnt-fac">{{ $cntFac }}</span>
         </button>
         <button type="button" class="track-btn btn-rejected {{ $activeTrack === 'rejected' ? 'active' : '' }}" onclick="switchTrack('rejected', this)">
-            <i class="fa-solid fa-circle-xmark"></i> قرارات عدم الموافقة
+            <i class="fa-regular fa-circle-xmark"></i> قرارات عدم الموافقة
             <span class="track-counter" id="cnt-rej">{{ $cntRej }}</span>
         </button>
     </nav>
 
-    <!-- WORKSPACE GRID -->
+    <!-- مساحة العمل (يمين: نموذج الرصد | يسار: جدول المعاملات الجاهزة) -->
     <div class="workspace-grid">
 
-        <!-- FORM PANEL (RIGHT) -->
+        <!-- نموذج إصدار ورصد القرار -->
         <section class="form-card">
             <div class="form-card-header">
-                <h2><i class="fa-solid fa-file-pen" style="color: var(--heritage-gold);"></i> <span id="form-title">إصدار ورصد قرار ماجستير نظري</span></h2>
-                <span class="badge" id="form-badge" style="background: #f1f5f9; color: var(--mohe-primary); border: 1px solid #cbd5e1; padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 0.7rem; white-space: nowrap;">قرار موحد (ورقة واحدة تتضمن الأهلية)</span>
+                <h2><i class="fa-regular fa-file-lines"></i> <span id="form-title">إصدار ورصد قرار ماجستير نظري</span></h2>
+                <span class="form-type-chip" id="form-badge">قرار موحد (يتضمن الأهلية)</span>
             </div>
 
             <div class="form-body">
@@ -586,24 +587,21 @@
                     @csrf
                     <input type="hidden" name="application_id" id="form-application-id" value="">
 
-                    <!-- Candidate Selector -->
                     <div class="form-group">
                         <label class="form-label">المرشح والمعاملة المراد إصدار قرار لها :</label>
-                        <select id="selected-candidate-id" class="form-control-custom" onchange="syncSelectedCandidate()">
-                            <!-- Populated dynamically via JS -->
-                        </select>
+                        <select id="selected-candidate-id" class="form-control-custom" onchange="syncSelectedCandidate()"></select>
                     </div>
 
                     <div class="form-group">
                         <label class="form-label">الجامعة الطالبة للتقويم :</label>
-                        <input type="text" id="target-uni-name" class="form-control-custom" value="" readonly style="font-weight: bold;">
+                        <input type="text" id="target-uni-name" class="form-control-custom" value="" readonly>
                     </div>
 
-                    <!-- BLOCK 1: ELIGIBILITY DECISION (Metadata shown for Theoretical Master & PhD) -->
+                    <!-- القسم 1: بيانات قرار الأهلية -->
                     <div class="decision-block block-eligibility" id="block-eligibility">
                         <div class="block-title">
-                            <span><i class="fa-solid fa-certificate" style="color: var(--imperial-navy);"></i> 1. بيانات قرار الأهلية (ديباجة القرار الموحد)</span>
-                            <span style="font-size: 0.7rem; color: #475569;">رقم وتاريخ الأهلية</span>
+                            <span><i class="fa-solid fa-certificate me-1"></i> 1. بيانات قرار الأهلية</span>
+                            <span class="block-subtitle">ديباجة القرار الموحد</span>
                         </div>
                         <div class="row-2">
                             <div class="form-group mb-0">
@@ -617,11 +615,11 @@
                         </div>
                     </div>
 
-                    <!-- BLOCK 2: EQUIVALENCE / UNIFIED DECISION (Always present except when rejected) -->
+                    <!-- القسم 2: بيانات القرار الرسمي الموقّع -->
                     <div class="decision-block block-equivalence" id="block-equivalence">
                         <div class="block-title">
-                            <span id="equiv-block-label"><i class="fa-solid fa-stamp" style="color: var(--heritage-gold);"></i> 2. بيانات القرار الموحد الموقّع (ورقة واحدة)</span>
-                            <span style="font-size: 0.7rem; color: var(--heritage-gold-dark);">قرار لجنة التأهيل</span>
+                            <span id="equiv-block-label"><i class="fa-solid fa-stamp me-1"></i> 2. بيانات القرار الموقّع (ورقة واحدة)</span>
+                            <span class="block-subtitle">قرار لجنة التأهيل</span>
                         </div>
                         <div class="row-2 mb-2">
                             <div class="form-group mb-0">
@@ -634,16 +632,16 @@
                             </div>
                         </div>
                         <div class="form-group mb-0">
-                            <label class="form-label" id="lbl-equiv-file">نسخة القرار الرسمي الموقّع (PDF/صورة - ورقة واحدة) :</label>
+                            <label class="form-label" id="lbl-equiv-file">نسخة القرار الرسمي الموقّع (PDF أو صورة) :</label>
                             <input type="file" name="decision_file" id="equiv-file" class="form-control-custom" accept=".pdf,.jpg,.jpeg,.png">
                         </div>
                     </div>
 
-                    <!-- BLOCK 3: REJECTION BLOCK (Only shown for 'rejected' track) -->
+                    <!-- القسم 3: بيانات كتاب عدم الموافقة (لمسار الرفض فقط) -->
                     <div class="decision-block block-rejected" id="block-rejected" style="display: none;">
                         <div class="block-title">
-                            <span style="color: var(--badge-rejected);"><i class="fa-solid fa-ban"></i> بيانات كتاب عدم الموافقة المسبّب</span>
-                            <span style="font-size: 0.7rem; color: #dc2626;">رفض رسمي مسبّب</span>
+                            <span><i class="fa-solid fa-ban me-1" style="color: #7f1d1d;"></i> بيانات كتاب عدم الموافقة المسبّب</span>
+                            <span class="block-subtitle">رفض رسمي</span>
                         </div>
                         <div class="row-2 mb-2">
                             <div class="form-group mb-0">
@@ -660,29 +658,29 @@
                             <textarea id="rej-reason" class="form-control-custom" rows="2" placeholder="أدخل حيثيات وأسباب عدم الموافقة لتدوينها في الكتاب..."></textarea>
                         </div>
                         <div class="form-group mb-0">
-                            <label class="form-label">نسخة كتاب الرفض الموقّع (PDF/صورة) :</label>
+                            <label class="form-label">نسخة كتاب الرفض الموقّع (PDF أو صورة) :</label>
                             <input type="file" id="rej-file" class="form-control-custom" accept=".pdf,.jpg,.jpeg,.png">
                         </div>
                     </div>
 
-                    <!-- Actions -->
-                    <a href="#" id="btn-generate-selected-draft" target="_blank" class="btn w-100 fw-bold mb-2 d-none align-items-center justify-content-center gap-2" style="padding: 9px 12px; border-radius: 9px; font-size: 0.85rem;">
-                        <i class="fa-solid fa-file-word"></i>
+                    <!-- الإجراءات الرسمية -->
+                    <a href="#" id="btn-generate-selected-draft" target="_blank" class="btn-draft-outline d-none">
+                        <i class="fa-regular fa-file-word"></i>
                         <span id="btn-generate-selected-label">توليد / تحميل Word مسودة القرار</span>
                     </a>
                     <button type="submit" id="btn-submit" class="btn-submit-decision">
-                        <i class="fa-solid fa-circle-check"></i>
-                        اعتماد ورصد القرار نهائياً
+                        <i class="fa-solid fa-check"></i>
+                        <span>اعتماد ورصد القرار نهائياً</span>
                     </button>
                 </form>
             </div>
         </section>
 
-        <!-- PENDING REQUESTS TABLE (LEFT) -->
+        <!-- جدول الطلبات الجاهزة للإصدار -->
         <section class="table-card">
             <div class="table-card-header">
                 <h2>
-                    <i class="fa-solid fa-clock-rotate-left" style="color: var(--imperial-navy);"></i>
+                    <i class="fa-regular fa-clock"></i>
                     <span id="table-heading">طلبات الماجستير النظري الجاهزة للإصدار</span>
                 </h2>
                 <div class="search-mini">
@@ -703,19 +701,16 @@
                             <th style="text-align: center;">إجراءات</th>
                         </tr>
                     </thead>
-                    <tbody id="pending-table-body">
-                        <!-- Populated dynamically via JS -->
-                    </tbody>
+                    <tbody id="pending-table-body"></tbody>
                 </table>
             </div>
 
-            {{-- Footer link to Central Archive --}}
-            <div class="d-flex flex-wrap justify-content-between align-items-center px-3 py-2.5 gap-2" style="background: #f8fafc; border-top: 1.5px solid #cbd5e1;">
+            <div class="dec-table-footer">
                 <div class="text-muted d-flex align-items-center gap-2" style="font-size: 0.78rem;">
-                    <i class="fa-solid fa-circle-info" style="color: var(--imperial-navy);"></i>
-                    <span>القرارات المعتمدة هنا تُرَحّل تلقائياً للأرشيف المركزي للوزارة ({{ $issuedCount ?? 0 }} قرار صادر).</span>
+                    <i class="fa-solid fa-circle-info"></i>
+                    <span>القرارات المعتمدة هنا تُرحَّل تلقائياً إلى الأرشيف المركزي للوزارة ({{ $issuedCount ?? 0 }} قرار صادر).</span>
                 </div>
-                <a href="{{ route('admin.archive.index') }}" class="mohe-icon-btn mohe-icon-gold" title="الانتقال إلى الأرشيف المركزي ({{ $issuedCount ?? 0 }} قرار صادر)" aria-label="الأرشيف المركزي">
+                <a href="{{ route('admin.archive.index') }}" class="mohe-icon-btn" title="الانتقال إلى الأرشيف المركزي" aria-label="الأرشيف المركزي">
                     <i class="fa-solid fa-box-archive"></i>
                 </a>
             </div>
@@ -724,20 +719,15 @@
     </div>
 </div>
 
-
-
-<!-- TOAST NOTIFICATION -->
 <div class="toast-notify" id="toast">
-    <i class="fa-solid fa-circle-check fs-5"></i>
-    <span id="toast-msg">تم اعتماد القرار وحفظه بالأرشيف المركزي بنجاح!</span>
+    <i class="fa-solid fa-circle-check"></i>
+    <span id="toast-msg">تم اعتماد القرار وحفظه بالأرشيف المركزي بنجاح.</span>
 </div>
 
 @push('scripts')
 <script>
-    // Real Applications Data injected directly from Laravel
     const applicationsData = @json($applicationsData);
 
-    // Routes Map for dynamic form action
     const formRoutes = {
         'master-theo': "{{ route('admin.decisions.store') }}",
         'master-app': "{{ route('admin.applied_decisions.store') }}",
@@ -749,11 +739,9 @@
     let activeTrack = '{{ $activeTrack ?? "master-theo" }}';
     let currentSelectedCandidate = null;
 
-    // Switch between 5 Tracks
     function switchTrack(trackKey, btnElement) {
         activeTrack = trackKey;
 
-        // UI Tab sync
         document.querySelectorAll('.track-btn').forEach(btn => btn.classList.remove('active'));
         if (btnElement) {
             btnElement.classList.add('active');
@@ -762,7 +750,6 @@
             if (defaultBtn) defaultBtn.classList.add('active');
         }
 
-        // Form Adaptation Logic
         const form = document.getElementById('decision-form');
         const formTitle = document.getElementById('form-title');
         const formBadge = document.getElementById('form-badge');
@@ -771,141 +758,92 @@
         const blockRej = document.getElementById('block-rejected');
         const equivLabel = document.getElementById('lbl-equiv-no');
         const equivBlockLabel = document.getElementById('equiv-block-label');
+        const submitBtn = document.getElementById('btn-submit');
 
-        // Update form submission route
         if (form && formRoutes[trackKey]) {
             form.action = formRoutes[trackKey];
         }
 
-        // Enable / Disable inputs according to active track
+        if (submitBtn) {
+            submitBtn.classList.toggle('is-rejected-mode', trackKey === 'rejected');
+        }
+
         if (trackKey === 'master-theo') {
             formTitle.innerText = 'إصدار ورصد قرار ماجستير نظري';
-            formBadge.innerText = 'قرار موحد (ورقة واحدة تتضمن الأهلية)';
-            formBadge.style.background = '#f1f5f9';
-            formBadge.style.color = 'var(--mohe-primary)';
+            formBadge.innerText = 'قرار موحد (يتضمن الأهلية)';
             blockElig.style.display = 'block';
             blockEquiv.style.display = 'block';
             blockRej.style.display = 'none';
             equivLabel.innerText = 'رقم قرار التعادل :';
-            if (equivBlockLabel) equivBlockLabel.innerHTML = '<i class="fa-solid fa-stamp" style="color: var(--heritage-gold);"></i> 2. بيانات القرار الموحد الموقّع (ورقة واحدة)';
+            if (equivBlockLabel) equivBlockLabel.innerHTML = '<i class="fa-solid fa-stamp me-1"></i> 2. بيانات القرار الموقّع (ورقة واحدة)';
             setInputsState(true, true, false);
         } else if (trackKey === 'master-app') {
             formTitle.innerText = 'إصدار ورصد قرار ماجستير تطبيقي';
-            formBadge.innerText = 'قرار معادلة فقط (بدون أهلية)';
-            formBadge.style.background = '#f8fafc';
-            formBadge.style.color = '#334155';
+            formBadge.innerText = 'قرار معادلة (بدون أهلية)';
             blockElig.style.display = 'none';
             blockEquiv.style.display = 'block';
             blockRej.style.display = 'none';
             equivLabel.innerText = 'رقم قرار التعادل :';
-            if (equivBlockLabel) equivBlockLabel.innerHTML = '<i class="fa-solid fa-stamp" style="color: var(--heritage-gold);"></i> بيانات قرار التعادل الموقّع';
+            if (equivBlockLabel) equivBlockLabel.innerHTML = '<i class="fa-solid fa-stamp me-1"></i> بيانات قرار التعادل الموقّع';
             setInputsState(false, true, false);
         } else if (trackKey === 'phd') {
             formTitle.innerText = 'إصدار ورصد قرار دكتوراه';
-            formBadge.innerText = 'قرار موحد (ورقة واحدة تتضمن الأهلية)';
-            formBadge.style.background = '#edf1f7';
-            formBadge.style.color = 'var(--mohe-primary)';
+            formBadge.innerText = 'قرار موحد (يتضمن الأهلية)';
             blockElig.style.display = 'block';
             blockEquiv.style.display = 'block';
             blockRej.style.display = 'none';
             equivLabel.innerText = 'رقم قرار التعادل :';
-            if (equivBlockLabel) equivBlockLabel.innerHTML = '<i class="fa-solid fa-stamp" style="color: var(--heritage-gold);"></i> 2. بيانات القرار الموحد الموقّع (ورقة واحدة)';
+            if (equivBlockLabel) equivBlockLabel.innerHTML = '<i class="fa-solid fa-stamp me-1"></i> 2. بيانات القرار الموقّع (ورقة واحدة)';
             setInputsState(true, true, false);
         } else if (trackKey === 'faculty') {
             formTitle.innerText = 'إصدار كتاب سماح بالتدريس';
-            formBadge.innerText = 'كتاب سماح وحيد (بدون أهلية)';
-            formBadge.style.background = '#f7f3ea';
-            formBadge.style.color = '#6e531b';
+            formBadge.innerText = 'كتاب سماح (بدون أهلية)';
             blockElig.style.display = 'none';
             blockEquiv.style.display = 'block';
             blockRej.style.display = 'none';
             equivLabel.innerText = 'رقم قرار السماح :';
-            if (equivBlockLabel) equivBlockLabel.innerHTML = '<i class="fa-solid fa-stamp" style="color: var(--heritage-gold);"></i> بيانات كتاب السماح الموقّع';
+            if (equivBlockLabel) equivBlockLabel.innerHTML = '<i class="fa-solid fa-stamp me-1"></i> بيانات كتاب السماح الموقّع';
             setInputsState(false, true, false);
         } else if (trackKey === 'rejected') {
             formTitle.innerText = 'إصدار كتاب عدم موافقة (رفض مسبّب)';
             formBadge.innerText = 'قرار عدم موافقة';
-            formBadge.style.background = '#fef2f2';
-            formBadge.style.color = '#991b1b';
             blockElig.style.display = 'none';
             blockEquiv.style.display = 'none';
             blockRej.style.display = 'block';
             setInputsState(false, false, true);
         }
 
-        // Populate Candidates Dropdown and Table for selected track
         renderTrackCandidates();
     }
 
-    // Helper to toggle active input fields for form submission
     function setInputsState(enableElig, enableEquiv, enableRej) {
-        // Block 1 (Eligibility Metadata)
         const eligNo = document.getElementById('elig-no');
         const eligDate = document.getElementById('elig-date');
-        if (eligNo) {
-            eligNo.disabled = !enableElig;
-            eligNo.required = enableElig;
-        }
-        if (eligDate) {
-            eligDate.disabled = !enableElig;
-            eligDate.required = enableElig;
-        }
+        if (eligNo) { eligNo.disabled = !enableElig; eligNo.required = enableElig; }
+        if (eligDate) { eligDate.disabled = !enableElig; eligDate.required = enableElig; }
 
-        // Block 2 (Equivalence)
         const equivNo = document.getElementById('equiv-no');
         const equivDate = document.getElementById('equiv-date');
         const equivFile = document.getElementById('equiv-file');
-        if (equivNo) {
-            equivNo.disabled = !enableEquiv;
-            if (enableEquiv) equivNo.name = 'decision_no';
-            else equivNo.removeAttribute('name');
-        }
-        if (equivDate) {
-            equivDate.disabled = !enableEquiv;
-            if (enableEquiv) equivDate.name = 'decision_date';
-            else equivDate.removeAttribute('name');
-        }
-        if (equivFile) {
-            equivFile.disabled = !enableEquiv;
-            if (enableEquiv) equivFile.name = 'decision_file';
-            else equivFile.removeAttribute('name');
-        }
+        if (equivNo) { equivNo.disabled = !enableEquiv; if (enableEquiv) equivNo.name = 'decision_no'; else equivNo.removeAttribute('name'); }
+        if (equivDate) { equivDate.disabled = !enableEquiv; if (enableEquiv) equivDate.name = 'decision_date'; else equivDate.removeAttribute('name'); }
+        if (equivFile) { equivFile.disabled = !enableEquiv; if (enableEquiv) equivFile.name = 'decision_file'; else equivFile.removeAttribute('name'); }
 
-        // Block 3 (Rejection)
         const rejNo = document.getElementById('rej-no');
         const rejDate = document.getElementById('rej-date');
         const rejReason = document.getElementById('rej-reason');
         const rejFile = document.getElementById('rej-file');
-        if (rejNo) {
-            rejNo.disabled = !enableRej;
-            rejNo.required = enableRej;
-            if (enableRej) rejNo.name = 'decision_no';
-            else rejNo.removeAttribute('name');
-        }
-        if (rejDate) {
-            rejDate.disabled = !enableRej;
-            rejDate.required = enableRej;
-            if (enableRej) rejDate.name = 'decision_date';
-            else rejDate.removeAttribute('name');
-        }
-        if (rejReason) {
-            rejReason.disabled = !enableRej;
-            if (enableRej) rejReason.name = 'notes';
-            else rejReason.removeAttribute('name');
-        }
-        if (rejFile) {
-            rejFile.disabled = !enableRej;
-            if (enableRej) rejFile.name = 'decision_file';
-            else rejFile.removeAttribute('name');
-        }
+        if (rejNo) { rejNo.disabled = !enableRej; rejNo.required = enableRej; if (enableRej) rejNo.name = 'decision_no'; else rejNo.removeAttribute('name'); }
+        if (rejDate) { rejDate.disabled = !enableRej; rejDate.required = enableRej; if (enableRej) rejDate.name = 'decision_date'; else rejDate.removeAttribute('name'); }
+        if (rejReason) { rejReason.disabled = !enableRej; if (enableRej) rejReason.name = 'notes'; else rejReason.removeAttribute('name'); }
+        if (rejFile) { rejFile.disabled = !enableRej; if (enableRej) rejFile.name = 'decision_file'; else rejFile.removeAttribute('name'); }
     }
 
-    // Render Candidates for Selected Track
     function renderTrackCandidates() {
         const select = document.getElementById('selected-candidate-id');
         const tbody = document.getElementById('pending-table-body');
         const heading = document.getElementById('table-heading');
-        
+
         select.innerHTML = '';
         tbody.innerHTML = '';
 
@@ -919,7 +857,7 @@
 
         if (filtered.length === 0) {
             select.innerHTML = '<option value="">-- لا توجد معاملات بانتظار هذا المسار --</option>';
-            tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #94a3b8; padding: 30px;"><i class="fa-solid fa-folder-open fs-2 mb-2 d-block"></i> لا توجد معاملات بانتظار الإصدار في هذا المسار حالياً.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #94a3b8; padding: 36px;"><i class="fa-regular fa-folder-open fs-3 mb-2 d-block"></i> لا توجد معاملات بانتظار الإصدار في هذا المسار حالياً.</td></tr>`;
             document.getElementById('form-application-id').value = '';
             document.getElementById('target-uni-name').value = 'لا يوجد مرشح محدد';
             currentSelectedCandidate = null;
@@ -927,14 +865,12 @@
             return;
         }
 
-        filtered.forEach((app, index) => {
-            // Populate select option
+        filtered.forEach((app) => {
             const opt = document.createElement('option');
             opt.value = app.id;
             opt.innerText = `${app.name} (${app.appNo} - ${app.degree})`;
             select.appendChild(opt);
 
-            // Populate Table Row
             const tr = document.createElement('tr');
             tr.onclick = (e) => {
                 if (e.target.tagName !== 'BUTTON' && !e.target.closest('button') && !e.target.closest('a')) {
@@ -944,14 +880,14 @@
 
             const isRejected = (activeTrack === 'rejected');
             const statusBadge = isRejected
-                ? `<span class="badge" style="background: #fef2f2; color: #991b1b; font-weight: 700; padding: 3px 8px; border-radius: 6px; font-size: 0.74rem; border: 1px solid #fecaca;">عدم موافقة</span>`
-                : `<span class="badge" style="background: #edf1f7; color: var(--mohe-primary); font-weight: 700; padding: 3px 8px; border-radius: 6px; font-size: 0.74rem; border: 1px solid #cbd5e1;">موافقة اللجنة</span>`;
+                ? `<span class="dec-status-pill">عدم موافقة</span>`
+                : `<span class="dec-status-pill">جاهز للإصدار</span>`;
 
             const esc = (v) => String(v ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
             const safeAppId = parseInt(app.id, 10) || 0;
 
             tr.innerHTML = `
-                <td class="fw-bold" style="color: var(--imperial-navy);">${esc(app.appNo)}</td>
+                <td style="font-family: ui-monospace, monospace; font-weight: 500; color: #334155; white-space: nowrap;">${esc(app.appNo)}</td>
                 <td>
                     <div class="cand-info">
                         <strong>${esc(app.name)}</strong>
@@ -959,15 +895,15 @@
                     </div>
                 </td>
                 <td>${esc(app.degree)}</td>
-                <td class="fw-bold" style="color: var(--imperial-navy);">${esc(app.uni)}</td>
+                <td style="font-weight: 500;">${esc(app.uni)}</td>
                 <td>${statusBadge}</td>
                 <td style="text-align: center;">
-                    <div class="d-inline-flex align-items-center justify-content-center gap-1.5">
-                        <a href="/admin/reports/${safeAppId}/generate-decision" target="_blank" class="mohe-icon-btn ${isRejected ? 'mohe-icon-danger' : 'mohe-icon-gold'}" title="توليد / طباعة / Word مسودة القرار" aria-label="توليد مسودة Word">
-                            <i class="fa-solid fa-file-word"></i>
+                    <div class="d-inline-flex align-items-center justify-content-center gap-1">
+                        <a href="/admin/reports/${safeAppId}/generate-decision" target="_blank" class="mohe-icon-btn" title="توليد / طباعة / Word مسودة القرار" aria-label="توليد مسودة Word">
+                            <i class="fa-regular fa-file-word"></i>
                         </a>
                         <button type="button" class="mohe-icon-btn mohe-icon-navy" onclick="selectCandidateFromRow(${safeAppId}, this.closest('tr'))" title="تحديد ورصد القرار" aria-label="رصد القرار">
-                            <i class="fa-solid fa-pen-to-square"></i>
+                            <i class="fa-regular fa-pen-to-square"></i>
                         </button>
                     </div>
                 </td>
@@ -975,7 +911,6 @@
             tbody.appendChild(tr);
         });
 
-        // Select the first one by default or match pre-selected app_id
         const preId = '{{ request("app_id") }}';
         let targetApp = filtered.find(a => a.id == preId) || filtered[0];
         const targetIndex = filtered.indexOf(targetApp);
@@ -1002,22 +937,13 @@
         const query = decNo ? `?decision_no=${encodeURIComponent(decNo)}` : '';
 
         btn.href = `/admin/reports/${currentSelectedCandidate.id}/generate-decision${query}`;
-        if (activeTrack === 'rejected') {
-            labelEl.innerText = 'توليد / طباعة / Word كتاب عدم الموافقة';
-            btn.style.background = '#fff5f5';
-            btn.style.color = '#991b1b';
-            btn.style.border = '1.5px solid #fecaca';
-        } else {
-            labelEl.innerText = 'توليد / طباعة / Word مسودة القرار';
-            btn.style.background = '#f8fafc';
-            btn.style.color = 'var(--mohe-primary)';
-            btn.style.border = '1.5px solid #cbd5e1';
-        }
+        labelEl.innerText = activeTrack === 'rejected'
+            ? 'توليد / طباعة / Word كتاب عدم الموافقة'
+            : 'توليد / طباعة / Word مسودة القرار';
         btn.classList.remove('d-none');
         btn.classList.add('d-flex');
     }
 
-    // Row Selection
     function selectCandidateFromRow(candId, trElement) {
         document.querySelectorAll('#pending-table-body tr').forEach(r => r.classList.remove('selected'));
         if (trElement) trElement.classList.add('selected');
@@ -1048,8 +974,6 @@
         }
     }
 
-
-    // Client Table Filter
     function filterPendingTable() {
         const query = document.getElementById('table-search').value.toLowerCase().trim();
         document.querySelectorAll('#pending-table-body tr').forEach(row => {
@@ -1057,7 +981,6 @@
         });
     }
 
-    // Submit Validation & Feedback
     function validateBeforeSubmit(e) {
         const appId = document.getElementById('form-application-id').value;
         if (!appId || !currentSelectedCandidate) {
@@ -1082,8 +1005,7 @@
         return true;
     }
 
-    // Initialize on load
-    document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('DOMContentLoaded', function () {
         switchTrack(activeTrack, null);
         ['rej-no', 'equiv-no'].forEach(id => {
             const el = document.getElementById(id);

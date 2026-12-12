@@ -40,6 +40,16 @@
                     @else
                         <span class="pill-degree" style="background: var(--mohe-tint-bg); color: var(--mohe-primary); border: 1px solid var(--mohe-tint-border);"><i class="fa-solid fa-graduation-cap"></i> {{ $app->request_type ?? 'تعادل' }}</span>
                     @endif
+                    @if($app->isUpgrade())
+                        @php $isUpgMove = method_exists($app, 'isUpgradeWithTransfer') && $app->isUpgradeWithTransfer(); @endphp
+                        <span style="display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 7px; border-radius: 5px; background: #f8fafc; color: var(--mohe-primary, #094239); border: 1px solid #cbd5e1; font-size: 0.72rem; font-weight: 500;">
+                            <i class="fa-solid {{ $isUpgMove ? 'fa-right-left' : 'fa-arrow-up' }}" style="font-size: 0.65rem;"></i> {{ $isUpgMove ? 'ترقية + نقل' : 'ترقية' }}
+                        </span>
+                    @elseif($app->isTransfer())
+                        <span style="display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 7px; border-radius: 5px; background: #fffbeb; color: #92400e; border: 1px solid #fde68a; font-size: 0.72rem; font-weight: 500;">
+                            <i class="fa-solid fa-right-left" style="font-size: 0.65rem;"></i> نقل مرشح
+                        </span>
+                    @endif
                 </td>
                 <td style="font-weight: 600; color: #334155;">
                     {{ $app->work_faculty ?? 'غير محدد' }} {{ $app->work_department ? '- ' . $app->work_department : '' }}
@@ -82,15 +92,40 @@
                             </a>
                         @endif
 
-                        {{-- 3. View Dossier 360 --}}
+                        {{-- 3. Open Official Candidate Memo (Mozhakkara PDF / Print) in New Tab --}}
+                        @if($app->status !== 'مسودة' && (int) $app->status_id !== 1)
+                            <a href="{{ route('university.applications.mozhakkara', $app->id) }}" target="_blank" class="btn-soft-action" style="color: #111827 !important;" title="مذكرة عرض بيانات المرشح (فتح وتنزيل PDF وطباعة)">
+                                <i class="fa-solid fa-file-pdf"></i>
+                            </a>
+                        @endif
+
+                        {{-- 4. View Dossier 360 --}}
                         <a href="{{ route('university.applications.show', $app->id) }}" class="btn-soft-action" title="معاينة إضبارة المعاملة كاملة">
                             <i class="fa-solid fa-eye text-primary"></i>
                         </a>
 
-                        {{-- 4. Direct Message / Notification --}}
+                        {{-- 5. Direct Message / Notification --}}
                         <a href="{{ route('university.messages') }}?application_id={{ $app->id }}" class="btn-soft-action" title="سجل المراسلات مع الوزارة">
                             <i class="fa-solid fa-comment-dots text-muted"></i>
                         </a>
+
+                        {{-- 6. Permanent Delete (University allowed in any stage before archiving) --}}
+                        @if($app->canBeDeletedByUniversity())
+                            <form action="{{ route('university.applications.destroy', $app->id) }}"
+                                  method="POST"
+                                  class="d-inline m-0"
+                                  onsubmit="return confirm('هل أنت متأكد من حذف الطلب رقم ({{ $app->application_no ?? '#' . $app->id }}) للمرشح ({{ addslashes(optional($app->candidate)->full_name ?? 'المرشح') }}) نهائياً من النظام؟\nسيتم حذف جميع بيانات ومرفقات الطلب ويمكن للمرشح التقديم مجدداً من أي جامعة.');">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit"
+                                        class="btn-soft-action"
+                                        style="color: #991b1b !important; border-color: #fecaca !important;"
+                                        title="حذف الطلب نهائياً (متاح في أي مرحلة قبل الأرشفة)"
+                                        aria-label="حذف الطلب">
+                                    <i class="fa-regular fa-trash-can"></i>
+                                </button>
+                            </form>
+                        @endif
                     </div>
                 </td>
             </tr>

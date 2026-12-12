@@ -1,166 +1,151 @@
 @if($drafts->count() > 0)
-    <div class="drafts-bento-grid" id="drafts-cards-container">
-        @foreach($drafts as $draft)
-            @php
-                $candidateName = optional($draft->candidate)->full_name;
-                if (!$candidateName || $candidateName === 'مسودة غير مكتملة') {
-                    $candidateName = 'مرشح قيد الإدخال (مسودة)';
-                }
-                $nationalId = optional($draft->candidate)->national_id;
-                if ($nationalId && str_starts_with($nationalId, 'TMP-')) {
-                    $nationalId = 'غير محدد بعد';
-                }
+    <div class="table-responsive">
+        <table class="drafts-official-table">
+            <thead>
+                <tr>
+                    <th>رقم المعاملة</th>
+                    <th>المرشح</th>
+                    <th>مسار المعاملة</th>
+                    <th>الكلية والقسم</th>
+                    <th>الاكتمال</th>
+                    <th>آخر تحديث</th>
+                    <th class="text-start">الإجراءات</th>
+                </tr>
+            </thead>
+            <tbody id="drafts-table-body">
+                @foreach($drafts as $draft)
+                    @php
+                        $candidateName = optional($draft->candidate)->full_name;
+                        if (!$candidateName || $candidateName === 'مسودة غير مكتملة') {
+                            $candidateName = 'مرشح قيد الإدخال';
+                        }
+                        $nationalId = optional($draft->candidate)->national_id;
+                        if ($nationalId && str_starts_with($nationalId, 'TMP-')) {
+                            $nationalId = 'غير محدد';
+                        }
 
-                // Initial Letter
-                $firstChar = mb_substr($candidateName, 0, 1, 'UTF-8');
-                if ($candidateName === 'مرشح قيد الإدخال (مسودة)') {
-                    $firstChar = 'م';
-                }
+                        $reqType = (string) ($draft->request_type ?? 'معاملة تعادل');
+                        $reqTypeId = (int) $draft->request_type_id;
+                        $isDoc = $reqTypeId === 3 || $reqTypeId === 7 || str_contains($reqType, 'دكتور') || str_contains($reqType, 'دكتورة');
+                        $isFac = $reqTypeId === 4 || str_contains($reqType, 'سماح') || str_contains($reqType, 'تدريس');
+                        $trackIcon = $isDoc ? 'fa-graduation-cap' : ($isFac ? 'fa-chalkboard-user' : 'fa-file-lines');
 
-                // Degree Types
-                $reqType = (string)$draft->request_type;
-                $reqTypeId = (int)$draft->request_type_id;
-                $isDoc = $reqTypeId === 3 || $reqTypeId === 7 || str_contains($reqType, 'دكتور') || str_contains($reqType, 'دكتورة');
-                $isMasterTheo = $reqTypeId === 2 || $reqTypeId === 6 || (str_contains($reqType, 'ماجستير') && str_contains($reqType, 'نظري'));
-                $isMasterApp = $reqTypeId === 1 || $reqTypeId === 5 || (str_contains($reqType, 'ماجستير') && str_contains($reqType, 'تطبيقي'));
-                $isFac = $reqTypeId === 4 || str_contains($reqType, 'سماح') || str_contains($reqType, 'تدريس');
+                        $primaryEd = $draft->educations
+                            ? $draft->educations
+                                ->filter(fn($e) => !empty($e->faculty) || !empty($e->department))
+                                ->sortByDesc(fn($e) => in_array((int)$e->education_level_id, [1, 2, 3], true) ? (int)$e->education_level_id : 0)
+                                ->first()
+                            : null;
+                        $displayFaculty = $draft->work_faculty ?: ($primaryEd?->faculty ?: null);
+                        $displayDepartment = $draft->work_department ?: ($primaryEd?->department ?: null);
+                        $facultyLine = trim(($displayFaculty ?: 'غير محددة') . ($displayDepartment ? ' - ' . $displayDepartment : ''));
 
-                // Progress calculation
-                $progress = 25;
-                if (!empty($draft->candidate) && $draft->candidate->full_name && $draft->candidate->full_name !== 'مسودة غير مكتملة') {
-                    $progress += 25;
-                }
-                if (!empty($draft->work_faculty)) {
-                    $progress += 20;
-                }
-                if ($draft->educations && $draft->educations->count() > 0) {
-                    $progress += 20;
-                }
-                $progress = min($progress, 90);
+                        $progress = 25;
+                        if (!empty($draft->candidate) && $draft->candidate->full_name && $draft->candidate->full_name !== 'مسودة غير مكتملة') {
+                            $progress += 25;
+                        }
+                        if (!empty($displayFaculty) || !empty($draft->new_uni_request_no)) {
+                            $progress += 20;
+                        }
+                        if ($draft->educations && $draft->educations->count() > 0) {
+                            $progress += 20;
+                        }
+                        $progress = min($progress, 90);
 
-                $searchCorpus = strtolower($candidateName . ' ' . $nationalId . ' ' . $draft->id . ' ' . $draft->application_no . ' ' . $draft->work_faculty . ' ' . $draft->work_department . ' ' . $reqType);
-            @endphp
+                        $searchCorpus = mb_strtolower($candidateName . ' ' . $nationalId . ' ' . $draft->id . ' ' . $draft->application_no . ' ' . $facultyLine . ' ' . $reqType);
+                    @endphp
 
-            <div class="bento-draft-card" data-search-text="{{ $searchCorpus }}">
-                <!-- Card Header: ID & Degree Badge & Relative Time -->
-                <div class="draft-card-top">
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="draft-code-badge">
-                            <i class="fa-solid fa-hashtag"></i> Draft-{{ $draft->id }}
-                        </span>
-                        @if($draft->application_no)
-                            <span class="draft-app-no-badge">{{ $draft->application_no }}</span>
-                        @endif
-                    </div>
-                    <span class="draft-time-pill" title="{{ $draft->updated_at ? $draft->updated_at->format('Y-m-d H:i') : '' }}">
-                        <i class="fa-regular fa-clock"></i> {{ $draft->updated_at ? $draft->updated_at->diffForHumans() : 'مؤخراً' }}
-                    </span>
-                </div>
-
-                <!-- Candidate Info with Squircle Avatar -->
-                <div class="draft-candidate-cluster">
-                    <div class="candidate-squircle-avatar">
-                        <span>{{ $firstChar }}</span>
-                    </div>
-                    <div class="candidate-details">
-                        <h4 class="candidate-name" title="{{ $candidateName }}">{{ $candidateName }}</h4>
-                        <div class="candidate-nid">
-                            <i class="fa-regular fa-id-card"></i>
-                            <span class="font-monospace">{{ $nationalId ?: 'الرقم الوطني غير مدخل' }}</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Degree & Faculty Details -->
-                <div class="draft-academic-meta">
-                    <div class="d-flex align-items-center justify-content-between mb-2">
-                        <span class="meta-label text-muted" style="font-size: 0.8rem; font-weight: 600;">مسار المعاملة:</span>
-                        @if($isDoc)
-                            <span class="pill-degree"><i class="fa-solid fa-graduation-cap"></i> {{ $draft->request_type ?? 'دكتوراه داخلي' }}</span>
-                        @elseif($isMasterTheo)
-                            <span class="pill-degree pill-sky"><i class="fa-solid fa-book-open"></i> {{ $draft->request_type }}</span>
-                        @elseif($isMasterApp)
-                            <span class="pill-degree pill-emerald"><i class="fa-solid fa-briefcase"></i> {{ $draft->request_type }}</span>
-                        @elseif($isFac)
-                            <span class="pill-degree pill-amber"><i class="fa-solid fa-chalkboard-user"></i> {{ $draft->request_type }}</span>
-                        @else
-                            <span class="pill-degree"><i class="fa-solid fa-graduation-cap"></i> {{ $draft->request_type ?? 'معاملة تعادل' }}</span>
-                        @endif
-                    </div>
-
-                    <div class="meta-faculty-box">
-                        <i class="fa-solid fa-building-columns"></i>
-                        <span class="text-truncate">
-                            {{ $draft->work_faculty ?: 'الكلية غير محددة بعد' }}
-                            @if($draft->work_department)
-                                - {{ $draft->work_department }}
+                    <tr class="draft-table-row" data-search-text="{{ $searchCorpus }}">
+                        <td class="draft-ref-cell">
+                            <span class="draft-ref-no">{{ $draft->application_no ?: ('Draft-' . $draft->id) }}</span>
+                            @if($draft->application_no)
+                                <span class="draft-ref-id">#{{ $draft->id }}</span>
                             @endif
-                        </span>
-                    </div>
-                </div>
+                        </td>
 
-                <!-- Completion Progress Bar -->
-                <div class="draft-progress-slab">
-                    <div class="d-flex justify-content-between align-items-center mb-1.5">
-                        <span class="progress-title">نسبة اكتمال البيانات</span>
-                        <span class="progress-percent-badge">{{ $progress }}%</span>
-                    </div>
-                    <div class="progress-track">
-                        <div class="progress-bar-glow" style="width: {{ $progress }}%;"></div>
-                    </div>
-                </div>
+                        <td>
+                            <div class="draft-candidate-name" title="{{ $candidateName }}">{{ $candidateName }}</div>
+                            <div class="draft-candidate-nid">{{ $nationalId ?: '—' }}</div>
+                        </td>
 
-                <!-- Bottom Actions -->
-                <div class="draft-card-actions">
-                    <a href="{{ route('university.applications.edit', $draft->id) }}" class="btn-resume-draft">
-                        <span>استكمال الطلب</span>
-                        <i class="fa-solid fa-play fs-8"></i>
-                    </a>
+                        <td>
+                            <span class="draft-track-tag">
+                                <i class="fa-solid {{ $trackIcon }}"></i>
+                                <span>{{ $reqType }}</span>
+                            </span>
+                        </td>
 
-                    <form action="{{ route('university.applications.delete_draft', $draft->id) }}" 
-                          method="POST" 
-                          class="m-0"
-                          onsubmit="return confirm('هل أنت متأكد تماماً من رغبتك في حذف مسودة المعاملة رقم ({{ $draft->id }}) نهائياً؟ لا يمكن التراجع عن هذا الإجراء.');">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="btn-delete-draft" title="حذف المسودة نهائياً">
-                            <i class="fa-solid fa-trash-can"></i>
-                        </button>
-                    </form>
-                </div>
-            </div>
-        @endforeach
+                        <td>
+                            <div class="draft-faculty-text" title="{{ $facultyLine }}">{{ $facultyLine }}</div>
+                        </td>
+
+                        <td>
+                            <div class="draft-progress-cell" title="نسبة اكتمال البيانات {{ $progress }}%">
+                                <div class="draft-progress-bar">
+                                    <div class="draft-progress-fill" style="width: {{ $progress }}%;"></div>
+                                </div>
+                                <span class="draft-progress-pct">{{ $progress }}%</span>
+                            </div>
+                        </td>
+
+                        <td class="draft-date-cell">
+                            {{ $draft->updated_at ? $draft->updated_at->format('Y/m/d H:i') : '—' }}
+                        </td>
+
+                        <td class="text-start">
+                            <div class="draft-actions-group">
+                                <a href="{{ route('university.applications.edit', $draft->id) }}"
+                                   class="btn-draft-resume"
+                                   title="استكمال بيانات وإرسال الطلب">
+                                    <i class="fa-solid fa-pen" style="font-size: 0.7rem;"></i>
+                                    <span>استكمال</span>
+                                </a>
+
+                                <form action="{{ route('university.applications.delete_draft', $draft->id) }}"
+                                      method="POST"
+                                      class="m-0"
+                                      onsubmit="return confirm('هل أنت متأكد من حذف المسودة رقم ({{ $draft->id }}) نهائياً؟ لا يمكن التراجع عن هذا الإجراء.');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn-draft-trash" title="حذف المسودة">
+                                        <i class="fa-regular fa-trash-can"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
     </div>
 
-    <!-- Pagination -->
     @if($drafts->hasPages())
-        <div class="drafts-pagination-wrap mt-4 d-flex justify-content-center">
+        <div class="py-3 px-3 border-top d-flex justify-content-center bg-white">
             {{ $drafts->links() }}
         </div>
     @endif
 @else
-    <!-- EMPTY STATE -->
-    <div class="empty-drafts-slab">
-        <div class="empty-drafts-halo-icon">
-            <i class="fa-solid fa-folder-open"></i>
+    <div class="drafts-empty-state">
+        <div class="drafts-empty-icon">
+            <i class="fa-regular fa-folder-open"></i>
         </div>
-        <h4 class="empty-title">لا توجد مسودات محفوظة حالياً</h4>
-        <p class="empty-subtitle">
+        <h5 class="drafts-empty-title">لا توجد مسودات محفوظة حالياً</h5>
+        <p class="drafts-empty-desc">
             @if(!empty($search))
-                لم يتم العثور على أي مسودة مطابقة لكلمة البحث: <strong>"{{ $search }}"</strong>. جرب البحث برقم أو اسم آخر.
+                لم يتم العثور على أي مسودة مطابقة لعبارة البحث: <strong>"{{ $search }}"</strong>.
             @else
-                كافة المعاملات التي تبدأ بإدخالها وتختار <strong>"حفظ كمسودة ومتابعة لاحقاً"</strong> ستظهر هنا في هذه اللوحة لتعود إليها وتستكملها أصولاً في أي وقت.
+                كافة المعاملات التي يتم حفظها مؤقتاً ستظهر هنا لتتمكن من استكمالها وإرسالها في أي وقت.
             @endif
         </p>
 
-        <div class="d-flex align-items-center justify-content-center gap-2 mt-3">
+        <div class="d-flex align-items-center justify-content-center gap-2">
             @if(!empty($search))
-                <a href="{{ route('university.drafts.index') }}" class="btn-action-outline">
-                    <i class="fa-solid fa-rotate-left"></i> إلغاء البحث وعرض كافة المسودات
+                <a href="{{ route('university.drafts.index') }}" class="btn btn-sm btn-outline-secondary px-3">
+                    <i class="fa-solid fa-rotate-left me-1"></i> عرض كافة المسودات
                 </a>
             @elseif(empty($siteLocked) || !$siteLocked)
-                <a href="{{ route('university.apply.options') }}" class="hero-cta-btn">
-                    <i class="fa-solid fa-plus-circle"></i> بدء تقديم طلب جديد الآن
+                <a href="{{ route('university.apply.options') }}" class="drafts-new-btn">
+                    <i class="fa-solid fa-plus"></i> تقديم طلب جديد
                 </a>
             @endif
         </div>

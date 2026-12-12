@@ -315,7 +315,7 @@
     </div>
 
     {{-- شريط مؤشرات الدراسة الشهرية وفورم شام كاش (كحلي + ذهبي فقط) --}}
-    <div class="rep-kpi-grid">
+    <div class="rep-kpi-grid" id="sp-rewards-kpis" data-ajax-sync="1">
         <div class="rep-kpi">
             <div>
                 <div class="rep-kpi-label">التقييمات المنجزة في الشهر</div>
@@ -355,7 +355,7 @@
 
     {{-- شريط التبديل والتصدير والفلترة --}}
     <div class="rep-panel mb-3 no-print-zone">
-        <div class="rep-toolbar">
+        <div class="rep-toolbar" id="sp-rewards-toolbar" data-ajax-sync="1">
             <div class="rep-segmented" role="tablist">
                 <a href="{{ route('admin.scientific_production.rewards.index', array_filter(['view' => 'finance', 'month' => $month, 'university_id' => $uniFilter, 'search' => $search])) }}"
                    class="rep-seg-item {{ $viewTab === 'finance' ? 'active' : '' }}">
@@ -428,7 +428,8 @@
 
                 <div class="{{ $viewTab === 'finance' ? 'col-md-4' : 'col-md-6' }}">
                     <label class="rep-filter-label">بحث بالمقيم أو المرشح أو الرقم الوطني أو شام كاش</label>
-                    <input type="text" name="search" value="{{ $search }}" class="rep-control"
+                    <input type="search" name="search" value="{{ $search }}" class="rep-control"
+                           autocomplete="off"
                            placeholder="الاسم، الرقم الوطني، أو رقم حساب شام كاش...">
                 </div>
 
@@ -439,6 +440,7 @@
         </div>
     </div>
 
+    <div id="sp-rewards-results" data-ajax-results="1">
     @if($viewTab === 'study')
         {{-- جدول الدراسة والمتابعة الشهرية: من قيّم ومن لم يقيّم ونتائجهم --}}
         <div class="rep-panel">
@@ -650,6 +652,7 @@
             </div>
         </div>
     @endif
+    </div>
 
 </div>
 
@@ -725,15 +728,15 @@ document.addEventListener('DOMContentLoaded', function () {
     const payModalEl = document.getElementById('payEvalModal');
     const payModal = payModalEl ? new bootstrap.Modal(payModalEl) : null;
 
-    document.querySelectorAll('.btn-open-pay-eval-modal').forEach(btn => {
-        btn.addEventListener('click', () => {
-            document.getElementById('payEvalForm').action = btn.dataset.action;
-            document.getElementById('payEvalDoctorName').textContent = btn.dataset.doctorName;
-            document.getElementById('payEvalCandName').textContent = btn.dataset.candName;
-            document.getElementById('payEvalShamCash').textContent = btn.dataset.shamCash;
-            document.getElementById('payEvalAmount').textContent = btn.dataset.amount;
-            payModal.show();
-        });
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('.btn-open-pay-eval-modal');
+        if (!btn || !payModal) return;
+        document.getElementById('payEvalForm').action = btn.dataset.action;
+        document.getElementById('payEvalDoctorName').textContent = btn.dataset.doctorName;
+        document.getElementById('payEvalCandName').textContent = btn.dataset.candName;
+        document.getElementById('payEvalShamCash').textContent = btn.dataset.shamCash;
+        document.getElementById('payEvalAmount').textContent = btn.dataset.amount;
+        payModal.show();
     });
 });
 </script>

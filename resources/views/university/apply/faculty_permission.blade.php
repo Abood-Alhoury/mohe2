@@ -19,22 +19,20 @@
 
     $existingFiles = [];
     if ($draft) {
+        $typeToKeyMap = [
+            \App\Models\LookupAttachmentType::ID_OR_PASSPORT                   => 'file_id_card',
+            \App\Models\LookupAttachmentType::PHD_CERT                         => 'file_phd_cert',
+            \App\Models\LookupAttachmentType::MASTER_CERT                      => 'file_ma_cert',
+            \App\Models\LookupAttachmentType::GOV_UNIVERSITY_SERVICE_STATEMENT => 'file_service_statement',
+            \App\Models\LookupAttachmentType::FACULTY_PERMISSION_FEE_RECEIPT   => 'file_payment',
+            \App\Models\LookupAttachmentType::UNIVERSITY_REQUEST               => 'file_uni_request',
+            \App\Models\LookupAttachmentType::OTHER_ATTACHMENTS                => 'file_other_attachments',
+        ];
         foreach ($draft->educations as $ed) {
             foreach ($ed->attachments as $att) {
-                if ($att->attachment_type_id == 23 || ($att->notes && (str_contains($att->notes, 'أخرى') || str_contains($att->notes, 'داعمة')))) {
-                    $existingFiles['file_other_attachments'] = $att->file_path;
-                } elseif ($att->attachment_type_id == 7 || ($att->notes && (str_contains($att->notes, 'طلب تقويم') || str_contains($att->notes, 'كتاب ترشيح') || str_contains($att->notes, 'كتاب الجامعة')))) {
-                    $existingFiles['file_uni_request'] = $att->file_path;
-                } elseif ($att->attachment_type_id == 8 || ($att->notes && (str_contains($att->notes, 'شهادة الدكتوراه') || str_contains($att->notes, 'مصدقة الدكتوراه')))) {
-                    $existingFiles['file_phd_cert'] = $att->file_path;
-                } elseif ($att->attachment_type_id == 9 || ($att->notes && (str_contains($att->notes, 'بيان وضع') || str_contains($att->notes, 'بطاقة ذاتية')))) {
-                    $existingFiles['file_service_statement'] = $att->file_path;
-                } elseif ($att->attachment_type_id == 10 || ($att->notes && (str_contains($att->notes, 'إيصال') || str_contains($att->notes, '125,000') || str_contains($att->notes, 'رسم تعادل')))) {
-                    $existingFiles['file_payment'] = $att->file_path;
-                } elseif ($att->attachment_type_id == 11 || $att->attachment_type_id == 13 || ($att->notes && (str_contains($att->notes, 'هوية') || str_contains($att->notes, 'الهوية الشخصية') || str_contains($att->notes, 'إثبات الشخصية')))) {
-                    $existingFiles['file_id_card'] = $att->file_path;
-                } elseif ($att->attachment_type_id == 12 || ($att->notes && (str_contains($att->notes, 'شهادة الماجستير') || str_contains($att->notes, 'مصدقة الماجستير')))) {
-                    $existingFiles['file_ma_cert'] = $att->file_path;
+                $tId = (int) ($att->attachment_type_id ?? 0);
+                if (isset($typeToKeyMap[$tId])) {
+                    $existingFiles[$typeToKeyMap[$tId]] = $att->file_path;
                 }
             }
         }
@@ -50,13 +48,13 @@
 @if(!empty($isAdminEdit))
     @include('university.apply.partials._admin_edit_banner', ['wizardTitle' => 'السماح بالتدريس (أعضاء الهيئة التدريسية)'])
 @else
-<!-- BREADCRUMBS & PAGE HEADER -->
+<!-- PAGE TITLE & BREADCRUMB -->
 <div class="row mb-4">
     <div class="col-12">
         <nav aria-label="breadcrumb">
-            <ol class="breadcrumb mb-2">
-                <li class="breadcrumb-item"><a href="{{ route('university.dashboard') }}" style="color: var(--primary-container); text-decoration: none;">الرئيسية</a></li>
-                <li class="breadcrumb-item"><a href="{{ route('university.apply.options') }}" style="color: var(--primary-container); text-decoration: none;">خيارات التعادل</a></li>
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ route('university.dashboard') }}">لوحة التحكم</a></li>
+                <li class="breadcrumb-item"><a href="{{ route('university.apply.options') }}">نوع المعاملة</a></li>
                 <li class="breadcrumb-item active text-muted" aria-current="page">معاملة السماح بالتدريس</li>
             </ol>
         </nav>
@@ -116,29 +114,29 @@
             </div>
         @endif
 
-        <!-- Multi-Step Progress Indicators (5 STEPS TOTAL) -->
-        <div class="wizard-steps" id="wizard-steps-container">
-            <div class="wizard-progress" id="wizard-progress-bar" style="width: 0%;"></div>
-            
-            <div class="wizard-step active" data-step="1">
-                <div class="wizard-icon">1</div>
-                <span class="wizard-label d-none d-md-inline">الشخصية والجامعة</span>
-            </div>
-            <div class="wizard-step" data-step="2">
-                <div class="wizard-icon">2</div>
-                <span class="wizard-label d-none d-md-inline">الجامعة الحكومية</span>
-            </div>
-            <div class="wizard-step" data-step="3">
-                <div class="wizard-icon">3</div>
-                <span class="wizard-label d-none d-md-inline">الشهادات العلمية</span>
-            </div>
-            <div class="wizard-step" data-step="4">
-                <div class="wizard-icon">4</div>
-                <span class="wizard-label d-none d-md-inline">المرفقات</span>
-            </div>
-            <div class="wizard-step" data-step="5">
-                <div class="wizard-icon">5</div>
-                <span class="wizard-label d-none d-md-inline">المراجعة</span>
+        <!-- WIZARD PROGRESS STEPPERS (5 STEPS TOTAL) -->
+        <div class="wizard-steps-container mb-5">
+            <div class="wizard-steps">
+                <div class="wizard-step active" data-step="1" id="step-node-1">
+                    <div class="wizard-icon"><i class="fa-solid fa-user"></i></div>
+                    <div class="wizard-label">1. المعلومات الشخصية</div>
+                </div>
+                <div class="wizard-step" data-step="2" id="step-node-2">
+                    <div class="wizard-icon"><i class="fa-solid fa-building-columns"></i></div>
+                    <div class="wizard-label">2. الجامعة الحكومية</div>
+                </div>
+                <div class="wizard-step" data-step="3" id="step-node-3">
+                    <div class="wizard-icon"><i class="fa-solid fa-award"></i></div>
+                    <div class="wizard-label">3. الشهادات العلمية</div>
+                </div>
+                <div class="wizard-step" data-step="4" id="step-node-4">
+                    <div class="wizard-icon"><i class="fa-solid fa-paperclip"></i></div>
+                    <div class="wizard-label">4. المرفقات المطلوبة</div>
+                </div>
+                <div class="wizard-step" data-step="5" id="step-node-5">
+                    <div class="wizard-icon"><i class="fa-solid fa-print"></i></div>
+                    <div class="wizard-label">5. المراجعة والإرسال</div>
+                </div>
             </div>
         </div>
 
@@ -159,20 +157,20 @@
 
                 <div class="row g-3">
                     <div class="col-md-4">
-                        <label class="form-label label-md fw-medium text-dark">اسم المرشح </label><span class="text-danger"> *</span>
+                        <label class="form-label label-sm fw-bold">اسم المرشح </label><span class="text-danger"> *</span>
                         <input type="text" name="full_name" id="input-fullName" class="form-control academic-input" placeholder="الاسم والنسبة" value="{{ old('full_name', optional($candidate)->full_name) }}" required>
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label label-md fw-medium text-dark">اسم الأب </label><span class="text-danger"> *</span>
+                        <label class="form-label label-sm fw-bold">اسم الأب </label><span class="text-danger"> *</span>
                         <input type="text" name="father_name" id="input-fatherName" class="form-control academic-input" placeholder="اسم الأب" value="{{ old('father_name', optional($candidate)->father_name) }}" required>
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label label-md fw-medium text-dark">اسم الأم ونسبتها </label><span class="text-danger"> *</span>
-                        <input type="text" name="mother_name" id="input-motherName" class="form-control academic-input" placeholder="اسم ونسبة الأم" value="{{ old('mother_name', optional($candidate)->mother_name) }}" required>
+                        <label class="form-label label-sm fw-bold">اسم الأم </label><span class="text-danger"> *</span>
+                        <input type="text" name="mother_name" id="input-motherName" class="form-control academic-input" placeholder="اسم الأم" value="{{ old('mother_name', optional($candidate)->mother_name) }}" required>
                     </div>
 
                     <div class="col-md-4">
-                        <label class="form-label label-md fw-medium text-dark">الجنسية </label><span class="text-danger"> *</span>
+                        <label class="form-label label-sm fw-bold">الجنسية </label><span class="text-danger"> *</span>
                         <select name="nationality_id" id="input-nationality" class="form-select academic-input" required>
                             @foreach($countries as $c)
                                 <option value="{{ $c->id }}" {{ old('nationality_id', optional($candidate)->nationality_id ?? 1) == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
@@ -181,42 +179,42 @@
                         <input type="hidden" name="is_syrian" id="input-isSyrian" value="1">
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label label-md fw-medium text-dark">الرقم الوطني </label><span class="text-danger"> *</span>
+                        <label class="form-label label-sm fw-bold">الرقم الوطني أو رقم جواز السفر </label><span class="text-danger"> *</span>
                         @php
                             $draftNatId = optional($candidate)->national_id;
                             if ($draftNatId && str_starts_with($draftNatId, 'TMP-')) {
                                 $draftNatId = '';
                             }
                         @endphp
-                        <input type="text" name="national_id" id="input-nationalId" class="form-control academic-input" placeholder="الرقم الوطني المكون من 11 خانة" value="{{ old('national_id', $draftNatId) }}" maxlength="11" required>
+                        <input type="text" name="national_id" id="input-nationalId" class="form-control academic-input" placeholder="الرقم الوطني (11 رقماً) أو رقم جواز السفر" value="{{ old('national_id', $draftNatId) }}" maxlength="20" minlength="5" pattern="[A-Za-z0-9\-]{5,20}" oninput="this.value = this.value.replace(/[^A-Za-z0-9\-]/g, ''); this.setCustomValidity('');" required>
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label label-md fw-medium text-dark">تاريخ الميلاد </label><span class="text-danger"> *</span>
+                        <label class="form-label label-sm fw-bold">تاريخ الميلاد </label><span class="text-danger"> *</span>
                         <input type="date" name="dob" id="input-dob" class="form-control academic-input" value="{{ old('dob', optional($candidate)->dob ? \Carbon\Carbon::parse($candidate->dob)->format('Y-m-d') : '') }}" required>
                     </div>
 
                     <div class="col-md-4">
-                        <label class="form-label label-md fw-medium text-dark">الجنس </label><span class="text-danger"> *</span>
+                        <label class="form-label label-sm fw-bold">الجنس </label><span class="text-danger"> *</span>
                         <select name="gender" id="input-gender" class="form-select academic-input" required>
                             <option value="ذكر" {{ old('gender', optional($candidate)->gender) == 'ذكر' ? 'selected' : '' }}>ذكر</option>
                             <option value="أنثى" {{ old('gender', optional($candidate)->gender) == 'أنثى' ? 'selected' : '' }}>أنثى</option>
                         </select>
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label label-md fw-medium text-dark">الهاتف المحمول </label><span class="text-danger"> *</span>
-                        <input type="text" name="mobile" id="input-mobile" class="form-control academic-input" placeholder="09xxxxxxxx" maxlength="10" value="{{ old('mobile', optional($candidate)->mobile) }}" required>
+                        <label class="form-label label-sm fw-bold">الهاتف المحمول </label><span class="text-danger"> *</span>
+                        <input type="text" name="mobile" id="input-mobile" class="form-control academic-input" inputmode="numeric" placeholder="09xxxxxxxx (10 أرقام فقط)" minlength="10" maxlength="10" pattern="[0-9]{10}" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10); this.setCustomValidity('');" value="{{ old('mobile', optional($candidate)->mobile) }}" required>
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label label-md fw-medium text-dark">الهاتف الأرضي</label>
-                        <input type="text" name="phone" id="input-phone" class="form-control academic-input" placeholder="011xxxxxxx" maxlength="10" value="{{ old('phone', optional($candidate)->phone) }}">
+                        <label class="form-label label-sm fw-bold">الهاتف الأرضي <span class="text-muted fw-normal fs-8">(اختياري - أرقام فقط)</span></label>
+                        <input type="text" name="phone" id="input-phone" class="form-control academic-input" inputmode="numeric" placeholder="011xxxxxxx" maxlength="20" pattern="[0-9]+" oninput="this.value = this.value.replace(/[^0-9]/g, ''); this.setCustomValidity('');" value="{{ old('phone', optional($candidate)->phone) }}">
                     </div>
 
                     <div class="col-md-6">
-                        <label class="form-label label-md fw-medium text-dark">البريد الإلكتروني </label><span class="text-danger"> *</span>
-                        <input type="email" name="email" id="input-email" class="form-control academic-input" placeholder="name@example.com" value="{{ old('email', optional($candidate)->email ?: (empty($isAdminEdit) ? (Auth::user()?->university?->email ?? Auth::user()?->email) : '')) }}" required>
+                        <label class="form-label label-sm fw-bold">البريد الإلكتروني </label><span class="text-danger"> *</span>
+                        <input type="email" name="email" id="input-email" class="form-control academic-input" placeholder="name@example.com" value="{{ old('email', optional($candidate)->email ?: (empty($isAdminEdit) ? (Auth::user()?->email ?? '') : '')) }}" required>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label label-md fw-medium text-dark">عنوان الإقامة الحالي بالتفصيل </label><span class="text-danger"> *</span>
+                        <label class="form-label label-sm fw-bold">عنوان الإقامة الحالي بالتفصيل </label><span class="text-danger"> *</span>
                         <input type="text" name="address" id="input-address" class="form-control academic-input" placeholder="المحافظة - المدينة - الشارع - البناء" value="{{ old('address', optional($candidate)->address) }}" required>
                     </div>
 
@@ -228,11 +226,11 @@
                             </h6>
                             <div class="row g-3">
                                 <div class="col-md-6">
-                                    <label class="form-label label-md fw-medium text-dark">رقم كتاب طلب التقييم الصادر عن الجامعة </label><span class="text-danger"> *</span>
+                                    <label class="form-label label-sm fw-bold">رقم كتاب طلب التقييم الصادر عن الجامعة </label><span class="text-danger"> *</span>
                                     <input type="text" name="req_no" id="input-reqNo" class="form-control academic-input" placeholder="أدخل رقم كتاب الجامعة" value="{{ old('req_no', optional($draft)->new_uni_request_no) }}" required>
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label label-md fw-medium text-dark">تاريخ كتاب طلب التقييم الصادر عن الجامعة </label><span class="text-danger"> *</span>
+                                    <label class="form-label label-sm fw-bold">تاريخ كتاب طلب التقييم الصادر عن الجامعة </label><span class="text-danger"> *</span>
                                     <input type="date" name="req_date" id="input-reqDate" class="form-control academic-input" value="{{ old('req_date', optional($draft)->new_uni_request_date ? \Carbon\Carbon::parse($draft->new_uni_request_date)->format('Y-m-d') : '') }}" required>
                                 </div>
                             </div>
@@ -251,299 +249,233 @@
 
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label class="form-label label-md fw-medium text-dark">الجامعة الحكومية السورية التابع لها </label><span class="text-danger"> *</span>
+                        <label class="form-label label-sm fw-bold">الجامعة الحكومية السورية التابع لها </label><span class="text-danger"> *</span>
                         @php
                             $selectedGovUniId = old('gov_university_id', optional($govEd)->university_id);
-                            $selectedGovUniOther = old('gov_university_other', optional($govEd)->university_other);
                             $selectedGovUniName = optional(optional($govEd)->university)->name ?? '';
-                            $isGovOther = ($selectedGovUniId === 'other') || (empty($selectedGovUniId) && !empty($selectedGovUniOther));
-                            if ($isGovOther) {
-                                $selectedGovUniId = 'other';
-                            }
                         @endphp
-                        <select name="gov_university_id" id="input-govUniId" class="form-select academic-input" data-saved-val="{{ $selectedGovUniId }}" onchange="toggleGovUniOther()" required>
-                            <option value="">-- اختر الجامعة الحكومية --</option>
+                        <select name="gov_university_id" id="input-govUniId" class="form-select academic-input" data-saved-val="{{ $selectedGovUniId }}" required>
+                            <option value="">-- اختر الجامعة الحكومية السورية --</option>
                             @foreach($govUniversities as $gu)
-                                <option value="{{ $gu->id }}" {{ (!$isGovOther && ($selectedGovUniId == $gu->id || (!empty($selectedGovUniName) && $selectedGovUniName == $gu->name))) ? 'selected' : '' }}>{{ $gu->name }}</option>
+                                <option value="{{ $gu->id }}" {{ ($selectedGovUniId == $gu->id || (!empty($selectedGovUniName) && $selectedGovUniName == $gu->name)) ? 'selected' : '' }}>{{ $gu->name }}</option>
                             @endforeach
-                            @if(optional($govEd)->university && !$govUniversities->contains('id', $govEd->university_id))
-                                <option value="{{ $govEd->university->id }}" {{ (!$isGovOther && $selectedGovUniId == $govEd->university->id) ? 'selected' : '' }}>{{ $govEd->university->name }}</option>
-                            @endif
-                            <option value="other" {{ $isGovOther ? 'selected' : '' }}>أخرى (جامعة حكومية سورية أخرى)</option>
                         </select>
                     </div>
 
-                    <div class="col-md-6" id="gov_uni_other_div" style="display: {{ $isGovOther ? 'block' : 'none' }};">
-                        <label class="form-label label-md fw-medium text-dark">اسم الجامعة الحكومية :</label>
-                        <input type="text" name="gov_university_other" id="input-govUniOther" class="form-control academic-input" placeholder="أدخل اسم الجامعة الحكومية" value="{{ $selectedGovUniOther }}">
-                    </div>
-
                     <div class="col-md-6">
-                        <label class="form-label label-md fw-medium text-dark">الرتبة / الصفة الأكاديمية بالجامعة الحكومية </label><span class="text-danger"> *</span>
+                        <label class="form-label label-sm fw-bold">الرتبة / الصفة الأكاديمية بالجامعة الحكومية </label><span class="text-danger"> *</span>
                         <select name="academic_rank" id="input-academicRank" class="form-select academic-input" required>
                             <option value="">-- اختر الرتبة الأكاديمية --</option>
                             <option value="مدرس" {{ old('academic_rank', optional($govEd)->rank) == 'مدرس' ? 'selected' : '' }}>مدرس</option>
                             <option value="أستاذ مساعد" {{ old('academic_rank', optional($govEd)->rank) == 'أستاذ مساعد' ? 'selected' : '' }}>أستاذ مساعد</option>
-                            <option value="أستاذ" {{ old('academic_rank', optional($govEd)->rank) == 'أستاذ' ? 'selected' : '' }}>أستاذ (بروفيسور)</option>
+                            <option value="أستاذ" {{ old('academic_rank', optional($govEd)->rank) == 'أستاذ' ? 'selected' : '' }}>أستاذ</option>
                         </select>
                     </div>
 
                     <div class="col-md-6">
-                        <label class="form-label label-md fw-medium text-dark">الكلية التابع لها بالجامعة الحكومية </label><span class="text-danger"> *</span>
+                        <label class="form-label label-sm fw-bold">الكلية التابع لها بالجامعة الحكومية </label><span class="text-danger"> *</span>
                         <input type="text" name="gov_faculty" id="input-govFaculty" class="form-control academic-input" placeholder="مثال: كلية التربية / كلية الاقتصاد" value="{{ old('gov_faculty', optional($govEd)->faculty ?: optional($govEd)->general_specialization) }}" required>
                     </div>
 
                     <div class="col-md-6">
-                        <label class="form-label label-md fw-medium text-dark">القسم التابع له بالجامعة الحكومية </label><span class="text-danger"> *</span>
+                        <label class="form-label label-sm fw-bold">القسم التابع له بالجامعة الحكومية </label><span class="text-danger"> *</span>
                         <input type="text" name="gov_department" id="input-govDept" class="form-control academic-input" placeholder="مثال: قسم أصول التربية / قسم إدارة الأعمال" value="{{ old('gov_department', optional($govEd)->department ?: optional($govEd)->exact_specialization) }}" required>
                     </div>
 
                     <div class="col-12 mt-3">
                         <div class="alert alert-warning py-2.5 px-3 border-0 rounded d-flex align-items-center gap-2 mb-0" style="background-color: #FFFBEB; color: #B45309; font-size: 0.88rem;">
                             <i class="fa-solid fa-triangle-exclamation fs-5"></i>
-                            <span><strong>ملاحظة هامة:</strong> يجب أن تكون بيانات الكلية والقسم مطابقة للبيان الصادر في البطاقة الذاتية أو بيان الوضع من الجامعة الحكومية.</span>
+                            <span><strong>ملاحظة هامة:</strong> عضو الهيئة التدريسية يجب أن يكون مدرساً في إحدى الجامعات الحكومية السورية التسع المعتمدة، وأن تطابق بيانات الكلية والقسم بيان الوضع أو البطاقة الذاتية الصادرة عن الجامعة الحكومية.</span>
                         </div>
                     </div>
                 </div>
             </div>
 
             {{-- =========================================================================
-                 STEP 3: SCIENTIFIC DEGREES (DOCTORATE & OPTIONAL MASTER)
+                 STEP 3: SCIENTIFIC DEGREES (DOCTORATE ONLY — MASTER CERT ONLY IN STEP 4)
             ========================================================================= --}}
             <div class="form-section" id="step-3" style="display: none;">
                 <h5 class="fw-bold border-bottom pb-2 mb-4 d-flex align-items-center gap-2" style="color: var(--primary-container); border-bottom-color: var(--outline-variant) !important;">
-                    <i class="fa-solid fa-graduation-cap fs-5" style="color: var(--heritage-gold);"></i> الخطوة 3: بيانات المؤهلات والشهادات العلمية
+                    <i class="fa-solid fa-graduation-cap fs-5" style="color: var(--heritage-gold);"></i> الخطوة 3: الشهادات العلمية (بيانات شهادة الدكتوراه)
                 </h5>
 
                 <!-- Primary Qualification: PhD Degree -->
-                <div class="card p-3.5 mb-4 shadow-sm border-0" style="background-color: var(--surface-container-low); border-right: 4px solid var(--heritage-gold) !important; border-radius: 4px;">
+                <div class="card p-3.5 mb-3 shadow-sm border-0" style="background-color: var(--surface-container-low); border-right: 4px solid var(--heritage-gold) !important; border-radius: 4px;">
                     <h6 class="fw-bold mb-3" style="color: var(--primary-container);">
-                        <i class="fa-solid fa-certificate me-1.5" style="color: var(--heritage-gold);"></i> بيانات شهادة الدكتوراه (المؤهل الأساسي)
+                        <i class="fa-solid fa-certificate me-1.5" style="color: var(--heritage-gold);"></i> بيانات شهادة الدكتوراه
                     </h6>
+                    @php
+                        $savedPhdCountryId = (int) old('phd_country_id', optional($phdEd)->country_id ?? ($syriaId ?? 1));
+                        $isPhdSyriaInitial = ($savedPhdCountryId === (int) ($syriaId ?? 1));
+                        $savedPhdUniId = old('phd_university_id', $phdEdu->university_id ?? ($phdEd->university_id ?? ''));
+                        $savedPhdUniOther = old('phd_university_other', $phdEdu->university_other ?? ($phdEd->university_other ?? ''));
+                        $savedPhdUniName = optional(optional($phdEdu ?? $phdEd)->university)->name ?? '';
+                    @endphp
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label class="form-label label-md fw-medium text-dark">الجامعة المانحة لشهادة الدكتوراه </label><span class="text-danger"> *</span>
-                            @php
-                                $savedPhdUniId = old('phd_university_id', $phdEdu->university_id ?? ($phdEd->university_id ?? ''));
-                                $savedPhdUniOther = old('phd_university_other', $phdEdu->university_other ?? ($phdEd->university_other ?? ''));
-                                $savedPhdUniName = optional(optional($phdEdu ?? $phdEd)->university)->name ?? '';
-                                
-                                $isPhdOther = ($savedPhdUniId === 'other') || (empty($savedPhdUniId) && !empty($savedPhdUniOther));
-                                if ($isPhdOther) {
-                                    $savedPhdUniId = 'other';
-                                }
-                            @endphp
-                            <select name="phd_university_id" id="input-phdUniId" class="form-select academic-input" data-saved-val="{{ $savedPhdUniId }}" onchange="onPhdUniChange()" required>
-                                <option value="">-- اختر الجامعة المانحة --</option>
-                                @foreach($universities as $uni)
-                                    <option value="{{ $uni->id }}" data-country-id="{{ $uni->country_id }}" {{ (!$isPhdOther && ($savedPhdUniId == $uni->id || (!empty($savedPhdUniName) && $savedPhdUniName == $uni->name))) ? 'selected' : '' }}>
-                                        {{ $uni->name }}
-                                    </option>
-                                @endforeach
-                                <option value="other" {{ $isPhdOther ? 'selected' : '' }}>جامعة أخرى / غير واردة بالقائمة</option>
-                            </select>
-                        </div>
-
-                        <div class="col-md-6" id="phd_uni_other_div" style="display: {{ $isPhdOther ? 'block' : 'none' }};">
-                            <label class="form-label label-md fw-medium text-dark">اسم الجامعة المانحة لدرجة الدكتوراه :</label><span class="text-danger"> *</span>
-                            <input type="text" name="phd_university_other" id="input-phdUniOther" class="form-control academic-input" placeholder="أدخل اسم الجامعة المانحة" value="{{ $savedPhdUniOther }}" {{ $isPhdOther ? 'required' : '' }}>
-                        </div>
-
-                        <div class="col-md-6">
-                            <label class="form-label label-md fw-medium text-dark">الدولة المانحة لشهادة الدكتوراه <span class="text-muted fw-normal fs-8">(سوريا، روسيا، أو غيرها)</span></label>
-                            @php
-                                $savedPhdCountryId = old('phd_country_id', optional($phdEd)->country_id ?? ($syriaId ?? 1));
-                            @endphp
-                            <select name="phd_country_id" id="input-phdCountryId" class="form-select academic-input">
+                            <label class="form-label label-sm fw-bold">الدولة المانحة لشهادة الدكتوراه </label><span class="text-danger"> *</span>
+                            <select name="phd_country_id" id="input-phdCountryId" class="form-select academic-input" onchange="syncPhdUniversityByCountry()" required>
                                 @foreach($countries as $c)
                                     <option value="{{ $c->id }}" {{ $savedPhdCountryId == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
                                 @endforeach
                             </select>
                         </div>
 
-                        <div class="col-md-6">
-                            <label class="form-label label-md fw-medium text-dark">تاريخ / سنة منح شهادة الدكتوراه </label><span class="text-danger"> *</span>
-                            <input type="date" name="phd_grant_date" id="input-phdGrantDate" class="form-control academic-input" value="{{ old('phd_grant_date', optional($phdEd)->grant_date ? \Carbon\Carbon::parse($phdEd->grant_date)->format('Y-m-d') : '') }}" required>
+                        <div class="col-md-6" id="phd_uni_select_div" style="display: {{ $isPhdSyriaInitial ? 'block' : 'none' }};">
+                            <label class="form-label label-sm fw-bold">الجامعة المانحة لشهادة الدكتوراه (الجامعات الحكومية السورية التسع) </label><span class="text-danger"> *</span>
+                            <select name="phd_university_id" id="input-phdUniId" class="form-select academic-input" data-saved-val="{{ $savedPhdUniId }}" {{ $isPhdSyriaInitial ? 'required' : '' }}>
+                                <option value="">-- اختر الجامعة الحكومية السورية --</option>
+                                @foreach($govUniversities as $uni)
+                                    <option value="{{ $uni->id }}" {{ ($savedPhdUniId == $uni->id || (!empty($savedPhdUniName) && $savedPhdUniName == $uni->name)) ? 'selected' : '' }}>
+                                        {{ $uni->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="col-md-6" id="phd_uni_other_div" style="display: {{ !$isPhdSyriaInitial ? 'block' : 'none' }};">
+                            <label class="form-label label-sm fw-bold">الجامعة المانحة لشهادة الدكتوراه </label><span class="text-danger"> *</span>
+                            <input type="text" name="phd_university_other" id="input-phdUniOther" class="form-control academic-input" placeholder="أدخل اسم الجامعة المانحة خارج سوريا" value="{{ $savedPhdUniOther }}" {{ !$isPhdSyriaInitial ? 'required' : '' }}>
                         </div>
 
                         <div class="col-md-6">
-                            <label class="form-label label-md fw-medium text-dark">الكلية المانحة لشهادة الدكتوراه <span class="text-muted fw-normal fs-8">(اختياري)</span></label>
-                            <input type="text" name="phd_faculty" id="input-phdFaculty" class="form-control academic-input" placeholder="مثال: كلية التربية" value="{{ old('phd_faculty', optional($phdEd)->faculty ?: optional($phdEd)->general_specialization) }}">
+                            <label class="form-label label-sm fw-bold">الكلية المانحة للدكتوراه </label><span class="text-danger"> *</span>
+                            <input type="text" name="phd_faculty" id="input-phdFaculty" class="form-control academic-input" placeholder="مثال: كلية الهندسة المعلوماتية" value="{{ old('phd_faculty', optional($phdEd)->faculty) }}" required>
                         </div>
 
                         <div class="col-md-6">
-                            <label class="form-label label-md fw-medium text-dark">القسم لشهادة الدكتوراه <span class="text-muted fw-normal fs-8">(اختياري)</span></label>
-                            <input type="text" name="phd_department" id="input-phdDept" class="form-control academic-input" placeholder="مثال: قسم المناهج" value="{{ old('phd_department', optional($phdEd)->department) }}">
+                            <label class="form-label label-sm fw-bold">القسم المانح للدكتوراه </label><span class="text-danger"> *</span>
+                            <input type="text" name="phd_department" id="input-phdDept" class="form-control academic-input" placeholder="مثال: قسم هندسة البرمجيات ونظم المعلومات" value="{{ old('phd_department', optional($phdEd)->department) }}" required>
                         </div>
 
-                        <div class="col-md-6">
-                            <label class="form-label label-md fw-medium text-dark">الاختصاص الدقيق لشهادة الدكتوراه <span class="text-danger">*</span></label>
-                            <input type="text" name="phd_specialization" id="input-phdSpec" class="form-control academic-input" placeholder="مثال: طرائق تدريس الرياضيات" value="{{ old('phd_specialization', optional($phdEd)->exact_specialization ?: (optional($phdEd)->section_name ?: optional($phdEd)->department)) }}" required>
+                        <div class="col-md-4">
+                            <label class="form-label label-sm fw-bold">الاختصاص العام </label><span class="text-danger"> *</span>
+                            <input type="text" name="phd_general_specialization" id="input-phdGenSpec" class="form-control academic-input" placeholder="مثال: الهندسة المعلوماتية" value="{{ old('phd_general_specialization', optional($phdEd)->general_specialization) }}" required>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label label-sm fw-bold">الاختصاص الدقيق </label><span class="text-danger"> *</span>
+                            <input type="text" name="phd_specialization" id="input-phdSpec" class="form-control academic-input" placeholder="مثال: هندسة البرمجيات والنظم الذكية" value="{{ old('phd_specialization', optional($phdEd)->exact_specialization ?: optional($phdEd)->section_name) }}" required>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label label-sm fw-bold">تاريخ / سنة منح شهادة الدكتوراه </label><span class="text-danger"> *</span>
+                            <input type="date" name="phd_grant_date" id="input-phdGrantDate" class="form-control academic-input" max="{{ date('Y-m-d') }}" value="{{ old('phd_grant_date', optional($phdEd)->grant_date ? \Carbon\Carbon::parse($phdEd->grant_date)->format('Y-m-d') : '') }}" required>
                         </div>
                     </div>
                 </div>
 
-                <!-- Optional Master's Degree -->
-                <div class="card p-3.5 shadow-sm border-0" style="background-color: var(--surface-container-low); border-radius: 4px;">
-                    <div class="form-check form-switch p-0 d-flex align-items-center gap-2 mb-3">
-                        <input class="form-check-input ms-0 me-2" type="checkbox" name="has_master" id="input-hasMaster" value="1" onchange="toggleMasterSection()" {{ old('has_master', $maEd ? '1' : '0') == '1' ? 'checked' : '' }} style="width: 2.2em; height: 1.2em; cursor: pointer;">
-                        <label class="form-check-label fw-bold text-dark mb-0 label-md" for="input-hasMaster" style="cursor: pointer;">
-                            <i class="fa-solid fa-scroll me-1" style="color: var(--heritage-gold);"></i> إضافة بيانات شهادة الماجستير (اختياري كوثيقة مسبقة)
-                        </label>
-                    </div>
-
-                    <div id="master_section_div" style="display: {{ old('has_master', $maEd ? '1' : '0') == '1' ? 'block' : 'none' }};">
-                        <div class="row g-3 pt-2 border-top">
-                            <div class="col-md-6">
-                                <label class="form-label label-md fw-medium text-dark">الجامعة المانحة لشهادة الماجستير :</label>
-                                @php
-                                    $selectedMaUniId = old('ma_university_id', optional($maEd)->university_id);
-                                    $selectedMaUniOther = old('ma_university_other', optional($maEd)->university_other);
-                                    $isMaOther = ($selectedMaUniId === 'other') || (empty($selectedMaUniId) && !empty($selectedMaUniOther));
-                                    if ($isMaOther) {
-                                        $selectedMaUniId = 'other';
-                                    }
-                                @endphp
-                                <select name="ma_university_id" id="input-maUniId" class="form-select academic-input" onchange="toggleMaUniOther()">
-                                    <option value="">-- اختر الجامعة المانحة --</option>
-                                    @foreach($universities as $gu)
-                                        <option value="{{ $gu->id }}" {{ (!$isMaOther && $selectedMaUniId == $gu->id) ? 'selected' : '' }}>{{ $gu->name }}</option>
-                                    @endforeach
-                                    <option value="other" {{ $isMaOther ? 'selected' : '' }}>جامعة أخرى</option>
-                                </select>
-                            </div>
-
-                            <div class="col-md-6" id="ma_uni_other_div" style="display: {{ $isMaOther ? 'block' : 'none' }};">
-                                <label class="form-label label-md fw-medium text-dark">اسم الجامعة المانحة للماجستير :</label>
-                                <input type="text" name="ma_university_other" id="input-maUniOther" class="form-control academic-input" placeholder="أدخل اسم الجامعة المانحة" value="{{ $selectedMaUniOther }}">
-                            </div>
-
-                            <div class="col-md-6">
-                                <label class="form-label label-md fw-medium text-dark">تاريخ / سنة منح الماجستير :</label>
-                                <input type="date" name="ma_grant_date" id="input-maGrantDate" class="form-control academic-input" value="{{ old('ma_grant_date', optional($maEd)->grant_date ? \Carbon\Carbon::parse($maEd->grant_date)->format('Y-m-d') : '') }}">
-                            </div>
-
-                            <div class="col-md-6">
-                                <label class="form-label label-md fw-medium text-dark">الكلية المانحة للماجستير :</label>
-                                <input type="text" name="ma_faculty" id="input-maFaculty" class="form-control academic-input" placeholder="مثال: كلية التربية" value="{{ old('ma_faculty', optional($maEd)->faculty ?: optional($maEd)->general_specialization) }}">
-                            </div>
-
-                            <div class="col-md-6">
-                                <label class="form-label label-md fw-medium text-dark">القسم / الاختصاص الدقيق للماجستير :</label>
-                                <input type="text" name="ma_department" id="input-maDept" class="form-control academic-input" placeholder="مثال: أصول التربية" value="{{ old('ma_department', optional($maEd)->department ?: optional($maEd)->exact_specialization) }}">
-                            </div>
-                        </div>
-                    </div>
+                <div class="alert alert-info py-2.5 px-3 border-0 rounded d-flex align-items-center gap-2 mb-0" style="background-color: #f0f9ff; color: #0c4a6e; font-size: 0.88rem;">
+                    <i class="fa-solid fa-circle-info fs-5"></i>
+                    <span><strong>ملاحظة:</strong> في معاملة السماح بالتدريس يُكتفى بإرفاق <strong>صورة عن شهادة الماجستير</strong> ضمن المرفقات المطلوبة في الخطوة الرابعة دون الحاجة لإدخال تفاصيلها هنا.</span>
                 </div>
             </div>
 
             {{-- =========================================================================
-                 STEP 4: REQUIRED ATTACHMENTS (OFFICIAL CHECKLIST)
+                 STEP 4: REQUIRED ATTACHMENTS (OFFICIAL CHECKLIST — 6 REQUIRED + 1 OPTIONAL)
             ========================================================================= --}}
             <div class="form-section" id="step-4" style="display: none;">
-                <h5 class="fw-bold border-bottom pb-2 mb-4 d-flex align-items-center justify-content-between" style="color: var(--primary-container); border-bottom-color: var(--outline-variant) !important;">
-                    <span class="d-flex align-items-center gap-2">
-                        <i class="fa-solid fa-folder-open fs-5" style="color: var(--heritage-gold);"></i> الخطوة 4: رفع الوثائق والمرفقات الرسمية المطلوبة
-                    </span>
-                    <span class="badge px-2.5 py-1.5 fs-8" style="background-color: #FFFBEB; color: #B45309; border: 1px solid #FDE68A;">صيغة PDF فقط - الحد الأقصى 2MB</span>
+                <h5 class="fw-bold border-bottom pb-2 mb-4 d-flex align-items-center gap-2" style="color: var(--primary-container); border-bottom-color: var(--outline-variant) !important;">
+                    <i class="fa-solid fa-paperclip fs-5" style="color: var(--heritage-gold);"></i> الخطوة 4: المرفقات والمستندات الثبوتية المطلوبة (السماح بالتدريس) - PDF فقط (2 ميغا بحد أقصى للملف)
                 </h5>
 
-                <div class="row g-4">
-                    
-                    <!-- 1. صورة الهوية الشخصية -->
+                <div class="row g-3">
+                    <!-- 1. صورة عن الهوية الشخصية أو جواز السفر -->
                     <div class="col-md-6">
-                        <label class="form-label label-md fw-medium text-dark">
-                            1. صورة الهوية الشخصية / إثبات الشخصية (إلزامي) <span class="text-danger">*</span>
-                        </label>
-                        <input type="file" name="file_id_card" id="input-fileIdCard" class="form-control academic-input" accept=".pdf" {{ empty($existingFiles['file_id_card']) ? 'required' : '' }}>
-                        @if(!empty($existingFiles['file_id_card']))
-                            <div class="mt-1 d-flex align-items-center gap-2">
-                                <span class="badge bg-success-subtle text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> مرفوع مسبقاً</span>
-                                <a href="{{ asset('storage/' . $existingFiles['file_id_card']) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2 fs-7 fw-bold">
-                                    <i class="fa-solid fa-file-pdf me-1"></i> استعراض الـ PDF الحالي
-                                </a>
-                            </div>
-                        @endif
+                        <div class="border rounded p-3 bg-light h-100">
+                            <label class="form-label label-sm fw-bold">1. صورة عن الهوية الشخصية أو جواز السفر <span class="text-danger">*</span></label>
+                            <input type="file" name="file_id_card" id="input-fileIdCard" data-max-mb="2" class="form-control academic-input" accept=".pdf" {{ empty($existingFiles['file_id_card']) ? 'required' : '' }}>
+                            @if(!empty($existingFiles['file_id_card']))
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFiles['file_id_card']) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
+                                </div>
+                            @endif
+                        </div>
                     </div>
 
-                    <!-- 2. طلب الجامعة أو التقويم -->
+                    <!-- 2. صورة عن شهادة الدكتوراه -->
                     <div class="col-md-6">
-                        <label class="form-label label-md fw-medium text-dark">
-                            2. طلب الجامعة أو التقويم (كتاب ترشيح الجامعة الخاصة) <span class="text-danger">*</span>
-                        </label>
-                        <input type="file" name="file_uni_request" id="input-fileUniRequest" class="form-control academic-input" accept=".pdf" {{ empty($existingFiles['file_uni_request']) ? 'required' : '' }}>
-                        @if(!empty($existingFiles['file_uni_request']))
-                            <div class="mt-1 d-flex align-items-center gap-2">
-                                <span class="badge bg-success-subtle text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> مرفوع مسبقاً</span>
-                                <a href="{{ asset('storage/' . $existingFiles['file_uni_request']) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2 fs-7 fw-bold">
-                                    <i class="fa-solid fa-file-pdf me-1"></i> استعراض الـ PDF الحالي
-                                </a>
-                            </div>
-                        @endif
+                        <div class="border rounded p-3 bg-light h-100">
+                            <label class="form-label label-sm fw-bold">2. صورة عن شهادة الدكتوراه <span class="text-danger">*</span></label>
+                            <input type="file" name="file_phd_cert" id="input-filePhdCert" data-max-mb="2" class="form-control academic-input" accept=".pdf" {{ empty($existingFiles['file_phd_cert']) ? 'required' : '' }}>
+                            @if(!empty($existingFiles['file_phd_cert']))
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFiles['file_phd_cert']) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
+                                </div>
+                            @endif
+                        </div>
                     </div>
 
-                    <!-- 3. بطاقة الذاتية أو بيان وضع من الجامعة -->
+                    <!-- 3. صورة عن شهادة الماجستير (مطلوب) -->
                     <div class="col-md-6">
-                        <label class="form-label label-md fw-medium text-dark">
-                            3. بطاقة الذاتية أو بيان وضع من الجامعة الحكومية <span class="text-danger">*</span>
-                        </label>
-                        <input type="file" name="file_service_statement" id="input-fileServiceStatement" class="form-control academic-input" accept=".pdf" {{ empty($existingFiles['file_service_statement']) ? 'required' : '' }}>
-                        @if(!empty($existingFiles['file_service_statement']))
-                            <div class="mt-1 d-flex align-items-center gap-2">
-                                <span class="badge bg-success-subtle text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> مرفوع مسبقاً</span>
-                                <a href="{{ asset('storage/' . $existingFiles['file_service_statement']) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2 fs-7 fw-bold">
-                                    <i class="fa-solid fa-file-pdf me-1"></i> استعراض الـ PDF الحالي
-                                </a>
-                            </div>
-                        @endif
+                        <div class="border rounded p-3 bg-light h-100">
+                            <label class="form-label label-sm fw-bold">3. صورة عن شهادة الماجستير <span class="text-danger">*</span></label>
+                            <input type="file" name="file_ma_cert" id="input-fileMaCert" data-max-mb="2" class="form-control academic-input" accept=".pdf" {{ empty($existingFiles['file_ma_cert']) ? 'required' : '' }}>
+                            @if(!empty($existingFiles['file_ma_cert']))
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFiles['file_ma_cert']) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
+                                </div>
+                            @endif
+                        </div>
                     </div>
 
-                    <!-- 4. نسخة مصدقة أصولا من شهادة الدكتورة -->
+                    <!-- 4. بيان وضع أو بطاقة ذاتية من الجامعة الحكومية -->
                     <div class="col-md-6">
-                        <label class="form-label label-md fw-medium text-dark">
-                            4. نسخة مصدقة أصولاً من شهادة الدكتوراه <span class="text-danger">*</span>
-                        </label>
-                        <input type="file" name="file_phd_cert" id="input-filePhdCert" class="form-control academic-input" accept=".pdf" {{ empty($existingFiles['file_phd_cert']) ? 'required' : '' }}>
-                        @if(!empty($existingFiles['file_phd_cert']))
-                            <div class="mt-1 d-flex align-items-center gap-2">
-                                <span class="badge bg-success-subtle text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> مرفوع مسبقاً</span>
-                                <a href="{{ asset('storage/' . $existingFiles['file_phd_cert']) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2 fs-7 fw-bold">
-                                    <i class="fa-solid fa-file-pdf me-1"></i> استعراض الـ PDF الحالي
-                                </a>
-                            </div>
-                        @endif
+                        <div class="border rounded p-3 bg-light h-100">
+                            <label class="form-label label-sm fw-bold">4. بيان وضع أو بطاقة ذاتية من الجامعة الحكومية <span class="text-danger">*</span></label>
+                            <input type="file" name="file_service_statement" id="input-fileServiceStatement" data-max-mb="2" class="form-control academic-input" accept=".pdf" {{ empty($existingFiles['file_service_statement']) ? 'required' : '' }}>
+                            @if(!empty($existingFiles['file_service_statement']))
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFiles['file_service_statement']) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
+                                </div>
+                            @endif
+                        </div>
                     </div>
 
-                    <!-- 5. إيصال تسديد رسم 125000 -->
+                    <!-- 5. إيصال تسديد رسم السماح بالتدريس (20,000 ل.س جديدة) -->
                     <div class="col-md-6">
-                        <label class="form-label label-md fw-medium text-dark">
-                            5. إيصال تسديد رسم السماح بالتدريس (125,000 ل.س) <span class="text-danger">*</span>
-                        </label>
-                        <input type="file" name="file_payment" id="input-filePayment" class="form-control academic-input" accept=".pdf" {{ empty($existingFiles['file_payment']) ? 'required' : '' }}>
-                        @if(!empty($existingFiles['file_payment']))
-                            <div class="mt-1 d-flex align-items-center gap-2">
-                                <span class="badge bg-success-subtle text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> مرفوع مسبقاً</span>
-                                <a href="{{ asset('storage/' . $existingFiles['file_payment']) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2 fs-7 fw-bold">
-                                    <i class="fa-solid fa-file-pdf me-1"></i> استعراض الـ PDF الحالي
-                                </a>
-                            </div>
-                        @endif
+                        <div class="border rounded p-3 bg-light h-100">
+                            <label class="form-label label-sm fw-bold">5. إيصال تسديد رسم السماح بالتدريس (20,000 ل.س جديدة) <span class="text-danger">*</span></label>
+                            <input type="file" name="file_payment" id="input-filePayment" data-max-mb="2" class="form-control academic-input" accept=".pdf" {{ empty($existingFiles['file_payment']) ? 'required' : '' }}>
+                            @if(!empty($existingFiles['file_payment']))
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFiles['file_payment']) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
+                                </div>
+                            @endif
+                        </div>
                     </div>
 
-                    <!-- 6. وثائق داعمة أو قرارات سابقة إضافية (اختياري) -->
+                    <!-- 6. طلب الجامعة للتعادل (كتاب طلب التقويم الصادر عن الجامعة) -->
                     <div class="col-md-6">
-                        <label class="form-label label-md fw-medium text-dark">
-                            6. وثائق داعمة أو قرارات سابقة إضافية <span class="text-muted fw-normal fs-8">(اختياري)</span>
-                        </label>
-                        <input type="file" name="file_other_attachments" id="input-fileOtherAttachments" class="form-control academic-input" accept=".pdf">
-                        @if(!empty($existingFiles['file_other_attachments']))
-                            <div class="mt-1 d-flex align-items-center gap-2">
-                                <span class="badge bg-success-subtle text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> مرفوع مسبقاً</span>
-                                <a href="{{ asset('storage/' . $existingFiles['file_other_attachments']) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2 fs-7 fw-bold">
-                                    <i class="fa-solid fa-file-pdf me-1"></i> استعراض الـ PDF الحالي
-                                </a>
-                            </div>
-                        @endif
+                        <div class="border rounded p-3 bg-light h-100">
+                            <label class="form-label label-sm fw-bold">6. طلب الجامعة للتعادل (كتاب طلب التقويم الصادر عن الجامعة) <span class="text-danger">*</span></label>
+                            <input type="file" name="file_uni_request" id="input-fileUniRequest" data-max-mb="2" class="form-control academic-input" accept=".pdf" {{ empty($existingFiles['file_uni_request']) ? 'required' : '' }}>
+                            @if(!empty($existingFiles['file_uni_request']))
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFiles['file_uni_request']) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+
+                    <!-- 7. مرفقات أخرى (اختياري) -->
+                    <div class="col-md-6">
+                        <div class="border rounded p-3 bg-light h-100">
+                            <label class="form-label label-sm fw-bold">7. مرفقات أخرى <span class="text-muted fs-8 fw-normal">(اختياري)</span></label>
+                            <input type="file" name="file_other_attachments" id="input-fileOtherAttachments" data-max-mb="2" class="form-control academic-input" accept=".pdf">
+                            @if(!empty($existingFiles['file_other_attachments']))
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFiles['file_other_attachments']) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
+                                </div>
+                            @endif
+                        </div>
                     </div>
                 </div>
             </div>
@@ -570,14 +502,14 @@
                         <div class="col-12 border-bottom pb-3" style="border-bottom-color: var(--outline-variant) !important;">
                             <div class="d-flex justify-content-between align-items-center mb-3">
                                 <h6 class="fw-bold mb-0" style="color: var(--primary-container);"><i class="fa-solid fa-user me-1" style="color: var(--heritage-gold);"></i> 1. البيانات الشخصية لعضو الهيئة التدريسية:</h6>
-                                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2.5 fs-8 fw-bold" onclick="goToStep(1)"><i class="fa-solid fa-pen-to-square me-1"></i> تعديل</button>
+                                <button type="button" class="mohe-icon-btn" onclick="goToStep(1)" title="تعديل" aria-label="تعديل"><i class="fa-solid fa-pen" style="font-size: 0.74rem;"></i></button>
                             </div>
                             <div class="row g-2">
                                 <div class="col-md-4"><strong>اسم المرشح:</strong> <span id="preview-fullName">---</span></div>
                                 <div class="col-md-4"><strong>اسم الأب:</strong> <span id="preview-fatherName">---</span></div>
                                 <div class="col-md-4"><strong>اسم الأم:</strong> <span id="preview-motherName">---</span></div>
                                 <div class="col-md-4"><strong>الجنسية:</strong> <span id="preview-nationality">---</span></div>
-                                <div class="col-md-4"><strong>الرقم الوطني:</strong> <span id="preview-nationalId">---</span></div>
+                                <div class="col-md-4"><strong>الرقم الوطني / جواز السفر:</strong> <span id="preview-nationalId">---</span></div>
                                 <div class="col-md-4"><strong>تاريخ الميلاد:</strong> <span id="preview-dob">---</span></div>
                                 <div class="col-md-4"><strong>الجنس:</strong> <span id="preview-gender">---</span></div>
                                 <div class="col-md-4"><strong>رقم الموبايل:</strong> <span id="preview-mobile">---</span></div>
@@ -591,7 +523,7 @@
                         <div class="col-12 border-bottom pb-3" style="border-bottom-color: var(--outline-variant) !important;">
                             <div class="d-flex justify-content-between align-items-center mb-3">
                                 <h6 class="fw-bold mb-0" style="color: var(--primary-container);"><i class="fa-solid fa-file-signature me-1" style="color: var(--heritage-gold);"></i> 2. كتاب طلب التقييم الصادر عن الجامعة الخاصة:</h6>
-                                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2.5 fs-8 fw-bold" onclick="goToStep(1)"><i class="fa-solid fa-pen-to-square me-1"></i> تعديل</button>
+                                <button type="button" class="mohe-icon-btn" onclick="goToStep(1)" title="تعديل" aria-label="تعديل"><i class="fa-solid fa-pen" style="font-size: 0.74rem;"></i></button>
                             </div>
                             <div class="row g-2">
                                 <div class="col-md-6"><strong>رقم كتاب الجامعة:</strong> <span id="preview-reqNo">---</span></div>
@@ -603,7 +535,7 @@
                         <div class="col-12 border-bottom pb-3" style="border-bottom-color: var(--outline-variant) !important;">
                             <div class="d-flex justify-content-between align-items-center mb-3">
                                 <h6 class="fw-bold mb-0" style="color: var(--primary-container);"><i class="fa-solid fa-building-columns me-1" style="color: var(--heritage-gold);"></i> 3. بيانات الجامعة الحكومية والصفة الوظيفية:</h6>
-                                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2.5 fs-8 fw-bold" onclick="goToStep(2)"><i class="fa-solid fa-pen-to-square me-1"></i> تعديل</button>
+                                <button type="button" class="mohe-icon-btn" onclick="goToStep(2)" title="تعديل" aria-label="تعديل"><i class="fa-solid fa-pen" style="font-size: 0.74rem;"></i></button>
                             </div>
                             <div class="row g-2">
                                 <div class="col-md-6"><strong>الجامعة الحكومية:</strong> <span id="preview-govUni">---</span></div>
@@ -617,27 +549,18 @@
                         <div class="col-12 border-bottom pb-3" style="border-bottom-color: var(--outline-variant) !important;">
                             <div class="d-flex justify-content-between align-items-center mb-3">
                                 <h6 class="fw-bold mb-0" style="color: var(--primary-container);"><i class="fa-solid fa-graduation-cap me-1" style="color: var(--heritage-gold);"></i> 4. الشهادات والمؤهلات العلمية:</h6>
-                                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2.5 fs-8 fw-bold" onclick="goToStep(3)"><i class="fa-solid fa-pen-to-square me-1"></i> تعديل</button>
+                                <button type="button" class="mohe-icon-btn" onclick="goToStep(3)" title="تعديل" aria-label="تعديل"><i class="fa-solid fa-pen" style="font-size: 0.74rem;"></i></button>
                             </div>
-                            <div class="card p-3 border-0 mb-3" style="background-color: #ffffff;">
-                                <strong class="mb-2 d-block text-primary"><i class="fa-solid fa-certificate me-1"></i> درجة الدكتوراه (الأساسية):</strong>
+                            <div class="card p-3 border-0" style="background-color: #ffffff;">
+                                <strong class="mb-2 d-block text-primary"><i class="fa-solid fa-certificate me-1"></i> درجة الدكتوراه:</strong>
                                 <div class="row g-2">
-                                    <div class="col-md-4"><strong>الجامعة المانحة:</strong> <span id="preview-phdUni">---</span></div>
                                     <div class="col-md-4"><strong>الدولة المانحة:</strong> <span id="preview-phdCountry">---</span></div>
-                                    <div class="col-md-4"><strong>سنة/تاريخ المنح:</strong> <span id="preview-phdGrantDate">---</span></div>
+                                    <div class="col-md-4"><strong>الجامعة المانحة:</strong> <span id="preview-phdUni">---</span></div>
+                                    <div class="col-md-4"><strong>تاريخ / سنة المنح:</strong> <span id="preview-phdGrantDate">---</span></div>
                                     <div class="col-md-4"><strong>الكلية المانحة:</strong> <span id="preview-phdFaculty">---</span></div>
                                     <div class="col-md-4"><strong>القسم:</strong> <span id="preview-phdDept">---</span></div>
+                                    <div class="col-md-4"><strong>الاختصاص العام:</strong> <span id="preview-phdGenSpec">---</span></div>
                                     <div class="col-md-4"><strong>الاختصاص الدقيق:</strong> <span id="preview-phdSpec">---</span></div>
-                                </div>
-                            </div>
-
-                            <div class="card p-3 border-0" id="preview-master-block" style="background-color: #ffffff; display: none;">
-                                <strong class="mb-2 d-block text-secondary"><i class="fa-solid fa-scroll me-1"></i> درجة الماجستير (الداعمة):</strong>
-                                <div class="row g-2">
-                                    <div class="col-md-6"><strong>الجامعة المانحة:</strong> <span id="preview-maUni">---</span></div>
-                                    <div class="col-md-6"><strong>سنة/تاريخ المنح:</strong> <span id="preview-maGrantDate">---</span></div>
-                                    <div class="col-md-6"><strong>الكلية المانحة:</strong> <span id="preview-maFaculty">---</span></div>
-                                    <div class="col-md-6"><strong>القسم / الاختصاص:</strong> <span id="preview-maDept">---</span></div>
                                 </div>
                             </div>
                         </div>
@@ -646,7 +569,7 @@
                         <div class="col-12">
                             <div class="d-flex justify-content-between align-items-center mb-3">
                                 <h6 class="fw-bold mb-0" style="color: var(--primary-container);"><i class="fa-solid fa-folder-open me-1" style="color: var(--heritage-gold);"></i> 5. الوثائق والمستندات المرفقة:</h6>
-                                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2.5 fs-8 fw-bold" onclick="goToStep(4)"><i class="fa-solid fa-pen-to-square me-1"></i> تعديل المرفقات</button>
+                                <button type="button" class="mohe-icon-btn" onclick="goToStep(4)" title="تعديل المرفقات" aria-label="تعديل المرفقات"><i class="fa-solid fa-pen" style="font-size: 0.74rem;"></i></button>
                             </div>
                             <div class="row g-2" id="preview-attachmentsList">
                                 <!-- يتم إدراجه تلقائياً عبر JavaScript -->
@@ -656,10 +579,10 @@
                 </div>
 
                 <!-- Final check warning confirmation -->
-                <div class="form-check form-switch mt-4 p-3 border rounded d-flex align-items-center gap-3" style="background-color: var(--surface-container-low); border-color: var(--outline-variant) !important;">
-                    <input class="form-check-input ms-0 me-3" type="checkbox" id="chkConfirm" required style="width: 2.2em; height: 1.2em;">
-                    <label class="form-check-label fw-bold text-dark mb-0 label-md" for="chkConfirm">
-                        نصادق نحن في إدارة الجامعة على صحة كافة البيانات والوثائق المرفقة أعلاه، وأن المرشح عضو هيئة تدريسية قائم على رأس عمله في الجامعة الحكومية المذكورة.
+                <div class="mohe-declaration-box">
+                    <label class="mohe-declaration-label" for="chkConfirm">
+                        <input class="form-check-input mohe-declaration-checkbox" type="checkbox" id="chkConfirm" required>
+                        <span>نصادق نحن في إدارة الجامعة على صحة كافة البيانات والوثائق المرفقة أعلاه، وأن المرشح عضو هيئة تدريسية قائم على رأس عمله في الجامعة الحكومية المذكورة.</span>
                     </label>
                 </div>
             </div>
@@ -667,16 +590,16 @@
             {{-- =========================================================================
                  BUTTONS NAVIGATION FOOTER
             ========================================================================= --}}
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-5 pt-3 border-top" style="border-top-color: var(--outline-variant) !important;">
-                <div class="d-flex align-items-center gap-2">
-                    <button type="button" class="btn btn-outline-navy px-4 py-2" id="btn-prev" onclick="changeStep(-1)" style="display: none;">
-                        <i class="fa-solid fa-arrow-right me-1"></i> السابق
+            <div class="mohe-wiz-nav-bar">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <button type="button" class="btn mohe-wiz-btn mohe-wiz-btn-secondary" id="btn-prev" onclick="changeStep(-1)" style="display: none;">
+                        <i class="fa-solid fa-arrow-right"></i> السابق
                     </button>
                     <div id="spacer-prev"></div>
 
                     @if($canSaveDraft)
-                    <button type="button" class="btn btn-outline-warning px-3 py-2 fw-bold" id="btn-draft" onclick="triggerSaveDraft()" title="حفظ البيانات المعبأة كمسودة للعودة إليها لاحقاً برقم الطلب">
-                        <i class="fa-solid fa-floppy-disk me-1"></i> حفظ كمسودة ومتابعة لاحقاً
+                    <button type="button" class="btn mohe-wiz-btn mohe-wiz-btn-ghost" id="btn-draft" onclick="triggerSaveDraft()" title="حفظ البيانات المعبأة كمسودة للعودة إليها لاحقاً">
+                        <i class="fa-regular fa-floppy-disk"></i> حفظ كمسودة
                     </button>
                     @endif
                     @if(!empty($isAdminEdit))
@@ -684,27 +607,28 @@
                     @endif
                 </div>
 
-                <div class="d-flex align-items-center gap-2">
-                    <button type="button" class="btn btn-outline-primary px-3 py-2 fw-bold" id="btn-quick-review" onclick="quickReturnToReview()" style="display: none;" title="العودة مباشرة لخطوة المراجعة والتدقيق النهائي">
-                        <i class="fa-solid fa-clipboard-check me-1"></i> العودة للمراجعة والإرسال
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <button type="button" class="btn mohe-wiz-btn mohe-wiz-btn-ghost" id="btn-quick-review" onclick="quickReturnToReview()" style="display: none;" title="العودة مباشرة لخطوة المراجعة والإرسال">
+                        <i class="fa-solid fa-clipboard-check"></i> العودة للمراجعة
                     </button>
 
-                    <button type="button" class="btn btn-primary px-4 py-2" id="btn-next" onclick="changeStep(1)">
-                        التالي <i class="fa-solid fa-arrow-left ms-1"></i>
+                    <button type="button" class="btn mohe-wiz-btn mohe-wiz-btn-primary" id="btn-next" onclick="changeStep(1)">
+                        التالي <i class="fa-solid fa-arrow-left"></i>
                     </button>
 
-                    <button type="submit" formnovalidate name="action" value="submit_final" class="btn btn-gold-cta px-5 py-2" id="btn-submit" style="display: none;">
+                    <button type="submit" formnovalidate name="action" value="submit_final" class="btn mohe-wiz-btn mohe-wiz-btn-submit" id="btn-submit" style="display: none;">
                         @if(!empty($isAdminEdit))
-                            حفظ كافة التعديلات (دون تغيير الحالة) <i class="fa-solid fa-check-double ms-1"></i>
+                            حفظ التعديلات <i class="fa-solid fa-check"></i>
                         @elseif($isAwaitingDocs)
-                            إعادة إرسال الطلب بعد استكمال الوثائق <i class="fa-solid fa-paper-plane ms-1"></i>
+                            إعادة إرسال الطلب <i class="fa-solid fa-paper-plane"></i>
                         @else
-                            إنهاء وإرسال الطلب للوزارة <i class="fa-solid fa-paper-plane ms-1"></i>
+                            إرسال الطلب <i class="fa-solid fa-paper-plane"></i>
                         @endif
                     </button>
                 </div>
             </div>
 
+            @include('university.apply.partials._dynamic_tx_config', ['txTrackKey' => 'faculty_permission'])
         </form>
     </div>
 </div>
@@ -731,19 +655,16 @@
             }
         }
 
-        // Update progress bar
-        const progressPct = ((step - 1) / (totalSteps - 1)) * 100;
-        document.getElementById('wizard-progress-bar').style.width = progressPct + '%';
-
         // Update step indicators
         const stepEls = document.querySelectorAll('.wizard-step');
         stepEls.forEach(el => {
             const stepNum = parseInt(el.getAttribute('data-step'));
-            el.classList.remove('active', 'completed');
-            if (stepNum === step) {
-                el.classList.add('active');
-            } else if (stepNum < step) {
-                el.classList.add('completed');
+            if (stepNum < step) {
+                el.className = 'wizard-step completed';
+            } else if (stepNum === step) {
+                el.className = 'wizard-step active';
+            } else {
+                el.className = 'wizard-step';
             }
         });
 
@@ -780,7 +701,7 @@
             }
         }
 
-        window.scrollTo({ top: 120, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function quickReturnToReview() {
@@ -801,11 +722,22 @@
         }
     }
 
-    function goToStep(step) {
-        if (step >= 1 && step <= totalSteps) {
-            showStep(step);
+    function goToStep(targetStep) {
+        if (targetStep < 1 || targetStep > totalSteps) return;
+        if (targetStep < currentStep) {
+            showStep(targetStep);
+        } else {
+            for (let s = currentStep; s < targetStep; s++) {
+                if (!validateCurrentStep(s)) {
+                    showStep(s);
+                    return;
+                }
+            }
+            showStep(targetStep);
         }
     }
+    window.goToStep = goToStep;
+    window.showStep = showStep;
 
     function validateCurrentStep(step) {
         if (IS_ADMIN_EDIT) return true;
@@ -842,67 +774,32 @@
         return true;
     }
 
-    function toggleGovUniOther() {
-        const select = document.getElementById('input-govUniId');
-        if (!select) return;
-        const val = select.value;
-        const otherDiv = document.getElementById('gov_uni_other_div');
-        const otherInput = document.getElementById('input-govUniOther');
-        if (!otherDiv || !otherInput) return;
-        if (val === 'other') {
-            otherDiv.style.display = 'block';
-            otherInput.required = true;
-            otherInput.disabled = false;
-        } else {
-            otherDiv.style.display = 'none';
-            otherInput.required = false;
-            otherInput.disabled = false;
-        }
-    }
+    const SYRIA_COUNTRY_ID = {{ (int) ($syriaId ?? 1) }};
 
-    function onPhdUniChange() {
-        togglePhdUniOther();
-        const select = document.getElementById('input-phdUniId');
+    function syncPhdUniversityByCountry() {
         const countrySelect = document.getElementById('input-phdCountryId');
-        if (!select || !countrySelect) return;
-        const opt = select.options[select.selectedIndex];
-        const cid = opt ? opt.getAttribute('data-country-id') : null;
-        if (cid && countrySelect.querySelector('option[value="' + cid + '"]')) {
-            countrySelect.value = cid;
-        }
-    }
-
-    function togglePhdUniOther() {
-        const select = document.getElementById('input-phdUniId');
-        if (!select) return;
-        const val = select.value;
+        const selectDiv = document.getElementById('phd_uni_select_div');
         const otherDiv = document.getElementById('phd_uni_other_div');
-        const otherInput = document.getElementById('input-phdUniOther');
-        if (!otherDiv || !otherInput) return;
-        if (val === 'other') {
-            otherDiv.style.display = 'block';
-            otherInput.required = true;
-            otherInput.disabled = false;
-        } else {
-            otherDiv.style.display = 'none';
-            otherInput.required = false;
-            otherInput.disabled = false;
-        }
-    }
+        const uniSelect = document.getElementById('input-phdUniId');
+        const uniOther = document.getElementById('input-phdUniOther');
+        if (!countrySelect || !selectDiv || !otherDiv || !uniSelect || !uniOther) return;
 
-    function toggleMaUniOther() {
-        const val = document.getElementById('input-maUniId').value;
-        const otherDiv = document.getElementById('ma_uni_other_div');
-        if (val === 'other') {
-            otherDiv.style.display = 'block';
-        } else {
+        const isSyria = parseInt(countrySelect.value, 10) === SYRIA_COUNTRY_ID;
+        if (isSyria) {
+            selectDiv.style.display = 'block';
             otherDiv.style.display = 'none';
+            uniSelect.required = true;
+            uniSelect.disabled = false;
+            uniOther.required = false;
+            uniOther.setCustomValidity('');
+        } else {
+            selectDiv.style.display = 'none';
+            otherDiv.style.display = 'block';
+            uniSelect.required = false;
+            uniSelect.setCustomValidity('');
+            uniOther.required = true;
+            uniOther.disabled = false;
         }
-    }
-
-    function toggleMasterSection() {
-        const isChecked = document.getElementById('input-hasMaster').checked;
-        document.getElementById('master_section_div').style.display = isChecked ? 'block' : 'none';
     }
 
     function populateReview() {
@@ -927,45 +824,39 @@
 
         // Step 2: Gov Uni
         const govUniSelect = form.gov_university_id;
-        const govUniText = govUniSelect.value === 'other' ? form.gov_university_other.value : (govUniSelect.options[govUniSelect.selectedIndex]?.text || '---');
-        document.getElementById('preview-govUni').textContent = govUniText || '---';
+        document.getElementById('preview-govUni').textContent = govUniSelect.options[govUniSelect.selectedIndex]?.text || '---';
         document.getElementById('preview-academicRank').textContent = form.academic_rank.value || '---';
         document.getElementById('preview-govFaculty').textContent = form.gov_faculty.value || '---';
         document.getElementById('preview-govDept').textContent = form.gov_department.value || '---';
 
-        // Step 3: PhD & Master
-        const phdUniSelect = form.phd_university_id;
-        const phdUniText = phdUniSelect.value === 'other' ? form.phd_university_other.value : (phdUniSelect.options[phdUniSelect.selectedIndex]?.text || '---');
-        document.getElementById('preview-phdUni').textContent = phdUniText || '---';
+        // Step 3: PhD Only
         const phdCountrySelect = form.phd_country_id;
+        const isPhdSyria = phdCountrySelect && parseInt(phdCountrySelect.value, 10) === SYRIA_COUNTRY_ID;
         if (phdCountrySelect && document.getElementById('preview-phdCountry')) {
             document.getElementById('preview-phdCountry').textContent = phdCountrySelect.options[phdCountrySelect.selectedIndex]?.text || '---';
         }
+        const phdUniSelect = form.phd_university_id;
+        const phdUniText = isPhdSyria
+            ? (phdUniSelect.options[phdUniSelect.selectedIndex]?.text || '---')
+            : (form.phd_university_other.value || '---');
+        document.getElementById('preview-phdUni').textContent = phdUniText || '---';
         document.getElementById('preview-phdGrantDate').textContent = form.phd_grant_date.value || '---';
         document.getElementById('preview-phdFaculty').textContent = form.phd_faculty.value || '---';
         document.getElementById('preview-phdDept').textContent = form.phd_department.value || '---';
+        if (document.getElementById('preview-phdGenSpec')) {
+            document.getElementById('preview-phdGenSpec').textContent = form.phd_general_specialization.value || '---';
+        }
         document.getElementById('preview-phdSpec').textContent = form.phd_specialization.value || '---';
 
-        if (form.has_master && form.has_master.checked) {
-            document.getElementById('preview-master-block').style.display = 'block';
-            const maUniSelect = form.ma_university_id;
-            const maUniText = maUniSelect.value === 'other' ? form.ma_university_other.value : (maUniSelect.options[maUniSelect.selectedIndex]?.text || '---');
-            document.getElementById('preview-maUni').textContent = maUniText || '---';
-            document.getElementById('preview-maGrantDate').textContent = form.ma_grant_date.value || '---';
-            document.getElementById('preview-maFaculty').textContent = form.ma_faculty.value || '---';
-            document.getElementById('preview-maDept').textContent = form.ma_department.value || '---';
-        } else {
-            document.getElementById('preview-master-block').style.display = 'none';
-        }
-
-        // Step 4: Attachments preview
+        // Step 4: Attachments preview (6 مطلوبة شاملة صورة الماجستير + 1 اختياري)
         const allAttachments = [
-            { id: 'input-fileIdCard', name: '1. صورة الهوية الشخصية / إثبات الشخصية', req: true },
-            { id: 'input-fileUniRequest', name: '2. طلب تقويم / كتاب ترشيح الجامعة الخاصة', req: true },
-            { id: 'input-fileServiceStatement', name: '3. بيان وضع أو بطاقة ذاتية من الجامعة الحكومية', req: true },
-            { id: 'input-filePhdCert', name: '4. نسخة مصدقة أصولاً عن شهادة الدكتوراه', req: true },
-            { id: 'input-filePayment', name: '5. إيصال تسديد رسم السماح بالتدريس', req: true },
-            { id: 'input-fileOtherAttachments', name: '6. وثائق داعمة أو قرارات سابقة إضافية', req: false }
+            { id: 'input-fileIdCard', name: '1. صورة عن الهوية الشخصية أو جواز السفر', req: true },
+            { id: 'input-filePhdCert', name: '2. صورة عن شهادة الدكتوراه', req: true },
+            { id: 'input-fileMaCert', name: '3. صورة عن شهادة الماجستير', req: true },
+            { id: 'input-fileServiceStatement', name: '4. بيان وضع أو بطاقة ذاتية من الجامعة الحكومية', req: true },
+            { id: 'input-filePayment', name: '5. إيصال تسديد رسم السماح بالتدريس (20,000 ل.س جديدة)', req: true },
+            { id: 'input-fileUniRequest', name: '6. طلب الجامعة للتعادل (كتاب طلب التقويم الصادر عن الجامعة)', req: true },
+            { id: 'input-fileOtherAttachments', name: '7. مرفقات أخرى', req: false }
         ];
 
         const listContainer = document.getElementById('preview-attachmentsList');
@@ -986,7 +877,8 @@
                 if (hasFile) {
                     statusHtml = `<span class="badge bg-success-subtle text-success border border-success"><i class="fa-solid fa-check me-1"></i> جاهز للرفع: ${esc(inputEl.files[0].name)}</span>`;
                 } else if (isAlreadyUploaded) {
-                    statusHtml = `<span class="badge bg-primary-subtle text-primary border border-primary"><i class="fa-solid fa-cloud-arrow-up me-1"></i> مرفوع ومحفوظ بالنظام</span>`;
+                    const existingPdfLink = parentContainer ? parentContainer.querySelector('a[href*="storage"]') : null;
+                    statusHtml = `<div class="d-inline-flex align-items-center gap-1"><span class="mohe-att-ok-icon" title="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>${existingPdfLink ? `<a href="${esc(existingPdfLink.getAttribute('href'))}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>` : ''}</div>`;
                 } else if (att.req) {
                     statusHtml = `<span class="badge bg-danger-subtle text-danger border border-danger"><i class="fa-solid fa-xmark me-1"></i> لم يتم الإرفاق (مطلوب)</span>`;
                 } else {
@@ -1032,9 +924,18 @@
             govSelect.value = govSelect.dataset.savedVal;
         }
         showStep(1);
-        toggleGovUniOther();
-        togglePhdUniOther();
-        toggleMaUniOther();
+        syncPhdUniversityByCountry();
+
+        // Client-side PDF size validation (2MB max)
+        document.querySelectorAll('input[type="file"]').forEach(function(input) {
+            input.addEventListener('change', function() {
+                const maxMb = parseFloat(this.dataset.maxMb || '2');
+                if (this.files && this.files[0] && this.files[0].size > maxMb * 1024 * 1024) {
+                    alert('حجم الملف المرفق يجب ألا يتجاوز ' + maxMb + ' ميغابايت.');
+                    this.value = '';
+                }
+            });
+        });
 
         // Remove required attribute from any file inputs with existing uploaded badges
         document.querySelectorAll('input[type="file"]').forEach(function(input) {

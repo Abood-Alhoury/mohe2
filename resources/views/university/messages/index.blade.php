@@ -1,6 +1,6 @@
 @extends('layouts.university')
 
-@section('title', 'مركز المراسلات والمحادثات الرسمية')
+@section('title', 'المراسلات والمحادثات')
 
 @section('content')
 
@@ -11,47 +11,36 @@
     $activeApp = $activeAppId ? \App\Models\Application::with(['candidate', 'workUniversity'])->find($activeAppId) : null;
 @endphp
 
-<!-- Page Title Header -->
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-3">
+<!-- Compact Page Title -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-2.5 gap-2">
     <div>
-        <h4 class="fw-bold mb-1" style="color: var(--primary-container);">
-            <i class="fa-solid fa-comments me-2" style="color: var(--heritage-gold);"></i>
-            مركز المراسلات والمحادثات الرسمية
-        </h4>
-        <p class="text-muted fs-7 mb-0">منصة التراسل الفوري المباشر مع مدير التعادل بمجلس التعليم العالي لمتابعة المعاملات واستكمال الأوراق</p>
-    </div>
-    <div class="d-flex align-items-center gap-2">
-        <span class="badge px-3 py-2 border" style="background-color: var(--surface-container-low); color: var(--primary-container); font-size: 0.82rem;">
-            <i class="fa-solid fa-building-columns me-1" style="color: var(--heritage-gold);"></i>
-            {{ Auth::user()->university->name ?? 'الجامعة المسجلة' }}
-        </span>
+        <h5 class="mb-0.5" style="color: #0f172a; font-size: 1rem; font-weight: 500;">
+            <i class="fa-regular fa-comments me-1.5" style="color: var(--mohe-primary); font-size: 0.92rem;"></i>
+            المراسلات والمحادثات
+        </h5>
+        <p class="text-muted mb-0" style="font-size: 0.76rem; font-weight: 400;">التراسل المباشر مع مجلس التعليم العالي لمتابعة المعاملات واستكمال الأوراق</p>
     </div>
 </div>
 
-<!-- WhatsApp-Style Full Height Chat Window -->
-<div class="mohe-chat-window shadow-sm">
+<!-- Official Clean Chat Window -->
+<div class="mohe-chat-window">
 
     <!-- Right Sidebar: Conversations Threads List -->
     <aside class="mohe-chat-sidebar">
-        <!-- Sidebar Header -->
         <div class="mohe-chat-sidebar-header">
             <div class="d-flex align-items-center justify-content-between">
-                <span class="fw-bold fs-7" style="color: var(--primary-container);">
-                    <i class="fa-solid fa-inbox me-1" style="color: var(--heritage-gold);"></i> المحادثات النشطة
-                </span>
-                <span class="badge bg-white text-dark border px-2.5 py-1 fs-8 fw-bold">
+                <span style="color: #334155; font-size: 0.8rem; font-weight: 500;">المحادثات</span>
+                <span class="px-2 py-0.5 rounded border bg-white text-muted" style="font-size: 0.72rem; font-weight: 400;">
                     {{ $groupedConversations->count() }} معاملة
                 </span>
             </div>
 
-            <!-- Live Search Filter Input -->
             <div class="mohe-chat-search-wrap">
                 <i class="fa-solid fa-magnifying-glass"></i>
                 <input type="text" id="threadSearchInput" placeholder="بحث بالمرشح أو رقم المعاملة..." onkeyup="filterConversations()">
             </div>
         </div>
 
-        <!-- Conversations Scrollable List -->
         <div class="mohe-chat-list" id="conversationsList">
             @forelse($groupedConversations as $appId => $msgs)
                 @php
@@ -62,31 +51,29 @@
                     $candidateName = optional($appInfo->candidate)->full_name ?? 'مرشح غير محدد';
                     $appNo = $appInfo->application_no ?? $appInfo->id;
                 @endphp
-                <a href="{{ route('university.messages', ['application_id' => $appId]) }}" 
+                <a href="{{ route('university.messages', ['application_id' => $appId]) }}"
                    class="mohe-chat-thread-item {{ $isActive ? 'active' : '' }}"
                    data-search-term="{{ mb_strtolower($candidateName . ' ' . $appNo) }}">
-                    
-                    <!-- Avatar with initials or icon -->
+
                     <div class="mohe-chat-avatar avatar-university">
-                        <i class="fa-solid fa-user-graduate"></i>
+                        <i class="fa-regular fa-user"></i>
                     </div>
 
-                    <!-- Thread Summary Info -->
                     <div class="mohe-chat-thread-info">
                         <div class="mohe-chat-thread-top">
                             <span class="mohe-chat-thread-name">{{ $candidateName }}</span>
                             <span class="mohe-chat-thread-time">
-                                {{ $latestMsg && $latestMsg->created_at ? $latestMsg->created_at->diffForHumans(null, true, true) : '' }}
+                                {{ $latestMsg && $latestMsg->created_at ? $latestMsg->created_at->format('m/d H:i') : '' }}
                             </span>
                         </div>
                         <div class="d-flex align-items-center justify-content-between gap-1 mb-1">
-                            <span class="badge bg-light text-dark border fs-8">#{{ $appNo }}</span>
-                            <span class="badge-status badge-study fs-8" style="padding: 2px 6px;">{{ $appInfo->status }}</span>
+                            <span class="text-muted font-monospace" style="font-size: 0.7rem;">#{{ $appNo }}</span>
+                            <span class="text-muted" style="font-size: 0.7rem;">{{ $appInfo->status }}</span>
                         </div>
                         <div class="mohe-chat-thread-sub">
                             <p class="mohe-chat-thread-msg">
                                 @if($latestMsg && $latestMsg->sender_id == Auth::id())
-                                    <i class="fa-solid fa-check-double text-muted me-1 fs-8"></i>
+                                    <i class="fa-solid fa-check-double text-muted me-1" style="font-size: 0.68rem;"></i>
                                 @endif
                                 {{ $latestMsg ? $latestMsg->message : 'لا توجد رسائل' }}
                             </p>
@@ -98,54 +85,43 @@
                 </a>
             @empty
                 <div class="text-center py-5 px-3 text-muted">
-                    <i class="fa-regular fa-comments fs-1 mb-3 d-block" style="color: var(--heritage-gold); opacity: 0.7;"></i>
-                    <h6 class="fw-bold mb-1 text-dark">لا توجد محادثات جارية</h6>
-                    <p class="fs-8 text-muted mb-0">ستظهر هنا أي رسائل أو استفسارات يتم تبادلها مع مدير التعادل بالوزارة حول معاملاتكم.</p>
+                    <i class="fa-regular fa-comments mb-2 d-block" style="font-size: 1.6rem; color: #94a3b8;"></i>
+                    <div class="mb-1" style="font-size: 0.84rem; font-weight: 500; color: #334155;">لا توجد محادثات جارية</div>
+                    <p class="mb-0" style="font-size: 0.75rem; color: #64748b; line-height: 1.6;">ستظهر هنا الرسائل المتبادلة مع مجلس التعليم العالي حول معاملاتكم.</p>
                 </div>
             @endforelse
         </div>
     </aside>
 
-    <!-- Left Main Area: WhatsApp Chat Screen -->
+    <!-- Left Main Area: Chat Screen -->
     <main class="mohe-chat-main">
         @if($activeApp)
-            <!-- 1. WhatsApp-Style Top Header Bar -->
             <header class="mohe-chat-header">
                 <div class="mohe-chat-header-user">
-                    <div class="mohe-chat-avatar avatar-university" style="width: 44px; height: 44px;">
-                        <i class="fa-solid fa-user-graduate fs-5"></i>
+                    <div class="mohe-chat-avatar avatar-university">
+                        <i class="fa-regular fa-user"></i>
                     </div>
-                    <div>
+                    <div class="min-w-0">
                         <div class="mohe-chat-header-title d-flex align-items-center gap-2">
-                            <span>{{ optional($activeApp->candidate)->full_name }}</span>
-                            <span class="badge bg-warning text-dark fw-bold fs-8">طلب #{{ $activeApp->application_no }}</span>
+                            <span class="text-truncate">{{ optional($activeApp->candidate)->full_name }}</span>
+                            <span class="px-2 py-0.5 rounded border font-monospace" style="background: #f8fafc; border-color: #e2e8f0; color: #475569; font-size: 0.7rem; font-weight: 500;">#{{ $activeApp->application_no }}</span>
                         </div>
                         <div class="mohe-chat-header-meta">
-                            <span><i class="fa-solid fa-circle-check text-success fs-8"></i> {{ $activeApp->status }}</span>
+                            <span>{{ $activeApp->status }}</span>
                             <span>•</span>
                             <span>{{ optional($activeApp->workUniversity)->name }}</span>
                         </div>
                     </div>
                 </div>
 
-                <!-- Quick Action Buttons -->
                 <div class="mohe-chat-header-actions">
-                    <a href="{{ route('university.applications.show', $activeApp->id) }}" target="_blank" class="btn btn-sm btn-outline-navy fw-bold" title="عرض تفاصيل وإضبارة المعاملة">
-                        <i class="fa-solid fa-folder-open me-1" style="color: var(--heritage-gold);"></i> تفاصيل المعاملة
-                    </a>
-                    <a href="{{ route('university.messages', ['application_id' => $activeApp->id]) }}" class="btn btn-sm btn-outline-secondary" title="تحديث الرسائل">
-                        <i class="fa-solid fa-rotate-right"></i>
+                    <a href="{{ route('university.applications.show', $activeApp->id) }}" target="_blank" class="mohe-icon-btn" title="عرض تفاصيل المعاملة" aria-label="عرض تفاصيل المعاملة">
+                        <i class="fa-regular fa-folder-open"></i>
                     </a>
                 </div>
             </header>
 
-            <!-- 2. Chat Canvas / Wallpaper Area with WhatsApp Bubbles -->
             <div class="mohe-chat-canvas" id="chatScrollArea">
-                <!-- Institutional Conversation Start Notice -->
-                <div class="mohe-chat-date-pill">
-                    <i class="fa-solid fa-lock me-1" style="color: var(--heritage-gold);"></i> سجل المراسلات الرسمي المشفر لمعاملة التعادل رقم ({{ $activeApp->application_no }})
-                </div>
-
                 @php
                     $lastDate = null;
                 @endphp
@@ -153,11 +129,9 @@
                 @forelse($activeConversation as $chat)
                     @php
                         $msgDate = $chat->created_at ? $chat->created_at->format('Y-m-d') : null;
-                        $isAdminSender = ($chat->sender && $chat->sender->role && $chat->sender->role->name === 'admin') 
+                        $isAdminSender = ($chat->sender && $chat->sender->role && $chat->sender->role->name === 'admin')
                                       || (optional($chat->sender)->user_type === 'admin')
                                       || ($chat->sender_id != Auth::id() && optional($chat->sender)->role_id == 1);
-                        
-                        // For university view: university user is outgoing, admin is incoming
                         $isOutgoing = !$isAdminSender;
                     @endphp
 
@@ -166,86 +140,74 @@
                             $lastDate = $msgDate;
                             $todayStr = now()->format('Y-m-d');
                             $yesterdayStr = now()->subDay()->format('Y-m-d');
-                            $dateDisplay = ($msgDate === $todayStr) ? 'اليوم' : (($msgDate === $yesterdayStr) ? 'أمس' : $chat->created_at->format('d/m/Y'));
+                            $dateDisplay = ($msgDate === $todayStr) ? 'اليوم' : (($msgDate === $yesterdayStr) ? 'أمس' : $chat->created_at->format('Y/m/d'));
                         @endphp
-                        <div class="mohe-chat-date-pill">
-                            {{ $dateDisplay }}
-                        </div>
+                        <div class="mohe-chat-date-pill">{{ $dateDisplay }}</div>
                     @endif
 
                     <div class="mohe-chat-row {{ $isOutgoing ? 'outgoing' : 'incoming' }}">
                         <div class="mohe-chat-bubble {{ $isOutgoing ? 'outgoing' : 'incoming' }}">
-                            <!-- Sender Label -->
                             <div class="mohe-chat-bubble-sender">
                                 @if($isOutgoing)
-                                    <i class="fa-solid fa-building-columns fs-8 me-1"></i> الجامعة (أنت)
+                                    <span>الجامعة</span>
                                 @else
-                                    <i class="fa-solid fa-shield-halved fs-8 me-1" style="color: var(--heritage-gold);"></i> مدير التعادل (مجلس التعليم العالي)
+                                    <span>مجلس التعليم العالي</span>
                                 @endif
                             </div>
 
-                            <!-- Message Text Body -->
                             <p class="mohe-chat-bubble-text">{{ $chat->message }}</p>
 
-                            <!-- Footer Meta: Time & WhatsApp Checkmarks -->
                             <div class="mohe-chat-bubble-meta">
-                                <span>{{ $chat->created_at ? $chat->created_at->format('h:i A') : '' }}</span>
+                                <span>{{ $chat->created_at ? $chat->created_at->format('H:i') : '' }}</span>
                                 @if($isOutgoing)
-                                    <i class="fa-solid fa-check-double mohe-chat-tick" title="{{ $chat->is_read ? 'تمت القراءة من قبل الوزارة' : 'تم التسليم' }}"></i>
+                                    <i class="fa-solid fa-check-double mohe-chat-tick" title="{{ $chat->is_read ? 'تمت القراءة' : 'تم الإرسال' }}"></i>
                                 @endif
                             </div>
                         </div>
                     </div>
                 @empty
                     <div class="text-center py-5 my-auto text-muted">
-                        <i class="fa-regular fa-envelope-open fs-2 mb-2 d-block" style="color: var(--heritage-gold); opacity: 0.6;"></i>
-                        <p class="fs-7 mb-0">لا توجد رسائل سابقة لهذه المعاملة. يمكنك كتابة أول استفسار لمدير التعادل بالأسفل.</p>
+                        <i class="fa-regular fa-envelope-open mb-2 d-block" style="font-size: 1.5rem; color: #94a3b8;"></i>
+                        <p class="mb-0" style="font-size: 0.78rem;">لا توجد رسائل سابقة لهذه المعاملة.</p>
                     </div>
                 @endforelse
             </div>
 
-            <!-- 3. WhatsApp-Style Message Input Dock -->
             @if($activeApp->isArchived())
-                <div class="mohe-chat-dock justify-content-center bg-light text-muted py-3 px-4 border-top">
-                    <div class="d-flex align-items-center gap-2 text-secondary fw-bold fs-7">
-                        <i class="fa-solid fa-lock text-warning"></i>
-                        <span>المعاملة مؤرشفة رسمياً ومغلقة (للاطلاع فقط)</span>
+                <div class="mohe-chat-dock justify-content-center bg-light text-muted py-2.5 px-3 border-top">
+                    <div class="d-flex align-items-center gap-2 text-secondary" style="font-size: 0.78rem; font-weight: 500;">
+                        <i class="fa-solid fa-lock" style="font-size: 0.75rem;"></i>
+                        <span>المعاملة مؤرشفة ومغلقة للاطلاع فقط</span>
                     </div>
                 </div>
             @else
                 <div class="mohe-chat-dock">
                     <form action="{{ route('university.applications.reply', $activeApp->id) }}" method="POST" id="chatReplyForm" class="d-flex align-items-center w-100 gap-2 m-0">
                         @csrf
-                        <textarea name="message" 
+                        <textarea name="message"
                                   id="chatInputText"
-                                  class="form-control mohe-chat-textarea" 
-                                  rows="1" 
-                                  placeholder="اكتب رسالتكم أو استفساركم هنا... (Enter للإرسال، Shift+Enter لسطر جديد)" 
+                                  class="form-control mohe-chat-textarea"
+                                  rows="1"
+                                  placeholder="اكتب رسالتك هنا..."
                                   required></textarea>
-                        
-                        <!-- Circular Send Button -->
-                        <button type="submit" class="mohe-chat-send-btn" title="إرسال الرسالة">
+
+                        <button type="submit" class="mohe-chat-send-btn" title="إرسال">
                             <i class="fa-solid fa-paper-plane"></i>
                         </button>
                     </form>
                 </div>
             @endif
         @else
-            <!-- WhatsApp Desktop Empty State -->
             <div class="mohe-chat-empty-state">
                 <div class="mohe-chat-empty-icon">
-                    <i class="fa-solid fa-comments"></i>
+                    <i class="fa-regular fa-comments"></i>
                 </div>
-                <h4 class="fw-bold mb-2" style="color: var(--primary-container);">
-                    مركز المراسلات والمحادثات الأكاديمية
-                </h4>
-                <p class="text-muted fs-7 mb-4" style="max-width: 480px; line-height: 1.6;">
-                    اختر معاملة من القائمة الجانبية لاستعراض سجل المحادثة الكاملة مع مدير التعادل بوزارة التعليم العالي ومتابعة الملاحظات واستكمال النواقص.
+                <h6 class="mb-1.5" style="color: #0f172a; font-size: 0.94rem; font-weight: 500;">
+                    المراسلات والمحادثات
+                </h6>
+                <p class="text-muted mb-0" style="max-width: 400px; font-size: 0.78rem; line-height: 1.65;">
+                    اختر معاملة من القائمة الجانبية لاستعراض سجل المحادثة مع مجلس التعليم العالي.
                 </p>
-                <div class="d-inline-flex align-items-center gap-2 px-3 py-1.5 rounded-pill bg-white border shadow-sm fs-8 text-muted">
-                    <i class="fa-solid fa-shield-halved" style="color: var(--heritage-gold);"></i>
-                    <span>نظام التراسل المؤسسي المعتمد لقرارات ومعاملات تعادل الشهادات</span>
-                </div>
             </div>
         @endif
     </main>
@@ -256,13 +218,11 @@
 @push('scripts')
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        // Auto scroll to latest message
         const chatCanvas = document.getElementById('chatScrollArea');
         if (chatCanvas) {
             chatCanvas.scrollTop = chatCanvas.scrollHeight;
         }
 
-        // Auto-expand textarea & Enter to submit
         const chatInput = document.getElementById('chatInputText');
         const chatForm = document.getElementById('chatReplyForm');
 
@@ -280,23 +240,18 @@
 
             chatInput.addEventListener('input', function() {
                 this.style.height = 'auto';
-                this.style.height = (Math.min(this.scrollHeight, 110)) + 'px';
+                this.style.height = (Math.min(this.scrollHeight, 100)) + 'px';
             });
         }
     });
 
-    // Instant filter for conversations list
     function filterConversations() {
         const query = document.getElementById('threadSearchInput').value.toLowerCase().trim();
         const items = document.querySelectorAll('#conversationsList .mohe-chat-thread-item');
 
         items.forEach(function(item) {
             const term = item.getAttribute('data-search-term') || '';
-            if (term.includes(query)) {
-                item.style.display = 'flex';
-            } else {
-                item.style.display = 'none';
-            }
+            item.style.display = term.includes(query) ? 'flex' : 'none';
         });
     }
 </script>

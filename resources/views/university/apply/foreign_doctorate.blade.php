@@ -61,7 +61,7 @@
     $maGrantDate = $draftMaEd && $draftMaEd->grant_date ? substr($draftMaEd->grant_date, 0, 10) : '';
     $maDecNo = $draftMaEd && $draftMaEd->notes && str_contains($draftMaEd->notes, 'رقم قرار') ? trim(preg_replace('/.*رقم قرار.*?:\s*([^\|]+).*/u', '$1', $draftMaEd->notes)) : ($draftMaEd?->equivalence_decision_no ?? '');
     $maDecDate = $draftMaEd && $draftMaEd->notes && str_contains($draftMaEd->notes, 'تاريخ القرار:') ? trim(preg_replace('/.*تاريخ القرار:\s*([0-9\-]+).*/u', '$1', $draftMaEd->notes)) : ($draftMaEd?->equivalence_decision_date ? date('Y-m-d', strtotime($draftMaEd->equivalence_decision_date)) : '');
-    $hasMaEquivalence = (bool) old('has_ma_equivalence', !empty($maDecNo) || !empty($maDecDate) || ($draftMaEd && $draftMaEd->attachments->where('attachment_type_id', 9)->isNotEmpty()));
+    $hasMaEquivalence = (bool) old('has_ma_equivalence', !empty($maDecNo) || !empty($maDecDate) || ($draftMaEd && $draftMaEd->attachments->where('attachment_type_id', \App\Models\LookupAttachmentType::MASTER_EQUIVALENCE)->isNotEmpty()));
 
     // 4. بيانات الدكتوراه الخارجية + الإعفاء من شرط الإقامة
     $draftPhdEd = optional($draft)->educations ? $draft->educations->where('education_level_id', 3)->first() : null;
@@ -75,46 +75,44 @@
     $phdThesis = $draftPhdEd ? $draftPhdEd->thesis_title : '';
     $phdSupervisor = $draftPhdEd ? ($draftPhdEd->supervisor_name ?: $draftPhdEd->supervisor) : '';
     $phdStudySystem = $draftPhdEd ? $draftPhdEd->study_system : 'أطروحة بحثية';
-    $phdLang = $draftPhdEd ? $draftPhdEd->study_language : 'العربية';
+    $phdLang = $draftPhdEd ? ($draftPhdEd->study_language ?? '') : '';
     $phdRegDate = $draftPhdEd && $draftPhdEd->registration_date ? substr($draftPhdEd->registration_date, 0, 10) : '';
     $phdDefDate = $draftPhdEd && $draftPhdEd->defense_date ? substr($draftPhdEd->defense_date, 0, 10) : '';
     $phdGrantDate = $draftPhdEd && $draftPhdEd->grant_date ? substr($draftPhdEd->grant_date, 0, 10) : '';
     $isResExempt = (bool) old('is_residence_exempt', optional($draft)->is_residence_exempt ?? false);
 
-    // مصفوفة استرجاع المرفقات المحفوظة بالمسودة بدقة تامة (16 بنداً + قرار معادلة الماجستير الشرطي)
+    // مصفوفة استرجاع المرفقات المحفوظة بالمسودة وفق جدول lookup_attachment_types الموحد (1 - 28)
     $existingFilesMap = [];
     if ($draft && $draft->educations) {
+        $typeToKeyMap = [
+            \App\Models\LookupAttachmentType::ID_OR_PASSPORT           => 'file_national_id',
+            \App\Models\LookupAttachmentType::HIGH_SCHOOL_CERT         => 'file_secondary_cert',
+            \App\Models\LookupAttachmentType::HIGH_SCHOOL_EQUIVALENCE  => 'file_hs_decision',
+            \App\Models\LookupAttachmentType::BACHELOR_CERT            => 'file_bachelor_cert',
+            \App\Models\LookupAttachmentType::MASTER_CERT              => 'file_master_cert',
+            \App\Models\LookupAttachmentType::MASTER_EQUIVALENCE       => 'file_ma_decision',
+            \App\Models\LookupAttachmentType::PHD_CERT                 => 'file_phd_cert',
+            \App\Models\LookupAttachmentType::PHD_COUNCIL_DECISIONS    => 'file_phd_council_decisions',
+            \App\Models\LookupAttachmentType::PHD_THESIS_SUMMARY       => 'file_thesis_summary',
+            \App\Models\LookupAttachmentType::PHD_FULL_THESIS          => 'file_phd_full_thesis',
+            \App\Models\LookupAttachmentType::PHD_TRANSCRIPT           => 'file_phd_transcript',
+            \App\Models\LookupAttachmentType::PHD_FEE_RECEIPT          => 'file_fees_receipt',
+            \App\Models\LookupAttachmentType::CANDIDATE_CV             => 'file_cv',
+            \App\Models\LookupAttachmentType::UNIVERSITY_REQUEST       => 'file_uni_request',
+            \App\Models\LookupAttachmentType::PASSPORT_WITH_STAMPS     => 'file_passport',
+            \App\Models\LookupAttachmentType::IMMIGRATION_MOVEMENT     => 'file_immigration_movement',
+            \App\Models\LookupAttachmentType::ICDL_CERT                => 'file_icdl_cert',
+            \App\Models\LookupAttachmentType::ENGLISH_CERT             => 'file_english_cert',
+            \App\Models\LookupAttachmentType::NATIONAL_LIBRARY_RECEIPT => 'file_library_receipt',
+            \App\Models\LookupAttachmentType::OTHER_ATTACHMENTS        => 'file_other_attachments',
+        ];
+
         foreach ($draft->educations as $ed) {
             foreach ($ed->attachments as $att) {
-                $typeId = (int)$att->attachment_type_id;
-                $note = $att->notes ?? '';
-
-                if ($typeId === 1 || (str_contains($note, 'ثانوية') && !str_contains($note, 'معادلة'))) $existingFilesMap['file_secondary_cert'] = $att;
-                if ($typeId === 2 || str_contains($note, 'معادلة الشهادة الثانوية') || str_contains($note, 'معادلة درجة البكالوريا')) $existingFilesMap['file_hs_decision'] = $att;
-                if ($typeId === 3 || (str_contains($note, 'الإجازة') && !str_contains($note, 'معادلة'))) $existingFilesMap['file_bachelor_cert'] = $att;
-                if ($typeId === 6 || (str_contains($note, 'شهادة الماجستير') && !str_contains($note, 'معادلة') && !str_contains($note, 'ملخص'))) $existingFilesMap['file_master_cert'] = $att;
-                if ($typeId === 9 || str_contains($note, 'معادلة شهادة الماجستير') || str_contains($note, 'معادلة الماجستير')) $existingFilesMap['file_ma_decision'] = $att;
-                if ($typeId === 10 || (str_contains($note, 'شهادة الدكتوراه') && !str_contains($note, 'ملخص') && !str_contains($note, 'كاملة'))) $existingFilesMap['file_phd_cert'] = $att;
-                if ($typeId === 11 || str_contains($note, 'مجلس') || str_contains($note, 'تواريخ التسجيل والمناقشة')) $existingFilesMap['file_phd_council_decisions'] = $att;
-                if ($typeId === 14 || str_contains($note, 'السيرة')) $existingFilesMap['file_cv'] = $att;
-                if ($typeId === 17 || str_contains($note, '125,000') || str_contains($note, '125 ألف') || str_contains($note, 'رسم تعادل الدكتوراه')) $existingFilesMap['file_fees_receipt'] = $att;
-                if ($typeId === 22 || str_contains($note, 'المكتبة الوطنية')) $existingFilesMap['file_library_receipt'] = $att;
-                if ($typeId === 5 && (str_contains($note, 'الدكتوراه') || str_contains($note, 'كشف علامات الدكتوراه'))) $existingFilesMap['file_phd_transcript'] = $att;
-                if ($typeId === 19 || str_contains($note, 'ICDL')) $existingFilesMap['file_icdl_cert'] = $att;
-                if ($typeId === 18 || str_contains($note, 'الإنكليزية') || str_contains($note, 'إنكليزية')) $existingFilesMap['file_english_cert'] = $att;
-                if ($typeId === 13) {
-                    if (str_contains($note, 'صفحات الأختام') || str_contains($note, 'جواز السفر مع')) {
-                        $existingFilesMap['file_passport'] = $att;
-                    } else {
-                        $existingFilesMap['file_national_id'] = $att;
-                    }
-                } elseif (str_contains($note, 'هوية') || str_contains($note, 'إثبات الشخصية')) {
-                    $existingFilesMap['file_national_id'] = $att;
-                } elseif (str_contains($note, 'صفحات الأختام')) {
-                    $existingFilesMap['file_passport'] = $att;
+                $typeId = (int) ($att->attachment_type_id ?? 0);
+                if (isset($typeToKeyMap[$typeId])) {
+                    $existingFilesMap[$typeToKeyMap[$typeId]] = $att;
                 }
-                if ($typeId === 24 || str_contains($note, 'حركة الهجرة والجوازات') || str_contains($note, 'الهجرة والجوازات')) $existingFilesMap['file_immigration_movement'] = $att;
-                if ($typeId === 23 || str_contains($note, 'مرفقات ووثائق أخرى') || str_contains($note, 'مرفقات أخرى')) $existingFilesMap['file_other_attachments'] = $att;
             }
         }
     }
@@ -402,19 +400,20 @@
                     </div>
 
                     <div class="col-md-4">
-                        <label class="form-label label-sm fw-bold">اسم الأم ونسبتها <span class="text-danger">*</span></label>
-                        <input type="text" name="mother_name" class="form-control academic-input" placeholder="اسم الوالدة ونسبتها" value="{{ old('mother_name', $draftCandidate->mother_name ?? '') }}" required>
+                        <label class="form-label label-sm fw-bold">اسم الأم <span class="text-danger">*</span></label>
+                        <input type="text" name="mother_name" class="form-control academic-input" placeholder="اسم الأم" value="{{ old('mother_name', $draftCandidate->mother_name ?? '') }}" required>
                     </div>
 
                     <div class="col-md-4">
-                        <label class="form-label label-sm fw-bold">الرقم الوطني / رقم جواز السفر <span class="text-danger">*</span></label>
+                        <label class="form-label label-sm fw-bold">الرقم الوطني أو رقم جواز السفر <span class="text-danger">*</span></label>
                         <input type="text" name="national_id" id="input-nationalId" 
                                class="form-control academic-input" 
-                               placeholder="الرقم الوطني المكون من 11 خانة رقمية" 
+                               placeholder="الرقم الوطني (11 رقماً) أو رقم جواز السفر" 
                                value="{{ old('national_id', $draftNatId) }}" 
-                               maxlength="11" 
-                               pattern="\d{11}" 
-                               oninput="this.value = this.value.replace(/[^0-9]/g, '')" 
+                               maxlength="20" 
+                               minlength="5" 
+                               pattern="[A-Za-z0-9\-]{5,20}" 
+                               oninput="this.value = this.value.replace(/[^A-Za-z0-9\-]/g, ''); this.setCustomValidity('');" 
                                required>
                     </div>
 
@@ -499,7 +498,7 @@
                 <div class="row g-3">
                     <div class="col-md-4">
                         <label class="form-label label-sm fw-bold">بلد الحصول على الثانوية <span class="text-danger">*</span></label>
-                        <select name="hs_country_id" id="hs_country_id" class="form-select academic-input" onchange="toggleHsDecisionFields(this.value)" required>
+                        <select name="hs_country_id" id="hs_country_id" class="form-select academic-input" required>
                             @foreach($countries as $c)
                                 <option value="{{ $c->id }}" {{ old('hs_country_id', $hsCountryId) == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
                             @endforeach
@@ -521,19 +520,6 @@
                     <div class="col-md-4">
                         <label class="form-label label-sm fw-bold">سنة الحصول على الثانوية <span class="text-danger">*</span></label>
                         <input type="number" name="hs_grant_date" id="input-hsYear" class="form-control academic-input" placeholder="مثال: 2002" min="1950" max="{{ $currentYear }}" value="{{ old('hs_grant_date', $hsYear) }}" required>
-                    </div>
-
-                    <div class="col-12" id="hs_decision_box" style="display: {{ $isHsForeign ? 'block' : 'none' }};">
-                        <div class="row g-3 p-3 bg-light rounded border border-warning">
-                            <div class="col-md-6">
-                                <label class="form-label label-sm fw-bold ">رقم قرار معادلة الشهادة الثانوية غير السورية <span class="text-danger" id="hs_dec_req_badge">*</span></label>
-                                <input type="text" name="hs_decision_no" id="hs_decision_no" class="form-control academic-input" placeholder="أدخل رقم قرار المعادلة الصادر عن وزارة التربية" value="{{ old('hs_decision_no', $hsDecNo) }}" {{ $isHsForeign ? 'required' : '' }}>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label label-sm fw-bold ">تاريخ صدور قرار معادلة الشهادة الثانوية <span class="text-danger" id="hs_date_req_badge">*</span></label>
-                                <input type="date" name="hs_decision_date" id="hs_decision_date" class="form-control academic-input" max="{{ $todayDate }}" value="{{ old('hs_decision_date', $hsDecDate) }}" {{ $isHsForeign ? 'required' : '' }}>
-                            </div>
-                        </div>
                     </div>
                 </div>
             </div>
@@ -641,7 +627,7 @@
                                 'isOther' => $isMaOtherSelected,
                                 'publicUnis' => $syrianPublicUnis,
                                 'privateUnis' => $syrianPrivateUnis,
-                                'institutes' => $syrianInstitutes,
+                                'showOther' => false,
                                 'fallbackUni' => optional($draftMaEd)->university,
                             ])
                         </select>
@@ -833,57 +819,7 @@
 
                     <div class="col-md-3">
                         <label class="form-label label-sm fw-bold">14. لغة الدراسة والبحث <span class="text-danger">*</span></label>
-                        <select name="phd_study_language" id="input-phdLang" class="form-select academic-input" required>
-                            <option value="العربية" {{ old('phd_study_language', $phdLang) == 'العربية' ? 'selected' : '' }}>العربية</option>
-                            <option value="الإنكليزية" {{ old('phd_study_language', $phdLang) == 'الإنكليزية' ? 'selected' : '' }}>الإنكليزية</option>
-                            <option value="الفرنسية" {{ old('phd_study_language', $phdLang) == 'الفرنسية' ? 'selected' : '' }}>الفرنسية</option>
-                            <option value="الروسية" {{ old('phd_study_language', $phdLang) == 'الروسية' ? 'selected' : '' }}>الروسية</option>
-                            <option value="الألمانية" {{ old('phd_study_language', $phdLang) == 'الألمانية' ? 'selected' : '' }}>الألمانية</option>
-                            <option value="الإسبانية" {{ old('phd_study_language', $phdLang) == 'الإسبانية' ? 'selected' : '' }}>الإسبانية</option>
-                            <option value="أخرى" {{ old('phd_study_language', $phdLang) == 'أخرى' ? 'selected' : '' }}>أخرى</option>
-                        </select>
-                    </div>
-                </div>
-
-                {{-- بطاقة شرط الإقامة والإعفاء (متزامنة مع الخطوة السادسة) --}}
-                <div class="mohe-exempt-card p-3 p-md-4 mt-4">
-                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-                        <div class="d-flex align-items-start gap-3" style="max-width: 700px;">
-                            <div class="mohe-emblem-box mt-0.5">
-                                <i class="fa-solid fa-scale-balanced"></i>
-                            </div>
-                            <div>
-                                <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
-                                    <h6 class="fw-bold mb-0" style="color: var(--imperial-navy);">
-                                        هل شهادة الدكتوراه مأخوذة في تخصص نظري ومعفاة من شرط الإقامة؟
-                                    </h6>
-                                    <span class="badge rounded-pill px-2.5 py-1 fs-9 fw-semibold" style="background-color: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;">
-                                        تخصص نظري / إشراف مشترك
-                                    </span>
-                                </div>
-                                <p class="text-muted fs-8 mb-2 lh-base">
-                                    يُفعّل هذا الخيار حصراً للتخصصات النظرية المعفاة من الإقامة الفعلية (مثل اللغة العربية أو الفلسفة أو الحقوق أو التخصصات النظرية عن بُعد).
-                                </p>
-                                <div class="d-flex flex-wrap gap-2 fs-9">
-                                    <span class="px-2.5 py-1 rounded" style="background: #f0f9f4; color: #14532d; border: 1px solid #bbf7d0;">
-                                        <i class="fa-solid fa-check me-1"></i> عند التفعيل: حركات الإقامة وجواز السفر وبيان الحركة اختيارية
-                                    </span>
-                                    <span class="px-2.5 py-1 rounded" style="background: #f8fafc; color: #475569; border: 1px solid #dce3ec;">
-                                        <i class="fa-solid fa-building-columns me-1"></i> التخصصات التطبيقية والهندسية والطبية: ملزمة بالإقامة الفعلية
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="mohe-exempt-switch-box d-flex flex-column align-items-start gap-2">
-                            <span class="fs-9 fw-semibold text-uppercase" style="color: #64748b; letter-spacing: 0.3px;">الوضع المعتمد لشرط الإقامة</span>
-                            <div class="form-check form-switch m-0 d-flex align-items-center gap-2">
-                                <input class="form-check-input m-0" type="checkbox" id="input-isResidenceExempt" name="is_residence_exempt" value="1" {{ $isResExempt ? 'checked' : '' }} onchange="syncResidenceExempt(this.checked)" style="width: 2.75em; height: 1.4em; cursor: pointer;">
-                                <label class="form-check-label fw-bold fs-8 mb-0 {{ $isResExempt ? 'text-success' : 'text-dark' }}" for="input-isResidenceExempt" id="lbl-residenceExemptStep5" style="cursor: pointer;">
-                                    {{ $isResExempt ? 'معفى من شرط الإقامة (تخصص نظري)' : 'يتطلب حضوراً وإقامة فعلية' }}
-                                </label>
-                            </div>
-                        </div>
+                        <input type="text" name="phd_study_language" id="input-phdLang" class="form-control academic-input" placeholder="مثال: العربية / الإنكليزية / الفرنسية..." value="{{ old('phd_study_language', $phdLang) }}" required>
                     </div>
                 </div>
             </div>
@@ -922,7 +858,7 @@
                     </div>
                     <div class="mohe-exempt-switch-box py-2 px-3" style="min-width: auto;">
                         <div class="form-check form-switch m-0 d-flex align-items-center gap-2">
-                            <input class="form-check-input m-0" type="checkbox" id="step6-residence-exempt-switch" {{ $isResExempt ? 'checked' : '' }} onchange="syncResidenceExempt(this.checked)" style="cursor: pointer;">
+                            <input class="form-check-input m-0" type="checkbox" id="step6-residence-exempt-switch" name="is_residence_exempt" value="1" {{ $isResExempt ? 'checked' : '' }} onchange="syncResidenceExempt(this.checked)" style="cursor: pointer;">
                             <label class="form-check-label fw-bold fs-8 text-dark mb-0" for="step6-residence-exempt-switch" style="cursor: pointer;">
                                 الدكتوراه معفاة من شرط الإقامة (تخصص نظري)
                             </label>
@@ -1109,251 +1045,279 @@
             ========================================================================= --}}
             <div class="form-section" id="step-7" style="display: none;">
                 <h5 class="fw-bold border-bottom pb-2 mb-4 d-flex align-items-center gap-2" style="color: var(--primary-container); border-bottom-color: var(--outline-variant) !important;">
-                    <i class="fa-solid fa-paperclip fs-5" style="color: var(--heritage-gold);"></i> الخطوة 7: المرفقات والمستندات الثبوتية المطلوبة (PDF فقط - حد أقصى 2 ميغابايت لكل ملف)
+                    <i class="fa-solid fa-paperclip fs-5" style="color: var(--heritage-gold);"></i> الخطوة 7: المرفقات والمستندات الثبوتية المطلوبة (PDF فقط - حتى 5MB لملخص الأطروحة، 10MB للأطروحة الكاملة، و2MB لباقي الوثائق)
                 </h5>
 
                 <div class="row g-3">
-                    <!-- 1. صورة عن الهوية الشخصية أو جواز السفر (ID 13) -->
+                    <!-- 1. صورة عن الهوية الشخصية أو جواز السفر (ID 1) -->
                     <div class="col-md-6">
                         <div class="border rounded p-3 bg-light h-100">
                             <label class="form-label label-sm fw-bold">1. صورة عن الهوية الشخصية أو جواز السفر <span class="text-danger">*</span></label>
                             <input type="file" name="file_national_id" id="input_file_national_id" class="form-control academic-input" accept=".pdf" {{ empty($existingFilesMap['file_national_id']) ? 'required' : '' }}>
                             @if(!empty($existingFilesMap['file_national_id']))
-                                <div class="mt-1 d-flex align-items-center gap-2">
-                                    <span class="badge bg-success-subtle text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> مرفوع سابقاً</span>
-                                    <a href="{{ asset('storage/' . $existingFilesMap['file_national_id']->file_path) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2 fs-7 fw-bold"><i class="fa-solid fa-file-pdf me-1"></i> استعراض الـ PDF الحالي</a>
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFilesMap['file_national_id']->file_path) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
                                 </div>
                             @endif
                         </div>
                     </div>
 
-                    <!-- 2. شهادة البكالوريا (ID 1) -->
+                    <!-- 2. نسخة مصدقة عن الشهادة الثانوية (ID 2) -->
                     <div class="col-md-6">
                         <div class="border rounded p-3 bg-light h-100">
-                            <label class="form-label label-sm fw-bold">2. شهادة البكالوريا <span class="text-danger">*</span></label>
+                            <label class="form-label label-sm fw-bold">2. نسخة مصدقة عن الشهادة الثانوية <span class="text-danger">*</span></label>
                             <input type="file" name="file_secondary_cert" class="form-control academic-input" accept=".pdf" {{ empty($existingFilesMap['file_secondary_cert']) ? 'required' : '' }}>
                             @if(!empty($existingFilesMap['file_secondary_cert']))
-                                <div class="mt-1 d-flex align-items-center gap-2">
-                                    <span class="badge bg-success-subtle text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> مرفوع سابقاً</span>
-                                    <a href="{{ asset('storage/' . $existingFilesMap['file_secondary_cert']->file_path) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2 fs-7 fw-bold"><i class="fa-solid fa-file-pdf me-1"></i> استعراض الـ PDF الحالي</a>
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFilesMap['file_secondary_cert']->file_path) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
                                 </div>
                             @endif
                         </div>
                     </div>
 
-                    <!-- 3. قرار معادلة درجة البكالوريا من وزارة التربية (ID 2 - شرطي إذا البكالوريا غير سورية) -->
-                    <div class="col-md-6" id="hs_decision_att_box" style="display: {{ $isHsForeign ? 'block' : 'none' }};">
-                        <div class="border rounded p-3 bg-light h-100 border-warning">
-                            <label class="form-label label-sm fw-bold">3. قرار معادلة درجة البكالوريا من وزارة التربية <span class="text-danger">*</span></label>
-                            <input type="file" name="file_hs_decision" id="file_hs_decision" class="form-control academic-input" accept=".pdf" {{ ($isHsForeign && empty($existingFilesMap['file_hs_decision'])) ? 'required' : '' }}>
-                            @if(!empty($existingFilesMap['file_hs_decision']))
-                                <div class="mt-1 d-flex align-items-center gap-2">
-                                    <span class="badge bg-success-subtle text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> مرفوع سابقاً</span>
-                                    <a href="{{ asset('storage/' . $existingFilesMap['file_hs_decision']->file_path) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2 fs-7 fw-bold"><i class="fa-solid fa-file-pdf me-1"></i> استعراض الـ PDF الحالي</a>
-                                </div>
-                            @endif
-                        </div>
-                    </div>
-
-                    <!-- 4. الإجازة الجامعية مصدقة أصولاً (ID 3) -->
+                    <!-- 3. مصدقة الإجازة الجامعية الأولى (ID 4) -->
                     <div class="col-md-6">
                         <div class="border rounded p-3 bg-light h-100">
-                            <label class="form-label label-sm fw-bold">4. الإجازة الجامعية مصدقة أصولاً <span class="text-danger">*</span></label>
+                            <label class="form-label label-sm fw-bold">3. مصدقة الإجازة الجامعية الأولى <span class="text-danger">*</span></label>
                             <input type="file" name="file_bachelor_cert" class="form-control academic-input" accept=".pdf" {{ empty($existingFilesMap['file_bachelor_cert']) ? 'required' : '' }}>
                             @if(!empty($existingFilesMap['file_bachelor_cert']))
-                                <div class="mt-1 d-flex align-items-center gap-2">
-                                    <span class="badge bg-success-subtle text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> مرفوع سابقاً</span>
-                                    <a href="{{ asset('storage/' . $existingFilesMap['file_bachelor_cert']->file_path) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2 fs-7 fw-bold"><i class="fa-solid fa-file-pdf me-1"></i> استعراض الـ PDF الحالي</a>
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFilesMap['file_bachelor_cert']->file_path) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
                                 </div>
                             @endif
                         </div>
                     </div>
 
-                    <!-- 5. شهادة الماجستير مصدقة أصولاً (ID 6) -->
+                    <!-- 4. نسخة مصدقة عن شهادة الماجستير (ID 5) -->
                     <div class="col-md-6">
                         <div class="border rounded p-3 bg-light h-100">
-                            <label class="form-label label-sm fw-bold">5. شهادة الماجستير مصدقة أصولاً <span class="text-danger">*</span></label>
+                            <label class="form-label label-sm fw-bold">4. نسخة مصدقة عن شهادة الماجستير <span class="text-danger">*</span></label>
                             <input type="file" name="file_master_cert" class="form-control academic-input" accept=".pdf" {{ empty($existingFilesMap['file_master_cert']) ? 'required' : '' }}>
                             @if(!empty($existingFilesMap['file_master_cert']))
-                                <div class="mt-1 d-flex align-items-center gap-2">
-                                    <span class="badge bg-success-subtle text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> مرفوع سابقاً</span>
-                                    <a href="{{ asset('storage/' . $existingFilesMap['file_master_cert']->file_path) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2 fs-7 fw-bold"><i class="fa-solid fa-file-pdf me-1"></i> استعراض الـ PDF الحالي</a>
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFilesMap['file_master_cert']->file_path) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
                                 </div>
                             @endif
                         </div>
                     </div>
 
-                    <!-- شرطي: قرار معادلة شهادة الماجستير (ID 9 - يظهر عند تفعيل checkbox المعادلة) -->
+                    <!-- شرطي: صورة عن قرار معادلة شهادة الماجستير (ID 6 - يظهر عند تفعيل checkbox المعادلة) -->
                     <div class="col-md-6" id="ma_decision_att_box" style="display: {{ $hasMaEquivalence ? 'block' : 'none' }};">
                         <div class="border rounded p-3 bg-light h-100 border-warning">
-                            <label class="form-label label-sm fw-bold">قرار معادلة شهادة الماجستير <span class="text-danger">*</span></label>
+                            <label class="form-label label-sm fw-bold">صورة عن قرار معادلة شهادة الماجستير <span class="text-danger">*</span></label>
                             <input type="file" name="file_ma_decision" id="file_ma_decision" class="form-control academic-input" accept=".pdf" {{ ($hasMaEquivalence && empty($existingFilesMap['file_ma_decision'])) ? 'required' : '' }}>
                             @if(!empty($existingFilesMap['file_ma_decision']))
-                                <div class="mt-1 d-flex align-items-center gap-2">
-                                    <span class="badge bg-success-subtle text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> مرفوع سابقاً</span>
-                                    <a href="{{ asset('storage/' . $existingFilesMap['file_ma_decision']->file_path) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2 fs-7 fw-bold"><i class="fa-solid fa-file-pdf me-1"></i> استعراض الـ PDF الحالي</a>
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFilesMap['file_ma_decision']->file_path) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
                                 </div>
                             @endif
                         </div>
                     </div>
 
-                    <!-- 6. شهادة الدكتوراه مصدقة ومترجمة أصولاً (ID 10) -->
+                    <!-- 5. صورة عن شهادة الدكتوراه (ID 9) -->
                     <div class="col-md-6">
                         <div class="border rounded p-3 bg-light h-100">
-                            <label class="form-label label-sm fw-bold">6. شهادة الدكتوراه مصدقة ومترجمة أصولاً <span class="text-danger">*</span></label>
+                            <label class="form-label label-sm fw-bold">5. صورة عن شهادة الدكتوراه <span class="text-danger">*</span></label>
                             <input type="file" name="file_phd_cert" class="form-control academic-input" accept=".pdf" {{ empty($existingFilesMap['file_phd_cert']) ? 'required' : '' }}>
                             @if(!empty($existingFilesMap['file_phd_cert']))
-                                <div class="mt-1 d-flex align-items-center gap-2">
-                                    <span class="badge bg-success-subtle text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> مرفوع سابقاً</span>
-                                    <a href="{{ asset('storage/' . $existingFilesMap['file_phd_cert']->file_path) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2 fs-7 fw-bold"><i class="fa-solid fa-file-pdf me-1"></i> استعراض الـ PDF الحالي</a>
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFilesMap['file_phd_cert']->file_path) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
                                 </div>
                             @endif
                         </div>
                     </div>
 
-                    <!-- 7. قرارات التسجيل والمناقشة والمنح لدرجة الدكتوراه (ID 11) -->
+                    <!-- 6. صور عن قرارات مجلس الجامعة في التسجيل والمناقشة والمنح لدرجة الدكتوراه (ID 10) -->
                     <div class="col-md-6">
                         <div class="border rounded p-3 bg-light h-100">
-                            <label class="form-label label-sm fw-bold">7. قرارات التسجيل والمناقشة والمنح لدرجة الدكتوراه <span class="text-danger">*</span></label>
+                            <label class="form-label label-sm fw-bold">6. صور عن قرارات مجلس الجامعة في التسجيل والمناقشة والمنح لدرجة الدكتوراه <span class="text-danger">*</span></label>
                             <input type="file" name="file_phd_council_decisions" class="form-control academic-input" accept=".pdf" {{ empty($existingFilesMap['file_phd_council_decisions']) ? 'required' : '' }}>
                             @if(!empty($existingFilesMap['file_phd_council_decisions']))
-                                <div class="mt-1 d-flex align-items-center gap-2">
-                                    <span class="badge bg-success-subtle text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> مرفوع سابقاً</span>
-                                    <a href="{{ asset('storage/' . $existingFilesMap['file_phd_council_decisions']->file_path) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2 fs-7 fw-bold"><i class="fa-solid fa-file-pdf me-1"></i> استعراض الـ PDF الحالي</a>
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFilesMap['file_phd_council_decisions']->file_path) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
                                 </div>
                             @endif
                         </div>
                     </div>
 
-                    <!-- 8. السيرة الذاتية (ID 14) -->
+                    <!-- 7. ملخص أطروحة الدكتوراه (ID 11 - إلزامي حتى 5MB - معتمد لترشيح لجنة الإنتاج العلمي) -->
                     <div class="col-md-6">
-                        <div class="border rounded p-3 bg-light h-100">
-                            <label class="form-label label-sm fw-bold">8. السيرة الذاتية <span class="text-danger">*</span></label>
-                            <input type="file" name="file_cv" id="input_file_cv" class="form-control academic-input" accept=".pdf" {{ empty($existingFilesMap['file_cv']) ? 'required' : '' }}>
-                            @if(!empty($existingFilesMap['file_cv']))
-                                <div class="mt-1 d-flex align-items-center gap-2">
-                                    <span class="badge bg-success-subtle text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> مرفوع سابقاً</span>
-                                    <a href="{{ asset('storage/' . $existingFilesMap['file_cv']->file_path) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2 fs-7 fw-bold"><i class="fa-solid fa-file-pdf me-1"></i> استعراض الـ PDF الحالي</a>
+                        <div class="border rounded p-3 bg-light h-100" style="border-color: rgba(184, 150, 76, 0.55) !important;">
+                            <label class="form-label label-sm fw-bold">7. ملخص أطروحة الدكتوراه <span class="badge bg-light text-primary border ms-1 fs-9">حتى 5MB</span> <span class="text-danger">*</span></label>
+                            <input type="file" name="file_thesis_summary" id="input_file_thesis_summary" data-max-mb="5" class="form-control academic-input" accept=".pdf" {{ empty($existingFilesMap['file_thesis_summary']) ? 'required' : '' }}>
+                            @if(!empty($existingFilesMap['file_thesis_summary']))
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFilesMap['file_thesis_summary']->file_path) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
                                 </div>
                             @endif
                         </div>
                     </div>
 
-                    <!-- 9. إيصال الدفع 125 ألف (ID 17) -->
+                    <!-- 8. أطروحة الدكتوراه كاملة (ID 12 - إلزامي حتى 10MB) -->
+                    <div class="col-md-6">
+                        <div class="border rounded p-3 bg-light h-100" style="border-color: rgba(184, 150, 76, 0.55) !important;">
+                            <label class="form-label label-sm fw-bold">8. أطروحة الدكتوراه كاملة <span class="badge bg-light text-primary border ms-1 fs-9">حتى 10MB</span> <span class="text-danger">*</span></label>
+                            <input type="file" name="file_phd_full_thesis" id="input_file_phd_full_thesis" data-max-mb="10" class="form-control academic-input" accept=".pdf" {{ empty($existingFilesMap['file_phd_full_thesis']) ? 'required' : '' }}>
+                            @if(!empty($existingFilesMap['file_phd_full_thesis']))
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFilesMap['file_phd_full_thesis']->file_path) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+
+                    <!-- 9. إيصال تسديد رسم تعادل الدكتوراه (20,000 ل.س جديدة) (ID 15) -->
                     <div class="col-md-6">
                         <div class="border rounded p-3 bg-light h-100">
-                            <label class="form-label label-sm fw-bold">9. إيصال الدفع 125 ألف <span class="text-danger">*</span></label>
+                            <label class="form-label label-sm fw-bold">9. إيصال تسديد رسم تعادل الدكتوراه (20,000 ل.س جديدة) <span class="text-danger">*</span></label>
                             <input type="file" name="file_fees_receipt" class="form-control academic-input" accept=".pdf" {{ empty($existingFilesMap['file_fees_receipt']) ? 'required' : '' }}>
                             @if(!empty($existingFilesMap['file_fees_receipt']))
-                                <div class="mt-1 d-flex align-items-center gap-2">
-                                    <span class="badge bg-success-subtle text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> مرفوع سابقاً</span>
-                                    <a href="{{ asset('storage/' . $existingFilesMap['file_fees_receipt']->file_path) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2 fs-7 fw-bold"><i class="fa-solid fa-file-pdf me-1"></i> استعراض الـ PDF الحالي</a>
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFilesMap['file_fees_receipt']->file_path) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
                                 </div>
                             @endif
                         </div>
                     </div>
 
-                    <!-- 10. إيصال المكتبة الوطنية (ID 22 - اختياري) -->
+                    <!-- 10. السيرة الذاتية للمرشح (ID 17) -->
                     <div class="col-md-6">
                         <div class="border rounded p-3 bg-light h-100">
-                            <label class="form-label label-sm fw-bold">10. إيصال المكتبة الوطنية <span class="text-muted fs-8 fw-normal">(اختياري)</span></label>
-                            <input type="file" name="file_library_receipt" class="form-control academic-input" accept=".pdf">
-                            @if(!empty($existingFilesMap['file_library_receipt']))
-                                <div class="mt-1 d-flex align-items-center gap-2">
-                                    <span class="badge bg-success-subtle text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> مرفوع سابقاً</span>
-                                    <a href="{{ asset('storage/' . $existingFilesMap['file_library_receipt']->file_path) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2 fs-7 fw-bold"><i class="fa-solid fa-file-pdf me-1"></i> استعراض الـ PDF الحالي</a>
+                            <label class="form-label label-sm fw-bold">10. السيرة الذاتية للمرشح <span class="text-danger">*</span></label>
+                            <input type="file" name="file_cv" id="input_file_cv" class="form-control academic-input" accept=".pdf" {{ empty($existingFilesMap['file_cv']) ? 'required' : '' }}>
+                            @if(!empty($existingFilesMap['file_cv']))
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFilesMap['file_cv']->file_path) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
                                 </div>
                             @endif
                         </div>
                     </div>
 
-                    <!-- 11. كشف علامات الدكتوراه (ID 5 - اختياري) -->
+                    <!-- 11. طلب الجامعة للتعادل (كتاب طلب التقويم الصادر عن الجامعة) (ID 18) -->
                     <div class="col-md-6">
                         <div class="border rounded p-3 bg-light h-100">
-                            <label class="form-label label-sm fw-bold">11. كشف علامات الدكتوراه <span class="text-muted fs-8 fw-normal">(اختياري)</span></label>
-                            <input type="file" name="file_phd_transcript" class="form-control academic-input" accept=".pdf">
-                            @if(!empty($existingFilesMap['file_phd_transcript']))
-                                <div class="mt-1 d-flex align-items-center gap-2">
-                                    <span class="badge bg-success-subtle text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> مرفوع سابقاً</span>
-                                    <a href="{{ asset('storage/' . $existingFilesMap['file_phd_transcript']->file_path) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2 fs-7 fw-bold"><i class="fa-solid fa-file-pdf me-1"></i> استعراض الـ PDF الحالي</a>
+                            <label class="form-label label-sm fw-bold">11. طلب الجامعة للتعادل (كتاب طلب التقويم الصادر عن الجامعة) <span class="text-danger">*</span></label>
+                            <input type="file" name="file_uni_request" id="input_file_uni_request" class="form-control academic-input" accept=".pdf" {{ empty($existingFilesMap['file_uni_request']) ? 'required' : '' }}>
+                            @if(!empty($existingFilesMap['file_uni_request']))
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFilesMap['file_uni_request']->file_path) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
                                 </div>
                             @endif
                         </div>
                     </div>
 
-                    <!-- 12. شهادة ICDL (ID 19 - اختياري) -->
-                    <div class="col-md-6">
-                        <div class="border rounded p-3 bg-light h-100">
-                            <label class="form-label label-sm fw-bold">12. شهادة ICDL <span class="text-muted fs-8 fw-normal">(اختياري)</span></label>
-                            <input type="file" name="file_icdl_cert" class="form-control academic-input" accept=".pdf">
-                            @if(!empty($existingFilesMap['file_icdl_cert']))
-                                <div class="mt-1 d-flex align-items-center gap-2">
-                                    <span class="badge bg-success-subtle text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> مرفوع سابقاً</span>
-                                    <a href="{{ asset('storage/' . $existingFilesMap['file_icdl_cert']->file_path) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2 fs-7 fw-bold"><i class="fa-solid fa-file-pdf me-1"></i> استعراض الـ PDF الحالي</a>
-                                </div>
-                            @endif
-                        </div>
-                    </div>
-
-                    <!-- 13. شهادة اللغة الإنكليزية (ID 18 - اختياري) -->
-                    <div class="col-md-6">
-                        <div class="border rounded p-3 bg-light h-100">
-                            <label class="form-label label-sm fw-bold">13. شهادة اللغة الإنكليزية <span class="text-muted fs-8 fw-normal">(اختياري)</span></label>
-                            <input type="file" name="file_english_cert" class="form-control academic-input" accept=".pdf">
-                            @if(!empty($existingFilesMap['file_english_cert']))
-                                <div class="mt-1 d-flex align-items-center gap-2">
-                                    <span class="badge bg-success-subtle text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> مرفوع سابقاً</span>
-                                    <a href="{{ asset('storage/' . $existingFilesMap['file_english_cert']->file_path) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2 fs-7 fw-bold"><i class="fa-solid fa-file-pdf me-1"></i> استعراض الـ PDF الحالي</a>
-                                </div>
-                            @endif
-                        </div>
-                    </div>
-
-                    <!-- 14. جواز السفر مع صفحات الأختام (ID 13 - شرطي حسب الإعفاء من الإقامة) -->
+                    <!-- 12. جواز السفر مع صفحات الأختام (ID 20 - شرطي حسب الإعفاء من الإقامة) -->
                     <div class="col-md-6">
                         <div class="border rounded p-3 bg-light h-100 {{ $isResExempt ? '' : 'border-info' }}" id="card_passport_att">
                             <label class="form-label label-sm fw-bold">
-                                14. جواز السفر مع صفحات الأختام
+                                12. جواز السفر مع صفحات الأختام
                                 <span class="badge bg-secondary-subtle text-muted ms-1 fs-9 res-att-opt-badge" style="display: {{ $isResExempt ? 'inline' : 'none' }};">(اختياري - معفى من الإقامة)</span>
                                 <span class="text-danger res-req-star" style="display: {{ $isResExempt ? 'none' : 'inline' }};">*</span>
                             </label>
                             <input type="file" name="file_passport" id="input_file_passport" class="form-control academic-input" accept=".pdf" {{ (!$isResExempt && empty($existingFilesMap['file_passport'])) ? 'required' : '' }}>
                             @if(!empty($existingFilesMap['file_passport']))
-                                <div class="mt-1 d-flex align-items-center gap-2">
-                                    <span class="badge bg-success-subtle text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> مرفوع سابقاً</span>
-                                    <a href="{{ asset('storage/' . $existingFilesMap['file_passport']->file_path) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2 fs-7 fw-bold"><i class="fa-solid fa-file-pdf me-1"></i> استعراض الـ PDF الحالي</a>
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFilesMap['file_passport']->file_path) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
                                 </div>
                             @endif
                         </div>
                     </div>
 
-                    <!-- 15. حركة الهجرة والجوازات (ID 24 - شرطي حسب الإعفاء من الإقامة) -->
+                    <!-- 13. بيان حركة من الهجرة والجوازات (ID 21 - شرطي حسب الإعفاء من الإقامة) -->
                     <div class="col-md-6">
                         <div class="border rounded p-3 bg-light h-100 {{ $isResExempt ? '' : 'border-info' }}" id="card_immigration_att">
                             <label class="form-label label-sm fw-bold">
-                                15. حركة الهجرة والجوازات
+                                13. بيان حركة من الهجرة والجوازات
                                 <span class="badge bg-secondary-subtle text-muted ms-1 fs-9 res-att-opt-badge" style="display: {{ $isResExempt ? 'inline' : 'none' }};">(اختياري - معفى من الإقامة)</span>
                                 <span class="text-danger res-req-star" style="display: {{ $isResExempt ? 'none' : 'inline' }};">*</span>
                             </label>
                             <input type="file" name="file_immigration_movement" id="input_file_immigration" class="form-control academic-input" accept=".pdf" {{ (!$isResExempt && empty($existingFilesMap['file_immigration_movement'])) ? 'required' : '' }}>
                             @if(!empty($existingFilesMap['file_immigration_movement']))
-                                <div class="mt-1 d-flex align-items-center gap-2">
-                                    <span class="badge bg-success-subtle text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> مرفوع سابقاً</span>
-                                    <a href="{{ asset('storage/' . $existingFilesMap['file_immigration_movement']->file_path) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2 fs-7 fw-bold"><i class="fa-solid fa-file-pdf me-1"></i> استعراض الـ PDF الحالي</a>
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFilesMap['file_immigration_movement']->file_path) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
                                 </div>
                             @endif
                         </div>
                     </div>
 
-                    <!-- 16. مرفقات أخرى (ID 23 - اختياري) -->
+                    <!-- 14. شهادة ICDL (ID 22 - اختياري) -->
                     <div class="col-md-6">
                         <div class="border rounded p-3 bg-light h-100">
-                            <label class="form-label label-sm fw-bold">16. مرفقات أخرى <span class="text-muted fs-8 fw-normal">(اختياري)</span></label>
+                            <label class="form-label label-sm fw-bold">14. شهادة ICDL <span class="text-muted fs-8 fw-normal">(اختياري - مطلوبة في حال كانت الدراسة خارجة عن علوم الحاسب)</span></label>
+                            <input type="file" name="file_icdl_cert" class="form-control academic-input" accept=".pdf">
+                            @if(!empty($existingFilesMap['file_icdl_cert']))
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFilesMap['file_icdl_cert']->file_path) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+
+                    <!-- 15. شهادة اللغة الإنكليزية (ID 23 - اختياري) -->
+                    <div class="col-md-6">
+                        <div class="border rounded p-3 bg-light h-100">
+                            <label class="form-label label-sm fw-bold">15. شهادة اللغة الإنكليزية <span class="text-muted fs-8 fw-normal">(اختياري - مطلوبة في حال كانت الدراسة غير الأدب الإنكليزي)</span></label>
+                            <input type="file" name="file_english_cert" class="form-control academic-input" accept=".pdf">
+                            @if(!empty($existingFilesMap['file_english_cert']))
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFilesMap['file_english_cert']->file_path) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+
+                    <!-- 16. إيصال المكتبة الوطنية لاستلام الرسالة (ID 24 - اختياري) -->
+                    <div class="col-md-6">
+                        <div class="border rounded p-3 bg-light h-100">
+                            <label class="form-label label-sm fw-bold">16. إيصال المكتبة الوطنية لاستلام الرسالة <span class="text-muted fs-8 fw-normal">(اختياري)</span></label>
+                            <input type="file" name="file_library_receipt" class="form-control academic-input" accept=".pdf">
+                            @if(!empty($existingFilesMap['file_library_receipt']))
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFilesMap['file_library_receipt']->file_path) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+
+                    <!-- 17. كشف علامات الدكتوراه (ID 13 - اختياري - حتى 2MB) -->
+                    <div class="col-md-6">
+                        <div class="border rounded p-3 bg-light h-100">
+                            <label class="form-label label-sm fw-bold">17. كشف علامات الدكتوراه <span class="text-muted fs-8 fw-normal">(اختياري - حتى 2MB)</span></label>
+                            <input type="file" name="file_phd_transcript" data-max-mb="2" class="form-control academic-input" accept=".pdf">
+                            @if(!empty($existingFilesMap['file_phd_transcript']))
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFilesMap['file_phd_transcript']->file_path) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+
+                    <!-- 18. مرفقات أخرى (ID 28 - اختياري) -->
+                    <div class="col-md-6">
+                        <div class="border rounded p-3 bg-light h-100">
+                            <label class="form-label label-sm fw-bold">18. مرفقات أخرى <span class="text-muted fs-8 fw-normal">(اختياري)</span></label>
                             <input type="file" name="file_other_attachments" class="form-control academic-input" accept=".pdf">
                             @if(!empty($existingFilesMap['file_other_attachments']))
-                                <div class="mt-1 d-flex align-items-center gap-2">
-                                    <span class="badge bg-success-subtle text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> مرفوع سابقاً</span>
-                                    <a href="{{ asset('storage/' . $existingFilesMap['file_other_attachments']->file_path) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2 fs-7 fw-bold"><i class="fa-solid fa-file-pdf me-1"></i> استعراض الـ PDF الحالي</a>
+                                <div class="mohe-att-status-bar">
+                                    <span class="badge bg-success-subtle mohe-att-ok-icon" title="مرفوع سابقاً" aria-label="مرفوع سابقاً"><i class="fa-solid fa-circle-check"></i></span>
+                                    <a href="{{ asset('storage/' . $existingFilesMap['file_other_attachments']->file_path) }}" target="_blank" class="mohe-att-pdf-btn" title="استعراض الـ PDF الحالي" aria-label="استعراض الـ PDF الحالي"><i class="fa-regular fa-file-pdf"></i></a>
                                 </div>
                             @endif
                         </div>
@@ -1382,12 +1346,12 @@
                         <div class="col-12 border-bottom pb-3" style="border-bottom-color: var(--outline-variant) !important;">
                             <div class="d-flex justify-content-between align-items-center mb-3">
                                 <h6 class="fw-bold mb-0" style="color: var(--primary-container);"><i class="fa-solid fa-user me-1" style="color: var(--heritage-gold);"></i> 1. البيانات الشخصية للمرشح:</h6>
-                                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2.5 fs-8 fw-bold" onclick="goToStep(1)"><i class="fa-solid fa-pen-to-square me-1"></i> تعديل</button>
+                                <button type="button" class="mohe-icon-btn" onclick="goToStep(1)" title="تعديل" aria-label="تعديل"><i class="fa-solid fa-pen" style="font-size: 0.74rem;"></i></button>
                             </div>
                             <div class="row g-2">
                                 <div class="col-md-6"><strong>الاسم والكنية:</strong> <span id="preview-fullName">---</span></div>
                                 <div class="col-md-6"><strong>اسم الأب:</strong> <span id="preview-fatherName">---</span></div>
-                                <div class="col-md-6"><strong>اسم ونسبة الأم:</strong> <span id="preview-motherName">---</span></div>
+                                <div class="col-md-6"><strong>اسم الأم:</strong> <span id="preview-motherName">---</span></div>
                                 <div class="col-md-6"><strong>الرقم الوطني/جواز السفر:</strong> <span id="preview-nationalId">---</span></div>
                                 <div class="col-md-6"><strong>تاريخ الميلاد:</strong> <span id="preview-dob">---</span></div>
                                 <div class="col-md-6"><strong>الجنسية:</strong> <span id="preview-nationality">---</span></div>
@@ -1402,7 +1366,7 @@
                         <div class="col-12 border-bottom pb-3" style="border-bottom-color: var(--outline-variant) !important;">
                             <div class="d-flex justify-content-between align-items-center mb-3">
                                 <h6 class="fw-bold mb-0" style="color: var(--primary-container);"><i class="fa-solid fa-file-signature me-1" style="color: var(--heritage-gold);"></i> 2. بيانات كتاب ترشيح الجامعة الخاصة:</h6>
-                                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2.5 fs-8 fw-bold" onclick="goToStep(1)"><i class="fa-solid fa-pen-to-square me-1"></i> تعديل</button>
+                                <button type="button" class="mohe-icon-btn" onclick="goToStep(1)" title="تعديل" aria-label="تعديل"><i class="fa-solid fa-pen" style="font-size: 0.74rem;"></i></button>
                             </div>
                             <div class="row g-2">
                                 <div class="col-md-6"><strong>رقم كتاب الجامعة:</strong> <span id="preview-reqNo">---</span></div>
@@ -1416,13 +1380,12 @@
                         <div class="col-12 border-bottom pb-3" style="border-bottom-color: var(--outline-variant) !important;">
                             <div class="d-flex justify-content-between align-items-center mb-3">
                                 <h6 class="fw-bold mb-0" style="color: var(--primary-container);"><i class="fa-solid fa-school me-1" style="color: var(--heritage-gold);"></i> 3. بيانات الشهادة الثانوية العامة:</h6>
-                                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2.5 fs-8 fw-bold" onclick="goToStep(2)"><i class="fa-solid fa-pen-to-square me-1"></i> تعديل</button>
+                                <button type="button" class="mohe-icon-btn" onclick="goToStep(2)" title="تعديل" aria-label="تعديل"><i class="fa-solid fa-pen" style="font-size: 0.74rem;"></i></button>
                             </div>
                             <div class="row g-2">
-                                <div class="col-md-6"><strong>الدولة المانحة:</strong> <span id="preview-hsCountry">---</span></div>
-                                <div class="col-md-6"><strong>نوع الشهادة:</strong> <span id="preview-hsType">---</span></div>
-                                <div class="col-md-6"><strong>سنة الحصول عليها:</strong> <span id="preview-hsDate">---</span></div>
-                                <div class="col-md-6" id="preview-hsDecisionContainer"><strong>قرار المعادلة السوري:</strong> <span id="preview-hsDecisionNo">---</span></div>
+                                <div class="col-md-4"><strong>الدولة المانحة:</strong> <span id="preview-hsCountry">---</span></div>
+                                <div class="col-md-4"><strong>نوع الشهادة:</strong> <span id="preview-hsType">---</span></div>
+                                <div class="col-md-4"><strong>سنة الحصول عليها:</strong> <span id="preview-hsDate">---</span></div>
                             </div>
                         </div>
 
@@ -1430,7 +1393,7 @@
                         <div class="col-12 border-bottom pb-3" style="border-bottom-color: var(--outline-variant) !important;">
                             <div class="d-flex justify-content-between align-items-center mb-3">
                                 <h6 class="fw-bold mb-0" style="color: var(--primary-container);"><i class="fa-solid fa-graduation-cap me-1" style="color: var(--heritage-gold);"></i> 4. بيانات الإجازة الجامعية الأولى (البكالوريوس):</h6>
-                                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2.5 fs-8 fw-bold" onclick="goToStep(3)"><i class="fa-solid fa-pen-to-square me-1"></i> تعديل</button>
+                                <button type="button" class="mohe-icon-btn" onclick="goToStep(3)" title="تعديل" aria-label="تعديل"><i class="fa-solid fa-pen" style="font-size: 0.74rem;"></i></button>
                             </div>
                             <div class="row g-2">
                                 <div class="col-md-6"><strong>الدولة المانحة:</strong> <span id="preview-baCountry">---</span></div>
@@ -1447,7 +1410,7 @@
                         <div class="col-12 border-bottom pb-3" style="border-bottom-color: var(--outline-variant) !important;">
                             <div class="d-flex justify-content-between align-items-center mb-3">
                                 <h6 class="fw-bold mb-0" style="color: var(--primary-container);"><i class="fa-solid fa-building-columns me-1" style="color: var(--heritage-gold);"></i> 5. بيانات درجة الماجستير السابقة:</h6>
-                                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2.5 fs-8 fw-bold" onclick="goToStep(4)"><i class="fa-solid fa-pen-to-square me-1"></i> تعديل</button>
+                                <button type="button" class="mohe-icon-btn" onclick="goToStep(4)" title="تعديل" aria-label="تعديل"><i class="fa-solid fa-pen" style="font-size: 0.74rem;"></i></button>
                             </div>
                             <div class="row g-2">
                                 <div class="col-md-6"><strong>الدولة المانحة:</strong> <span id="preview-maCountry">---</span></div>
@@ -1466,7 +1429,7 @@
                         <div class="col-12 border-bottom pb-3" style="border-bottom-color: var(--outline-variant) !important;">
                             <div class="d-flex justify-content-between align-items-center mb-3">
                                 <h6 class="fw-bold mb-0" style="color: var(--primary-container);"><i class="fa-solid fa-award me-1" style="color: var(--heritage-gold);"></i> 6. درجة الدكتوراه الخارجية المراد معادلتها:</h6>
-                                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2.5 fs-8 fw-bold" onclick="goToStep(5)"><i class="fa-solid fa-pen-to-square me-1"></i> تعديل</button>
+                                <button type="button" class="mohe-icon-btn" onclick="goToStep(5)" title="تعديل" aria-label="تعديل"><i class="fa-solid fa-pen" style="font-size: 0.74rem;"></i></button>
                             </div>
                             <div class="row g-2">
                                 <div class="col-md-6"><strong>بلد الحصول عليها:</strong> <span id="preview-phdCountry">---</span></div>
@@ -1489,7 +1452,7 @@
                         <div class="col-12 border-bottom pb-3" style="border-bottom-color: var(--outline-variant) !important;">
                             <div class="d-flex justify-content-between align-items-center mb-3">
                                 <h6 class="fw-bold mb-0" style="color: var(--primary-container);"><i class="fa-solid fa-passport me-1" style="color: var(--heritage-gold);"></i> 7. ملخص مدة الإقامة ببلد دراسة الدكتوراه:</h6>
-                                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2.5 fs-8 fw-bold" onclick="goToStep(6)"><i class="fa-solid fa-pen-to-square me-1"></i> تعديل حركات الإقامة</button>
+                                <button type="button" class="mohe-icon-btn" onclick="goToStep(6)" title="تعديل حركات الإقامة" aria-label="تعديل حركات الإقامة"><i class="fa-solid fa-pen" style="font-size: 0.74rem;"></i></button>
                             </div>
                             <div class="row g-2 align-items-center">
                                 <div class="col-md-6">
@@ -1505,33 +1468,33 @@
                         <div class="col-12">
                             <div class="d-flex justify-content-between align-items-center mb-2">
                                 <h6 class="fw-bold mb-0" style="color: var(--primary-container);"><i class="fa-solid fa-folder-open me-1" style="color: var(--heritage-gold);"></i> 8. الوثائق والمستندات المرفقة:</h6>
-                                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2.5 fs-8 fw-bold" onclick="goToStep(7)"><i class="fa-solid fa-pen-to-square me-1"></i> تعديل المرفقات</button>
+                                <button type="button" class="mohe-icon-btn" onclick="goToStep(7)" title="تعديل المرفقات" aria-label="تعديل المرفقات"><i class="fa-solid fa-pen" style="font-size: 0.74rem;"></i></button>
                             </div>
-                            <p class="text-muted fs-8 mb-0"><i class="fa-solid fa-circle-check text-success me-1"></i> تم إرفاق كافة الوثائق الرسمية المعتمدة، الهوية الشخصية/جواز السفر، الشهادات الدراسية المصدقة، قرارات التسجيل والمناقشة والمنح للدكتوراه، السيرة الذاتية، وإيصال الدفع (125,000 ل.س) بصيغة PDF.</p>
+                            <p class="text-muted fs-8 mb-0"><i class="fa-solid fa-circle-check text-success me-1"></i> تم إرفاق كافة الوثائق الرسمية المعتمدة: صورة الهوية/جواز السفر، الشهادات الدراسية المصدقة، قرارات مجلس الجامعة في التسجيل والمناقشة والمنح لدرجة الدكتوراه، ملخص أطروحة الدكتوراه (حتى 5MB)، أطروحة الدكتوراه كاملة (حتى 10MB)، إيصال الدفع (20,000 ل.س جديدة)، السيرة الذاتية، وطلب الجامعة للتعادل بصيغة PDF.</p>
                         </div>
                     </div>
                 </div>
 
                 <!-- إقرار المصادقة القانونية بصحة البيانات -->
-                <div class="form-check form-switch mt-4 p-3 border rounded d-flex align-items-center gap-3" style="background-color: var(--surface-container-low); border-color: var(--outline-variant) !important;">
-                    <input class="form-check-input ms-0 me-3" type="checkbox" id="chkConfirm" required style="width: 2.2em; height: 1.2em; cursor: pointer;">
-                    <label class="form-check-label fw-bold text-dark mb-0 label-md" for="chkConfirm" style="cursor: pointer;">
-                        نصادق نحن في إدارة الجامعة على صحة كافة البيانات والوثائق المرفقة أعلاه، وأن جميع البيانات والمرفقات والأطروحة المودعة صحيحة ومطابقة للوثائق الرسمية المعتمدة وأختام جواز السفر، ونتحمل كامل المسؤولية القانونية حيال ذلك.
+                <div class="mohe-declaration-box">
+                    <label class="mohe-declaration-label" for="chkConfirm">
+                        <input class="form-check-input mohe-declaration-checkbox" type="checkbox" id="chkConfirm" required>
+                        <span>نصادق نحن في إدارة الجامعة على صحة كافة البيانات والوثائق المرفقة أعلاه، وأن جميع البيانات والمرفقات والأطروحة المودعة صحيحة ومطابقة للوثائق الرسمية المعتمدة وأختام جواز السفر، ونتحمل كامل المسؤولية القانونية حيال ذلك.</span>
                     </label>
                 </div>
             </div>
 
             <!-- ================= BUTTONS NAVIGATION ================= -->
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-5 pt-3 border-top" style="border-top-color: var(--outline-variant) !important;">
-                <div class="d-flex align-items-center gap-2">
-                    <button type="button" class="btn btn-outline-navy px-4 py-2" id="btn-prev" onclick="changeStep(-1)" style="display: none;">
-                        <i class="fa-solid fa-arrow-right me-1"></i> السابق
+            <div class="mohe-wiz-nav-bar">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <button type="button" class="btn mohe-wiz-btn mohe-wiz-btn-secondary" id="btn-prev" onclick="changeStep(-1)" style="display: none;">
+                        <i class="fa-solid fa-arrow-right"></i> السابق
                     </button>
                     <div id="spacer-prev"></div>
 
                     @if($canSaveDraft)
-                    <button type="button" class="btn btn-outline-warning px-3 py-2 fw-bold" id="btn-draft" onclick="triggerSaveDraft()" formnovalidate title="حفظ البيانات المعبأة كمسودة للعودة إليها لاحقاً برقم الطلب">
-                        <i class="fa-solid fa-floppy-disk me-1"></i> حفظ كمسودة ومتابعة لاحقاً
+                    <button type="button" class="btn mohe-wiz-btn mohe-wiz-btn-ghost" id="btn-draft" onclick="triggerSaveDraft()" formnovalidate title="حفظ البيانات المعبأة كمسودة للعودة إليها لاحقاً">
+                        <i class="fa-regular fa-floppy-disk"></i> حفظ كمسودة
                     </button>
                     @endif
                     @if(!empty($isAdminEdit))
@@ -1539,27 +1502,28 @@
                     @endif
                 </div>
 
-                <div class="d-flex align-items-center gap-2">
-                    <button type="button" class="btn btn-outline-primary px-3 py-2 fw-bold" id="btn-quick-review" onclick="quickReturnToReview()" style="display: none;" title="العودة مباشرة لخطوة المراجعة والتدقيق النهائي">
-                        <i class="fa-solid fa-clipboard-check me-1"></i> العودة للمراجعة والإرسال
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <button type="button" class="btn mohe-wiz-btn mohe-wiz-btn-ghost" id="btn-quick-review" onclick="quickReturnToReview()" style="display: none;" title="العودة مباشرة لخطوة المراجعة والإرسال">
+                        <i class="fa-solid fa-clipboard-check"></i> العودة للمراجعة
                     </button>
 
-                    <button type="button" class="btn btn-primary px-4 py-2" id="btn-next" onclick="changeStep(1)">
-                        التالي <i class="fa-solid fa-arrow-left ms-1"></i>
+                    <button type="button" class="btn mohe-wiz-btn mohe-wiz-btn-primary" id="btn-next" onclick="changeStep(1)">
+                        التالي <i class="fa-solid fa-arrow-left"></i>
                     </button>
 
-                    <button type="submit" formnovalidate name="action" value="submit_final" class="btn btn-gold-cta px-5 py-2" id="btn-submit" style="display: none;">
+                    <button type="submit" formnovalidate name="action" value="submit_final" class="btn mohe-wiz-btn mohe-wiz-btn-submit" id="btn-submit" style="display: none;">
                         @if(!empty($isAdminEdit))
-                            حفظ كافة التعديلات (دون تغيير الحالة) <i class="fa-solid fa-check-double ms-1"></i>
+                            حفظ التعديلات <i class="fa-solid fa-check"></i>
                         @elseif($isAwaitingDocs)
-                            إعادة إرسال الطلب بعد استكمال الوثائق <i class="fa-solid fa-paper-plane ms-1"></i>
+                            إعادة إرسال الطلب <i class="fa-solid fa-paper-plane"></i>
                         @else
-                            إنهاء وإرسال الطلب للوزارة <i class="fa-solid fa-paper-plane ms-1"></i>
+                            إرسال الطلب <i class="fa-solid fa-paper-plane"></i>
                         @endif
                     </button>
                 </div>
             </div>
 
+            @include('university.apply.partials._dynamic_tx_config', ['txTrackKey' => 'foreign_doctorate'])
         </form>
     </div>
 </div>
@@ -1590,22 +1554,14 @@
     }
 
     function isResidenceExemptChecked() {
-        const chk = document.getElementById('input-isResidenceExempt');
+        const chk = document.getElementById('step6-residence-exempt-switch');
         return !!(chk && chk.checked);
     }
 
     function syncResidenceExempt(isExempt) {
         const exempt = !!isExempt;
-        const step5Chk = document.getElementById('input-isResidenceExempt');
         const step6Chk = document.getElementById('step6-residence-exempt-switch');
-        if (step5Chk) step5Chk.checked = exempt;
         if (step6Chk) step6Chk.checked = exempt;
-
-        const lbl5 = document.getElementById('lbl-residenceExemptStep5');
-        if (lbl5) {
-            lbl5.textContent = exempt ? 'معفى من شرط الإقامة (تخصص نظري)' : 'يتطلب حضوراً وإقامة فعلية';
-            lbl5.className = 'form-check-label fw-bold fs-8 mb-0 ' + (exempt ? 'text-success' : 'text-dark');
-        }
 
         const exemptBanner = document.getElementById('residency-exempt-banner');
         const reqBanner = document.getElementById('residency-required-banner');
@@ -1782,6 +1738,24 @@
                 }
             }
             return false;
+        }
+
+        // التحقق من الرقم الوطني أو رقم جواز السفر في الخطوة الأولى
+        if (step === 1) {
+            const natInput = document.getElementById('input-nationalId');
+            if (natInput) {
+                const natVal = natInput.value.trim();
+                if (!/^[A-Za-z0-9\-]{5,20}$/.test(natVal)) {
+                    natInput.classList.add('is-invalid');
+                    natInput.setCustomValidity('يرجى إدخال الرقم الوطني (11 رقماً) أو رقم جواز السفر (أحرف إنكليزية وأرقام دون مسافات، من 5 إلى 20 خانة).');
+                    natInput.reportValidity();
+                    natInput.focus();
+                    return false;
+                } else {
+                    natInput.classList.remove('is-invalid');
+                    natInput.setCustomValidity('');
+                }
+            }
         }
 
         // التحقق من حركات الإقامة في الخطوة السادسة عند عدم الإعفاء
@@ -2205,22 +2179,11 @@
         document.getElementById('preview-workFaculty').textContent = form.work_faculty.value || '---';
         document.getElementById('preview-workDept').textContent = form.work_department.value || '---';
 
-        // 3. الشهادة الثانوية
+        // 3. الشهادة الثانوية (دون اشتراط قرار معادلة للدكتوراه)
         const hsCountrySelect = form.hs_country_id;
         document.getElementById('preview-hsCountry').textContent = hsCountrySelect.options[hsCountrySelect.selectedIndex]?.text || '---';
         document.getElementById('preview-hsType').textContent = form.hs_type.value || '---';
         document.getElementById('preview-hsDate').textContent = form.hs_grant_date.value || '---';
-
-        const isHsForeign = hsCountrySelect.value != syriaCountryId;
-        const hsDecBox = document.getElementById('preview-hsDecisionContainer');
-        if (hsDecBox) {
-            if (isHsForeign && form.hs_decision_no && form.hs_decision_no.value.trim()) {
-                hsDecBox.style.display = 'block';
-                document.getElementById('preview-hsDecisionNo').textContent = form.hs_decision_no.value + (form.hs_decision_date && form.hs_decision_date.value ? ' (تاريخ: ' + formatDateDisplay(form.hs_decision_date.value) + ')' : '');
-            } else {
-                hsDecBox.style.display = 'none';
-            }
-        }
 
         // 4. الإجازة الجامعية الأولى (بدون قرار معادلة)
         const baCountrySelect = form.ba_country_id;
@@ -2431,69 +2394,5 @@
         }
     });
 </script>
-
-<style>
-.wizard-steps-container {
-    padding: 10px 0;
-}
-.wizard-steps {
-    display: flex;
-    justify-content: space-between;
-    position: relative;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-.wizard-step {
-    flex: 1;
-    min-width: 95px;
-    text-align: center;
-    position: relative;
-    cursor: pointer;
-}
-.wizard-icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    background: #f1f5f9;
-    color: #64748b;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: 0 auto 6px;
-    font-size: 0.95rem;
-    border: 2px solid #cbd5e1;
-    transition: all 0.3s ease;
-}
-.wizard-step.active .wizard-icon {
-    background: var(--heritage-gold);
-    color: #ffffff;
-    border-color: var(--heritage-gold);
-    box-shadow: 0 0 10px rgba(197, 160, 89, 0.4);
-}
-.wizard-step.completed .wizard-icon {
-    background: #059669;
-    color: #ffffff;
-    border-color: #059669;
-}
-.wizard-label {
-    font-size: 0.72rem;
-    font-weight: 700;
-    color: #64748b;
-}
-.wizard-step.active .wizard-label {
-    color: var(--primary-container);
-}
-.wizard-step.completed .wizard-label {
-    color: #059669;
-}
-.academic-input {
-    border-color: #cbd5e1;
-    font-size: 0.9rem;
-}
-.academic-input:focus {
-    border-color: var(--heritage-gold);
-    box-shadow: 0 0 0 3px rgba(197, 160, 89, 0.15);
-}
-</style>
 
 @endsection

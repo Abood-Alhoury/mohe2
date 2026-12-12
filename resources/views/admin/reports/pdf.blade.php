@@ -6,14 +6,12 @@
     <meta name="description" content="تقرير الإحصائيات الشاملة لطلبات التعادل - وزارة التعليم العالي والبحث العلمي">
     <title>تقرير الإحصائيات الشاملة لطلبات التعادل - وزارة التعليم العالي</title>
     
-    <!-- Google Fonts: IBM Plex Sans Arabic -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Local Fonts -->
+    <link rel="stylesheet" href="{{ asset('vendor/fonts/fonts.css') }}">
 
-    <!-- Bootstrap 5 RTL CSS -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Bootstrap 5 RTL CSS & FontAwesome (Local) -->
+    <link rel="stylesheet" href="{{ asset('vendor/bootstrap/css/bootstrap.rtl.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('vendor/fontawesome/css/all.min.css') }}">
     
     <!-- Custom MoHE Theme CSS -->
     <link rel="stylesheet" href="{{ asset('assets/css/mohe.css') }}?v={{ filemtime(public_path('assets/css/mohe.css')) }}">
@@ -115,7 +113,7 @@
             </div>
             <div>
                 <div class="logo-emblem-ring" style="border: none; background: transparent; box-shadow: none;">
-                    <img src="{{ asset('assets/report_logo.png') }}" alt="Logo" style="width: 75px; height: 75px; object-fit: contain;">
+                    <img src="{{ asset('assets/report_logo.png') }}?v=20261210" alt="Logo" style="width: 82px; height: auto; object-fit: contain;">
                 </div>
             </div>
             <div class="text-end">

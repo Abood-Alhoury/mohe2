@@ -429,13 +429,18 @@
         $isDocApp = str_contains($application->request_type ?? '', 'دكتور') || ($phdEd !== null);
         $firstLetter = mb_substr($candidate->full_name ?? 'م', 0, 1, 'UTF-8');
         
-        // Collect all attachments across educations
+        // Collect all attachments across educations (canonical unified order)
         $allAtts = collect();
         foreach($application->educations as $edItem) {
             foreach($edItem->attachments as $aItem) {
-                $allAtts->push($aItem);
+                if (!$allAtts->contains('id', $aItem->id)) {
+                    $allAtts->push($aItem);
+                }
             }
         }
+        $allAtts = $allAtts
+            ->sortBy(fn($a) => sprintf('%04d-%010d', (int) ($a->attachment_type_id ?? 999), (int) $a->id))
+            ->values();
     @endphp
 
     <!-- STICKY DOSSIER HEADER -->
@@ -551,8 +556,8 @@
                             <input type="text" name="full_name" class="field-control fw-bold" value="{{ $candidate->full_name }}" required>
                         </div>
                         <div class="field-group">
-                            <label class="field-label">الرقم الوطني (11 خانة) :</label>
-                            <input type="text" name="national_id" class="field-control fw-bold" value="{{ $candidate->national_id }}" style="font-family: monospace;">
+                            <label class="field-label">الرقم الوطني أو رقم جواز السفر :</label>
+                            <input type="text" name="national_id" class="field-control fw-bold" value="{{ $candidate->national_id }}" maxlength="20" pattern="[A-Za-z0-9\-]{5,20}" placeholder="الرقم الوطني (11 رقماً) أو رقم جواز السفر" oninput="this.value = this.value.replace(/[^A-Za-z0-9\-]/g, '')" style="font-family: monospace;">
                         </div>
                         <div class="field-group">
                             <label class="field-label">تاريخ الميلاد :</label>
@@ -563,7 +568,7 @@
                             <input type="text" name="father_name" class="field-control" value="{{ $candidate->father_name }}">
                         </div>
                         <div class="field-group">
-                            <label class="field-label">اسم الأم ونسبتها :</label>
+                            <label class="field-label">اسم الأم :</label>
                             <input type="text" name="mother_name" class="field-control" value="{{ $candidate->mother_name }}">
                         </div>
                         <div class="field-group">
@@ -663,7 +668,7 @@
                         </div>
                         <div class="upload-field-row">
                             <span style="font-size: 0.8rem; font-weight: bold; color: var(--text-muted);"><i class="fa-solid fa-cloud-arrow-up"></i> رفع / استبدال مرفق جديد للدكتوراه :</span>
-                            <input type="file" name="new_attachment" accept=".pdf,image/*" data-max-mb="5" style="font-size: 0.82rem;">
+                            <input type="file" name="new_attachment" accept=".pdf,image/*" data-max-mb="10" style="font-size: 0.82rem;">
                         </div>
                     </div>
                 </div>
@@ -770,7 +775,7 @@
                         </div>
                         <div class="upload-field-row">
                             <span style="font-size: 0.8rem; font-weight: bold; color: var(--text-muted);"><i class="fa-solid fa-cloud-arrow-up"></i> رفع / استبدال مرفق جديد للماجستير :</span>
-                            <input type="file" name="new_attachment" accept=".pdf,image/*" data-max-mb="5" style="font-size: 0.82rem;">
+                            <input type="file" name="new_attachment" accept=".pdf,image/*" data-max-mb="10" style="font-size: 0.82rem;">
                         </div>
                     </div>
                 </div>
@@ -949,8 +954,12 @@
                         <div class="doc-card-info">
                             <div class="pdf-icon-sq"><i class="fa-solid fa-file-pdf"></i></div>
                             <div class="doc-card-texts">
-                                <span>{{ $attObj->notes ?: (optional($attObj->attachmentType)->name ?? 'وثيقة رسمية') }}</span>
-                                <small>{{ optional($attObj->attachmentType)->name ?? 'ملف PDF معتمد' }}</small>
+                                <span>{{ optional($attObj->attachmentType)->name ?? ($attObj->notes ?: 'وثيقة رسمية') }}</span>
+                                @if($attObj->notes && optional($attObj->attachmentType)->name && trim($attObj->notes) !== trim($attObj->attachmentType->name))
+                                    <small>{{ $attObj->notes }}</small>
+                                @else
+                                    <small>ملف PDF معتمد</small>
+                                @endif
                             </div>
                         </div>
                         <a href="{{ route('admin.attachments.view', ['id' => $attObj->id, 'filename' => 'preview.pdf']) }}" target="_blank" rel="noopener noreferrer" class="btn-quick-preview">

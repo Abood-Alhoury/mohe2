@@ -22,7 +22,7 @@
                 'is_phd' => ((int) $ed->education_level_id === 3 || str_contains(optional($ed->level)->name ?? '', 'دكتوراه')),
             ];
         });
-    });
+    })->sortBy(fn($item) => sprintf('%04d-%010d', (int) ($item['att']->attachment_type_id ?? 999), (int) $item['att']->id))->values();
 
     $defaultSpec = old(
         'candidate_specialization',
@@ -433,10 +433,12 @@
                    class="sp-act-icon sp-act-neutral" title="توليد كتاب عدم الموافقة (Word)">
                     <i class="fa-solid fa-file-word"></i>
                 </a>
-                <a href="{{ route('admin.rejected_decisions.index', ['app_id' => $application->id]) }}"
-                   class="sp-act-icon sp-act-navy" title="قرارات عدم الموافقة">
-                    <i class="fa-solid fa-stamp"></i>
-                </a>
+                @if(Auth::user()?->isAdmin())
+                    <a href="{{ route('admin.rejected_decisions.index', ['app_id' => $application->id]) }}"
+                       class="sp-act-icon sp-act-navy" title="قرارات عدم الموافقة">
+                        <i class="fa-solid fa-stamp"></i>
+                    </a>
+                @endif
             </div>
         </div>
     @endif
@@ -458,10 +460,12 @@
                 @endif
             </div>
             <div class="sp-act-strip">
-                <a href="{{ route('admin.applications.edit', $application->id) }}" target="_blank"
-                   class="sp-act-icon sp-act-header" title="مراجعة كامل الطلب" aria-label="مراجعة كامل الطلب">
-                    <i class="fa-solid fa-folder-open"></i>
-                </a>
+                @if(Auth::user()?->isAdmin())
+                    <a href="{{ route('admin.applications.edit', $application->id) }}" target="_blank"
+                       class="sp-act-icon sp-act-header" title="مراجعة كامل الطلب" aria-label="مراجعة كامل الطلب">
+                        <i class="fa-solid fa-folder-open"></i>
+                    </a>
+                @endif
                 <a href="{{ route('admin.reports.show', $application->id) }}" target="_blank"
                    class="sp-act-icon sp-act-header" title="عرض المذكرة الكاملة" aria-label="عرض المذكرة الكاملة">
                     <i class="fa-solid fa-file-lines"></i>
@@ -478,7 +482,7 @@
                     <span class="text-muted ms-1">({{ ($candidate->gender ?? 'ذكر') === 'أنثى' ? 'أنثى' : 'ذكر' }})</span>
                 </div>
                 <div>
-                    <span class="sp-meta-item-label">الوطني / الجنسية</span>
+                    <span class="sp-meta-item-label">الوطني / الجواز والجنسية</span>
                     <span class="sp-meta-item-val" dir="ltr">{{ $candidate->national_id ?? '---' }}</span>
                     <span class="text-muted">({{ $candidate->nationality?->name ?? '---' }})</span>
                 </div>
@@ -554,7 +558,7 @@
                             @endif
                         </tr>
                         <tr class="sp-qual-phd">
-                            <td class="sp-qual-deg">الدكتوراه الخارجية</td>
+                            <td class="sp-qual-deg">{{ $application->isInternalDoctorate() ? 'الدكتوراه الداخلية' : 'الدكتوراه الخارجية' }}</td>
                             @if($phdEd)
                                 <td class="fw-semibold">{{ $phdEd->country?->name ?? '---' }} — {{ $phdEd->university?->name ?? ($phdEd->university_other ?: '---') }}</td>
                                 <td>{{ $formatFacDept($phdEd) }}</td>
@@ -574,7 +578,9 @@
                     <div class="sp-subpanel">
                         <div class="sp-subpanel-title">
                             <span><i class="fa-solid fa-book-open me-1" style="color: #b8964c;"></i> عنوان أطروحة الدكتوراه</span>
-                            @if($application->is_residence_exempt)
+                            @if($application->isInternalDoctorate())
+                                <span class="sp-pill sp-pill-muted">دكتوراه سورية (داخلية)</span>
+                            @elseif($application->is_residence_exempt)
                                 <span class="sp-pill sp-pill-muted">معفى من الإقامة</span>
                             @else
                                 <span class="sp-pill sp-pill-muted">{{ $phdEd?->residences?->count() ?? 0 }} حركات سفر</span>
@@ -602,7 +608,13 @@
                                             str_contains($attName, 'أطروحة') ||
                                             str_contains($attName, 'ملخص') ||
                                             str_contains($attName, 'دكتوراه') ||
-                                            in_array((int) $att->attachment_type_id, [10, 11, 12, 23, 25], true)
+                                            in_array((int) $att->attachment_type_id, [
+                                                \App\Models\LookupAttachmentType::PHD_CERT,
+                                                \App\Models\LookupAttachmentType::PHD_COUNCIL_DECISIONS,
+                                                \App\Models\LookupAttachmentType::PHD_THESIS_SUMMARY,
+                                                \App\Models\LookupAttachmentType::PHD_FULL_THESIS,
+                                                \App\Models\LookupAttachmentType::OTHER_ATTACHMENTS,
+                                            ], true)
                                         );
                                     @endphp
                                     <a href="{{ route('admin.attachments.view', $att->id) }}" target="_blank"
@@ -893,6 +905,79 @@
             </div>
         </div>
     @endforeach
+
+    {{-- قائمة الدكاترة المعتذرين عن التقييم للمرشح (سجل توضيح أسباب التأخير — بدون أي أثر مالي أو تقليل لفرص المرشح) --}}
+    @if($committees->isNotEmpty() || $apologizedEvaluators->isNotEmpty())
+        <div class="sp-card mb-3" id="apologizedEvaluatorsCard">
+            <div class="sp-card-header">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="fw-bold" style="color: var(--mohe-primary); font-size: 0.86rem;">
+                        <i class="fa-solid fa-user-clock me-1" style="color: #64748b;"></i>
+                        قائمة الدكاترة المعتذرين عن التقييم (سجل أسباب التأخير للمرشح)
+                    </span>
+                    <span class="sp-pill sp-pill-muted">{{ $apologizedEvaluators->count() }} معتذر</span>
+                </div>
+                @if($apologizedEvaluators->isNotEmpty())
+                    <button type="button"
+                            class="btn btn-sm btn-outline-secondary py-1 px-2"
+                            style="font-size: 0.75rem;"
+                            id="btnCopyApologizedList"
+                            title="نسخ قائمة المعتذرين لإبلاغ المرشح بأسباب التأخير">
+                        <i class="fa-regular fa-copy me-1"></i> نسخ القائمة
+                    </button>
+                @endif
+            </div>
+            @if($apologizedEvaluators->isNotEmpty())
+                <div class="table-responsive">
+                    <table class="table sp-table mb-0" id="apologizedEvaluatorsTable">
+                        <thead>
+                            <tr>
+                                <th style="width: 44px;" class="text-center">#</th>
+                                <th>اسم الدكتور المعتذر والجهة</th>
+                                <th>اللجنة والخانة</th>
+                                <th>تاريخ الاعتذار</th>
+                                <th>سبب الاعتذار</th>
+                                <th>البديل المكلّف مكانه</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($apologizedEvaluators as $idx => $ap)
+                                @php
+                                    $apName = $ap->evaluator_name_snapshot ?: ($ap->facultyMember?->name_with_title ?? '---');
+                                    $apCollege = $ap->evaluator_college_snapshot ?: ($ap->facultyMember?->formatted_college ?? '---');
+                                    $apDate = $ap->apologized_at
+                                        ? $ap->apologized_at->format('Y-m-d')
+                                        : ($ap->updated_at ? $ap->updated_at->format('Y-m-d') : '---');
+                                    $apRound = $ap->committee?->round_number === 2 ? 'لجنة التظلم (2/2)' : 'اللجنة الأساسية (1/2)';
+                                    $repName = $ap->replaced_by_name ?: ($ap->replacedByMember?->name_with_title ?? '---');
+                                @endphp
+                                <tr data-apology-line="{{ ($idx + 1) . '. ' . $apName . ' (' . $apCollege . ') — ' . $apRound . ' — تاريخ: ' . $apDate . ($ap->apology_reason ? ' — السبب: ' . $ap->apology_reason : '') }}">
+                                    <td class="text-center text-muted fw-semibold">{{ $idx + 1 }}</td>
+                                    <td>
+                                        <div class="fw-semibold text-dark">{{ $apName }}</div>
+                                        <div class="small text-muted">{{ $apCollege }}</div>
+                                    </td>
+                                    <td class="text-nowrap">
+                                        <span class="sp-pill sp-pill-muted">{{ $apRound }}</span>
+                                        @if($ap->slot_order)
+                                            <span class="small text-muted ms-1">خانة #{{ $ap->slot_order }}</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-nowrap small text-dark" dir="ltr">{{ $apDate }}</td>
+                                    <td class="small text-secondary">{{ $ap->apology_reason ?: 'اعتذار عن التقييم' }}</td>
+                                    <td class="small fw-semibold" style="color: var(--mohe-primary);">{{ $repName }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <div class="p-3 text-muted small text-center">
+                    لا توجد اعتذارات مسجلة لدكاترة مقيمين على هذا الطلب حتى الآن. (في حال اعتذار أي مقيم واستبداله، يُوثّق اسمه وتاريخ وسبب اعتذاره هنا تلقائياً دون أي تأثير على فرص المرشح أو مستحقات المكافآت).
+                </div>
+            @endif
+        </div>
+    @endif
 
     {{-- قائمة الأعضاء الاحتياطيين للجان القائمة --}}
     @if($committees->isNotEmpty() && $application->status === 'بانتظار لجنة إنتاج علمي')
@@ -1385,7 +1470,10 @@
                 <div id="promoteReserveSection" class="mb-3 p-3 rounded border d-none" style="background: #fbf9f4; border-color: #dfd1b1 !important;">
                     <div class="fw-bold small mb-2" style="color: #6e531b;">
                         <i class="fa-solid fa-bolt me-1"></i>
-                        ترقية من قائمة الاحتياط:
+                        ترقية فورية من قائمة الاحتياط (مع توثيق الاعتذار):
+                    </div>
+                    <div class="mb-2">
+                        <input type="text" id="promoteApologyReasonInput" class="form-control form-control-sm" placeholder="سبب اعتذار الدكتور الحالي (اختياري — يُحفظ في قائمة المعتذرين)...">
                     </div>
                     <div id="promoteReserveButtons" class="d-flex flex-column gap-2"></div>
                 </div>
@@ -2161,8 +2249,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (reserveListExisting.length > 0) {
                     const base = btn.dataset.promoteBase;
                     promoteBtns.innerHTML = reserveListExisting.map(r => `
-                        <form method="POST" action="${escHtml(base)}/${escHtml(r.row_id)}" class="p-2 rounded bg-white border d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <form method="POST" action="${escHtml(base)}/${escHtml(r.row_id)}" class="p-2 rounded bg-white border d-flex flex-wrap justify-content-between align-items-center gap-2 js-promote-reserve-form">
                             <input type="hidden" name="_token" value="${escHtml(csrfToken)}">
+                            <input type="hidden" name="apology_reason" class="js-promote-apology-hidden" value="">
                             <div class="small">
                                 <strong class="text-dark">${escHtml(r.name)}</strong>
                                 <span class="text-muted">(${escHtml(r.college)})</span>
@@ -2173,6 +2262,14 @@ document.addEventListener('DOMContentLoaded', function () {
                             </button>
                         </form>
                     `).join('');
+                    const reasonTop = document.getElementById('promoteApologyReasonInput');
+                    if (reasonTop) reasonTop.value = '';
+                    promoteBtns.querySelectorAll('.js-promote-reserve-form').forEach(f => {
+                        f.addEventListener('submit', () => {
+                            const hidden = f.querySelector('.js-promote-apology-hidden');
+                            if (hidden && reasonTop) hidden.value = reasonTop.value.trim();
+                        });
+                    });
                     promoteSec.classList.remove('d-none');
                 } else {
                     promoteSec.classList.add('d-none');
@@ -2187,6 +2284,22 @@ document.addEventListener('DOMContentLoaded', function () {
             repModal.show();
         });
     });
+    const btnCopyApologized = document.getElementById('btnCopyApologizedList');
+    if (btnCopyApologized) {
+        btnCopyApologized.addEventListener('click', () => {
+            const lines = Array.from(document.querySelectorAll('#apologizedEvaluatorsTable tbody tr[data-apology-line]'))
+                .map(tr => tr.getAttribute('data-apology-line'))
+                .filter(Boolean);
+            if (!lines.length) return;
+            const header = `قائمة الدكاترة المعتذرين عن تقييم الإنتاج العلمي للمرشح ({{ addslashes($candidate->full_name ?? '') }}):\n`;
+            const text = header + lines.join('\n');
+            navigator.clipboard?.writeText(text).then(() => {
+                const orig = btnCopyApologized.innerHTML;
+                btnCopyApologized.innerHTML = '<i class="fa-solid fa-check me-1"></i> تم النسخ';
+                setTimeout(() => { btnCopyApologized.innerHTML = orig; }, 1800);
+            });
+        });
+    }
 });
 </script>
 @endsection

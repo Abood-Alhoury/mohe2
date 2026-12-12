@@ -1,5 +1,32 @@
 @php
     $officials = $officials ?? \App\Models\SiteSetting::officials();
+    $paperDecisionFont = $decisionFont ?? \App\Models\SiteSetting::decisionFontConfig();
+    $paperCompactPrint = in_array($paperDecisionFont['key'] ?? 'traditional_arabic', ['traditional_arabic', 'sakkal_majalla'], true);
+    $paperPrintSizes = $printSizes ?? ($paperCompactPrint
+        ? [
+            'header_ar'   => '15.5pt',
+            'header_en'   => '12pt',
+            'title'       => '19pt',
+            'chair'       => '17pt',
+            'preamble'    => '16pt',
+            'decree'      => '18.5pt',
+            'article'     => '18pt',
+            'article_lh'  => '1.58',
+            'signatures'  => '15.5pt',
+            'copies'      => '13pt',
+        ]
+        : [
+            'header_ar'   => '13.5pt',
+            'header_en'   => '11.5pt',
+            'title'       => '16.5pt',
+            'chair'       => '15pt',
+            'preamble'    => '14pt',
+            'decree'      => '16pt',
+            'article'     => '15.5pt',
+            'article_lh'  => '1.68',
+            'signatures'  => '13.5pt',
+            'copies'      => '11.5pt',
+        ]);
 @endphp
 <style>
     /* ====================================================
@@ -7,13 +34,13 @@
        ==================================================== */
     @page {
         size: A4 portrait;
-        margin: 10mm 14mm 10mm 14mm;
+        margin: 8mm 13mm;
     }
 
     @media print {
         html, body {
             width: 100% !important;
-            height: 100% !important;
+            height: auto !important;
             margin: 0 !important;
             padding: 0 !important;
             background: #ffffff !important;
@@ -21,12 +48,12 @@
             print-color-adjust: exact;
         }
 
-        /* ترويض الحاوية وقت الطباعة لتملأ ورقة A4 واحدة بدقة */
+        /* ترويض الحاوية وقت الطباعة لتملأ ورقة A4 واحدة بدقة وبخطوط أكبر وأوضح */
         .decision-paper-wrapper {
             width: 100% !important;
             max-width: 100% !important;
-            min-height: 274mm !important;
-            height: 274mm !important;
+            min-height: 277mm !important;
+            height: auto !important;
             margin: 0 !important;
             padding: 0 !important;
             border: none !important;
@@ -38,6 +65,78 @@
             overflow: visible !important;
             page-break-inside: avoid !important;
             page-break-after: avoid !important;
+        }
+
+        .decision-paper-wrapper .header-table {
+            margin-bottom: 6pt !important;
+        }
+        .decision-paper-wrapper .header-table td:not([dir="ltr"]) {
+            font-size: {{ $paperPrintSizes['header_ar'] }} !important;
+            line-height: 1.32 !important;
+        }
+        .decision-paper-wrapper .header-table td[dir="ltr"] {
+            font-size: {{ $paperPrintSizes['header_en'] }} !important;
+            line-height: 1.35 !important;
+        }
+        .decision-paper-wrapper .header-table img {
+            width: 112px !important;
+            max-height: 70px !important;
+        }
+        .decision-paper-wrapper .decision-title-div,
+        .decision-paper-wrapper .addressee-div {
+            font-size: {{ $paperPrintSizes['title'] }} !important;
+            line-height: 1.3 !important;
+            margin: 6pt 0 9pt !important;
+        }
+        .decision-paper-wrapper .preamble-div {
+            font-size: {{ $paperPrintSizes['preamble'] }} !important;
+            line-height: 1.38 !important;
+            margin-bottom: 7pt !important;
+        }
+        .decision-paper-wrapper .preamble-div > div {
+            font-size: {{ $paperPrintSizes['preamble'] }} !important;
+            margin-bottom: 1.5pt !important;
+        }
+        .decision-paper-wrapper .preamble-div > div:first-child[style*="font-weight: 700"],
+        .decision-paper-wrapper .preamble-div > div:first-child[style*="font-weight:700"] {
+            font-size: {{ $paperPrintSizes['chair'] }} !important;
+        }
+        .decision-paper-wrapper .decree-header-div {
+            font-size: {{ $paperPrintSizes['decree'] }} !important;
+            line-height: 1.3 !important;
+            margin: 7pt 0 7pt !important;
+        }
+        .decision-paper-wrapper .article-div {
+            font-size: {{ $paperPrintSizes['article'] }} !important;
+            line-height: {{ $paperPrintSizes['article_lh'] }} !important;
+            margin-bottom: 8pt !important;
+        }
+        .decision-paper-wrapper .article-div > div {
+            font-size: {{ $paperPrintSizes['article'] }} !important;
+            line-height: 1.4 !important;
+        }
+        .decision-paper-wrapper .rejection-please-note {
+            font-size: {{ $paperPrintSizes['decree'] }} !important;
+            margin: 8pt 0 12pt !important;
+        }
+        .decision-paper-wrapper .signatures-div {
+            margin-top: 12pt !important;
+            margin-bottom: 4pt !important;
+        }
+        .decision-paper-wrapper .signatures-div td {
+            font-size: {{ $paperPrintSizes['signatures'] }} !important;
+            line-height: 1.34 !important;
+        }
+        .decision-paper-wrapper #sig-col-minister {
+            padding-top: 12pt !important;
+        }
+        .decision-paper-wrapper #sig-col-higher-minister {
+            padding-top: 10pt !important;
+        }
+        .decision-paper-wrapper .copies-div {
+            font-size: {{ $paperPrintSizes['copies'] }} !important;
+            line-height: 1.34 !important;
+            padding-top: 6pt !important;
         }
 
         .header-table, .preamble-div, .article-div, .signatures-div, .copies-div {
@@ -65,7 +164,7 @@
                 التاريخ: <span contenteditable="true" style="display: inline-block; min-width: 75px; outline: none;">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
             </td>
             <td style="width: 20%; text-align: center; vertical-align: middle;">
-                <img src="{{ asset('assets/report_logo.png') }}" alt="شعار الجمهورية العربية السورية" style="width: 120px; max-height: 78px; object-fit: contain;">
+                <img src="{{ asset('assets/report_logo.png') }}?v=20261210" alt="شعار الجمهورية العربية السورية" style="width: 120px; max-height: 78px; object-fit: contain;">
             </td>
             <td dir="ltr" style="width: 40%; text-align: left; vertical-align: top; font-size: 13.5px; line-height: 1.45; font-weight: 700;">
                 {{ $officials['country_header_en'] }}<br>
@@ -92,7 +191,7 @@
         "عدم الموافقة على تعيين <span contenteditable="true" style="outline: none;">{{ $rejectionTargetTitle ?? ($isFemale ? 'السيدة' : 'السيد') }}</span> <strong><span contenteditable="true" style="outline: none;">{{ $candidateName }}</span></strong> <span id="live-rej-reason" contenteditable="true" style="outline: none;">{{ $rejectionReasonText ?? 'نظراً لعدم تحقيق شروط معادلة الشهادات الواردة في قرارات مجلس التعليم العالي .' }}</span>"
     </div>
 
-    <div style="text-align: center; font-size: 15.5px; font-weight: 700; margin: 10px 0 18px;">
+    <div class="rejection-please-note" style="text-align: center; font-size: 15.5px; font-weight: 700; margin: 10px 0 18px;">
         يرجى الاطلاع
     </div>
 
@@ -110,7 +209,7 @@
                     التاريخ:
                 </td>
                 <td style="width: 20%; text-align: center; vertical-align: middle;">
-                    <img src="{{ asset('assets/report_logo.png') }}" alt="شعار الجمهورية العربية السورية" style="width: 120px; max-height: 78px; object-fit: contain;">
+                    <img src="{{ asset('assets/report_logo.png') }}?v=20261210" alt="شعار الجمهورية العربية السورية" style="width: 120px; max-height: 78px; object-fit: contain;">
                 </td>
                 <td dir="ltr" style="width: 40%; text-align: left; vertical-align: top; font-size: 13.5px; line-height: 1.45; font-weight: 700;">
                     {{ $officials['country_header_en'] }}<br>
@@ -150,7 +249,7 @@
                     التاريخ:
                 </td>
                 <td style="width: 20%; text-align: center; vertical-align: middle;">
-                    <img src="{{ asset('assets/report_logo.png') }}" alt="شعار الجمهورية العربية السورية" style="width: 120px; max-height: 78px; object-fit: contain;">
+                    <img src="{{ asset('assets/report_logo.png') }}?v=20261210" alt="شعار الجمهورية العربية السورية" style="width: 120px; max-height: 78px; object-fit: contain;">
                 </td>
                 <td dir="ltr" style="width: 40%; text-align: left; vertical-align: top; font-size: 13.5px; line-height: 1.45; font-weight: 700;">
                     {{ $officials['country_header_en'] }}<br>
@@ -167,7 +266,7 @@
             <div>بناءً على أحكام قانون تنظيم الجامعات رقم /6/ لعام 2006 وتعديلاته.</div>
             <div>وبالمرسوم التشريعي رقم /36/ لعام 2001 وتعديلاته ومستلزماته.</div>
             <div>وبقرار مجلس التعليم العالي لجنة التأهيل ومعادلة الدرجات العلمية بالإجماع القرار رقم /170/ تاريخ 2022/6/16.</div>
-            <div>وبقرار لجنة التأهيل ومعادلة الدرجات العلمية رقم /<span contenteditable="true" style="outline: none;">@if($decisionNo && $decisionNo !== '---'){{ $decisionNo }}@else89@endif</span>/ تاريخ <span contenteditable="true" style="outline: none;">{{ $decisionDate }}</span>.</div>
+            <div>وبقرار لجنة التأهيل ومعادلة الدرجات العلمية رقم /<span contenteditable="true" style="outline: none;">{{ ($decisionNo && $decisionNo !== '---') ? $decisionNo : '89' }}</span>/ تاريخ <span contenteditable="true" style="outline: none;">{{ $decisionDate }}</span>.</div>
             <div>وبناءً على ثبوت الأهلية العلمية بتاريخ <span contenteditable="true" style="outline: none;">{{ $eligibilityDate }}</span></div>
         </div>
 
@@ -194,7 +293,7 @@
                 {{ $officials['committee_header_ar'] }}
             </td>
             <td style="width: 20%; text-align: center; vertical-align: middle;">
-                <img src="{{ asset('assets/report_logo.png') }}" alt="شعار الجمهورية العربية السورية" style="width: 120px; max-height: 78px; object-fit: contain;">
+                <img src="{{ asset('assets/report_logo.png') }}?v=20261210" alt="شعار الجمهورية العربية السورية" style="width: 120px; max-height: 78px; object-fit: contain;">
             </td>
             <td dir="ltr" style="width: 40%; text-align: left; vertical-align: middle; font-size: 13.5px; line-height: 1.45; font-weight: 700;">
                 {{ $officials['country_header_en'] }}<br>

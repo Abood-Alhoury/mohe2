@@ -10,16 +10,14 @@
     <link rel="icon" type="image/jpeg" href="{{ asset('assets/logo.jpg') }}">
     <link rel="shortcut icon" type="image/jpeg" href="{{ asset('assets/logo.jpg') }}">
     
-    <!-- Google Fonts: IBM Plex Sans Arabic -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Local Fonts -->
+    <link rel="stylesheet" href="{{ asset('vendor/fonts/fonts.css') }}">
     
-    <!-- Bootstrap 5 RTL CSS -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.rtl.min.css">
+    <!-- Bootstrap 5 RTL CSS (Local) -->
+    <link rel="stylesheet" href="{{ asset('vendor/bootstrap/css/bootstrap.rtl.min.css') }}">
     
-    <!-- FontAwesome 6 -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <!-- FontAwesome 6 (Local) -->
+    <link rel="stylesheet" href="{{ asset('vendor/fontawesome/css/all.min.css') }}">
     
     <style>
         :root {
@@ -123,8 +121,8 @@
 
         /* Logo Styling & Alignment (PNG Emblem with Gold Circular Ring) */
         .logo-container-centered {
-            width: 115px;
-            height: 115px;
+            width: 200px;
+            height: 200px;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -425,7 +423,7 @@
                     <!-- SIDE FOOTER CONTACT INFO -->
                     <div class="side-footer-info">
                         <i class="fa-solid fa-headset text-warning"></i>
-                        <span>الدعم الفني المباشر: support@mohe.gov.sy</span>
+                        <span>الدعم الفني المباشر: Council_edu@mohe.gov.sy</span>
                     </div>
 
                 </div>
@@ -475,12 +473,12 @@
                             </label>
                             <div class="input-group-academic">
                                 <i class="fa-solid fa-user input-icon-right"></i>
-                                <input type="email" 
+                                <input type="text" 
                                        class="form-control-academic" 
                                        id="email" 
                                        name="email" 
                                        value="{{ old('email') }}" 
-                                       placeholder="university.user@mohe.gov.sy" 
+                                       placeholder="اسم المستخدم أو البريد الإلكتروني (مثال: uni_qalamoun)" 
                                        required 
                                        autofocus 
                                        autocomplete="username">
@@ -493,7 +491,7 @@
                                 <label for="password" class="academic-label mb-0">
                                     <i class="fa-solid fa-key me-1 text-secondary"></i> كلمة المرور
                                 </label>
-                                <a href="#" class="link-forgot-password">نسيت كلمة المرور؟</a>
+                                
                             </div>
                             <div class="input-group-academic">
                                 <i class="fa-solid fa-lock input-icon-right"></i>
@@ -510,13 +508,11 @@
                             </div>
                         </div>
 
-                        <!-- Remember Me Checkbox -->
-                        <div class="d-flex align-items-center justify-content-between my-4">
-                            <div class="form-check d-flex align-items-center gap-2 m-0">
-                                <input type="checkbox" class="form-check-input-academic" id="remember" name="remember">
-                                <label class="form-check-label text-secondary fw-medium" for="remember" style="font-size: 0.88rem; cursor: pointer;">
-                                    تذكر بيانات الدخول في هذا الجهاز المحمي
-                                </label>
+                        <!-- Session Security Notice -->
+                        <div class="d-flex align-items-center justify-content-between my-3">
+                            <div class="text-secondary fw-medium" style="font-size: 0.82rem;">
+                                <i class="fa-solid fa-shield-halved text-warning me-1"></i>
+                                جلسة مؤمّنة: يُطلب تسجيل الدخول عند كل فتح جديد للبوابة أو عند إغلاق المتصفح.
                             </div>
                         </div>
 
@@ -544,15 +540,11 @@
 
     <!-- 4. OFFICIAL FOOTER -->
     <footer class="mohe-footer">
-        <div class="container-fluid d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div class="container-fluid d-flex flex-wrap justify-content-center align-items-center gap-3">
             <div>
                 <span>جميع الحقوق محفوظة © {{ date('Y') }} <strong>مجلس التعليم العالي - وزارة التعليم العالي والبحث العلمي</strong> - الجمهورية العربية السورية.</span>
             </div>
-            <div class="d-flex align-items-center gap-4">
-                <a href="#" class="footer-link"><i class="fa-solid fa-headset me-1"></i> الدعم الفني</a>
-                <a href="#" class="footer-link"><i class="fa-solid fa-shield-cat me-1"></i> سياسة الخصوصية</a>
-                <a href="#" class="footer-link"><i class="fa-solid fa-file-contract me-1"></i> شروط الاستخدام</a>
-            </div>
+            
         </div>
     </footer>
 

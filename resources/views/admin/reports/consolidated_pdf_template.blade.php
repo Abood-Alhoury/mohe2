@@ -54,7 +54,7 @@ body { direction: ltr; text-align: right; font-size: 13px; color: #111C2C; margi
         <div class="en">MINISTRY OF HIGHER EDUCATION AND SCIENTIFIC RESEARCH</div>
     </td>
     <td class="logo-td">
-        <img src="{{ str_replace('\\','/',public_path('assets/report_logo.png')) }}" width="75" height="75" alt="logo" style="object-fit: contain;"/>
+        <img src="{{ str_replace('\\','/',public_path('assets/report_logo.png')) }}" alt="logo" style="width: 82px; height: auto; object-fit: contain;"/>
     </td>
 </tr>
 </table>
@@ -290,17 +290,25 @@ body { direction: ltr; text-align: right; font-size: 13px; color: #111C2C; margi
     </div>
 @endif
 
-<!-- PAGES 2+: CONSOLIDATED ATTACHMENTS (IN EXACT ORDER: HS -> BA -> MA -> OTHERS) -->
+<!-- PAGES 2+: CONSOLIDATED ATTACHMENTS (IN CANONICAL UNIFIED ORDER) -->
 @php
     $allAttachments = collect();
     foreach($application->educations as $ed) {
         foreach($ed->attachments as $att) {
-            $allAttachments->push($att);
+            if (!$allAttachments->contains('id', $att->id)) {
+                $allAttachments->push($att);
+            }
         }
     }
+    $allAttachments = $allAttachments
+        ->sortBy(fn($att) => sprintf('%04d-%010d', (int) ($att->attachment_type_id ?? 999), (int) $att->id))
+        ->values();
 @endphp
 
 @foreach($allAttachments as $index => $attachment)
+@php
+    $canonicalAttName = $attachment->attachmentType->name ?? ($attachment->notes ?: 'وثيقة ومرفق رسمي');
+@endphp
 <div style="page-break-before: always;"></div>
 
 <table class="moz-header">
@@ -311,12 +319,12 @@ body { direction: ltr; text-align: right; font-size: 13px; color: #111C2C; margi
         <div class="en">MINISTRY OF HIGHER EDUCATION - CONSOLIDATED ATTACHMENTS</div>
     </td>
     <td class="logo-td">
-        <img src="{{ str_replace('\\','/',public_path('assets/report_logo.png')) }}" width="75" height="75" alt="logo" style="object-fit: contain;"/>
+        <img src="{{ str_replace('\\','/',public_path('assets/report_logo.png')) }}" alt="logo" style="width: 82px; height: auto; object-fit: contain;"/>
     </td>
 </tr>
 </table>
 
-<div class="sec">المرفق رقم ({{ $index + 2 }}): {{ $attachment->notes ?: ($attachment->attachmentType->name ?? 'وثيقة ومرفق رسمي') }}</div>
+<div class="sec">المرفق رقم ({{ $index + 2 }}): {{ $canonicalAttName }}</div>
 <div class="cname">المرشح: {{ $candidate->full_name }} | الرقم الوطني: {{ $candidate->national_id }} | طلب رقم: #{{ $application->application_no }}</div>
 
 @php
@@ -338,12 +346,12 @@ body { direction: ltr; text-align: right; font-size: 13px; color: #111C2C; margi
     <div class="doc-card">
         <h3 style="color: #1A2A44; margin-bottom: 10px;">📄 وثيقة ومرفق رسمي مدمج (ملف PDF)</h3>
         <p style="font-size: 14px; font-weight: bold; color: #775A19; margin-bottom: 15px;">
-            {{ $attachment->notes ?: ($attachment->attachmentType->name ?? 'مستند مرفق') }}
+            {{ $canonicalAttName }}
         </p>
         <table class="mt" style="max-width: 600px; margin: 0 auto; text-align: right;">
             <tr>
                 <td class="l">نوع المستند:</td>
-                <td>{{ $attachment->notes ?: ($attachment->attachmentType->name ?? 'وثيقة رسمية') }}</td>
+                <td>{{ $canonicalAttName }}</td>
             </tr>
             <tr>
                 <td class="l">مسار الملف المرفق:</td>

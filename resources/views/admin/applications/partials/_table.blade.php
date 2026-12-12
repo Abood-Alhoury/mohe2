@@ -25,20 +25,26 @@
                     $isForMaster = str_contains($reqType, 'خارجي') || str_contains($reqType, 'غير سوري');
                     $isFacultyPermission = !$isForMaster && (str_contains($reqType, 'سماح') || str_contains($reqType, 'هيئة تدريسية'));
                     $isApplied = str_contains($reqType, 'تطبيقي');
-                    $isForeignDoctorate = str_contains($reqType, 'دكتوراه خارجي') || str_contains($reqType, 'دكتورة خارجي') || str_contains($reqType, 'دكتوراه غير سورية');
-                    $isForeignAppliedMaster = $isForMaster && !$isForeignDoctorate && $isApplied;
+                    $requiresScientificProduction = $app->requiresScientificProduction();
+                    $isForeignAppliedMaster = $isForMaster && !$requiresScientificProduction && $isApplied;
                     $requiresEligibility = $app->requiresEligibility();
                     $isSingleDecisionType = !$requiresEligibility;
 
-                    if ($isForeignAppliedMaster) {
+                    $isTransferApp = method_exists($app, 'isTransfer') && $app->isTransfer();
+
+                    if ($isTransferApp) {
+                        // معاملة نقل مرشح: مسار إداري مبسّط (موافقة / عدم موافقة / بانتظار الوثائق) دون لجان أو مقابلات
+                        $rowStatuses = ['تحت التدقيق الأولي', 'بانتظار الوثائق', 'موافقة', 'مرفوض'];
+                    } elseif ($isForeignAppliedMaster) {
                         // الماجستير التطبيقي الخارجي: يتيح الإحالة إلى اللجنة العامة (دون مقابلة أو أهلية)
                         $rowStatuses = ['تحت التدقيق الأولي', 'بانتظار الوثائق', 'لجنة عامة', 'بانتظار إصدار القرار', 'مرفوض'];
                     } elseif ($isSingleDecisionType) {
                         $rowStatuses = ['تحت التدقيق الأولي', 'بانتظار الوثائق', 'بانتظار إصدار القرار', 'مرفوض'];
-                    } elseif ($isForeignDoctorate) {
+                    } elseif ($requiresScientificProduction) {
+                        // معاملات الدكتوراه (الداخلية والخارجية حصراً): تمر بلجنة الإنتاج العلمي
                         $rowStatuses = ['تحت التدقيق الأولي', 'بانتظار الوثائق', 'لجنة عامة', 'بانتظار لجنة إنتاج علمي', 'بانتظار المقابلة', 'بانتظار إصدار القرار', 'مرفوض'];
                     } else {
-                        // Standard types: ماجستير سوري، دكتوراه سوري، ماجستير خارجي نظري (NO Scientific Production committee)
+                        // معاملات الماجستير النظري (الداخلي والخارجي): لا تمر بلجنة الإنتاج العلمي
                         $rowStatuses = ['تحت التدقيق الأولي', 'بانتظار الوثائق', 'لجنة عامة', 'بانتظار المقابلة', 'بانتظار إصدار القرار', 'مرفوض'];
                     }
                 @endphp
@@ -46,7 +52,7 @@
                     <!-- 1. معرفات الطلب والمرشح (بطاقة مدمجة مختصرة الارتفاع) -->
                     <td class="text-center align-middle py-1 px-1">
                         @php
-                            $candidateTotalCount = optional($app->candidate)->applications ? optional($app->candidate)->applications->where('status', '!=', 'مسودة')->count() : 1;
+                            $candidateTotalCount = optional($app->candidate)->applications ? optional($app->candidate)->applications->whereNotIn('status', ['مسودة', 'ملغى'])->count() : 1;
                         @endphp
                         <div class="d-flex flex-column gap-1 align-items-center justify-content-center p-1 rounded shadow-2xs mx-auto" style="background-color: #F8FAFC; border: 1px solid #E2E8F0; max-width: 140px;">
                             <!-- Top Horizontal Row: Candidate ID - Total Applications Count - App ID -->
@@ -71,7 +77,26 @@
 
                     <!-- 2. Request Type -->
                     <td>
-                        <span class="badge-academic-tag" style="white-space: nowrap;">{{ $app->request_type ?? 'تعادل جديد' }}</span>
+                        <div class="d-flex flex-column align-items-start gap-1">
+                            <span class="badge-academic-tag" style="white-space: nowrap;">{{ $app->request_type ?? 'تعادل جديد' }}</span>
+                            @if($app->isUpgrade())
+                                @php $isUpgMove = method_exists($app, 'isUpgradeWithTransfer') && $app->isUpgradeWithTransfer(); @endphp
+                                <span class="d-inline-flex align-items-center gap-1 rounded px-2 py-0.5" style="background: #f8fafc; color: var(--mohe-primary, #094239); border: 1px solid #cbd5e1; font-size: 0.72rem; font-weight: 500; white-space: nowrap;">
+                                    <i class="fa-solid {{ $isUpgMove ? 'fa-right-left' : 'fa-arrow-up' }}" style="font-size: 0.65rem;"></i>
+                                    <span>{{ $isUpgMove ? 'ترقية + نقل' : 'ترقية' }}</span>
+                                </span>
+                                @if($app->previousServiceLabel())
+                                    <span style="font-size: 0.72rem; color: #64748b; line-height: 1.35;">
+                                        من: {{ $app->previousServiceLabel() }}{{ $isUpgMove && $app->parentApplication?->workUniversity ? (' (' . $app->parentApplication->workUniversity->name . ')') : '' }} &larr; إلى: {{ $app->request_type }}
+                                    </span>
+                                @endif
+                            @elseif($app->isTransfer())
+                                <span class="d-inline-flex align-items-center gap-1 rounded px-2 py-0.5" style="background: #fffbeb; color: #92400e; border: 1px solid #fde68a; font-size: 0.72rem; font-weight: 500; white-space: nowrap;">
+                                    <i class="fa-solid fa-right-left" style="font-size: 0.65rem;"></i>
+                                    <span>نقل مرشح</span>
+                                </span>
+                            @endif
+                        </div>
                     </td>
 
                     <!-- 3. University -->
@@ -88,31 +113,63 @@
                     <!-- 6. Degree Level -->
                     <td class="text-secondary fw-semibold" style="font-size: 0.82rem;">{{ optional(optional($lastEducation)->level)->name ?? 'إجازة جامعية' }}</td>
 
-                    <!-- 7. Application Status -->
+                    <!-- 7. Application Status (Active In-Progress Applications Only) -->
                     <td class="text-center align-middle">
-                        @if($app->status === 'تم الصدور')
-                            <span class="badge-status badge-approved fw-bold">
-                                <i class="fa-solid fa-circle-check"></i> تم الصدور
-                            </span>
-                        @else
-                            <!-- Quick Status Update Form -->
-                            <form action="{{ route('admin.applications.update_status', $app->id) }}" method="POST" class="d-inline">
-                                @csrf
-                                @method('PATCH')
-                                <select name="status" onchange="this.form.submit()" class="form-select form-select-sm fw-bold text-center" style="font-size: 0.80rem; min-width: 140px; border-color: {{ $app->status === 'مرفوض' ? '#fecaca' : 'var(--outline-variant)' }}; {{ $app->status === 'مرفوض' ? 'color: #991b1b; background-color: #fef2f2;' : '' }}">
-                                    @foreach($rowStatuses as $st)
-                                        <option value="{{ $st }}" {{ $app->status == $st ? 'selected' : '' }}>{{ $st === 'مرفوض' ? 'عدم موافقة (مرفوض)' : $st }}</option>
-                                    @endforeach
-                                </select>
-                            </form>
-                        @endif
+                        <!-- Quick Status Update Form -->
+                        <form action="{{ route('admin.applications.update_status', $app->id) }}" method="POST" class="d-inline">
+                            @csrf
+                            @method('PATCH')
+                            <select name="status"
+                                    onchange="if(this.value==='موافقة' && !confirm('هل أنت متأكد من الموافقة على نقل المرشح إلى ({{ addslashes($app->workUniversity->name ?? 'الجامعة الجديدة') }}) وأرشفته في سجلها؟')) { this.value='{{ $app->status }}'; return false; } if({{ $isTransferApp ? 'true' : 'false' }} && this.value==='مرفوض' && !confirm('هل أنت متأكد من عدم الموافقة على طلب النقل؟ سيبقى المرشح في أرشيف جامعته السابقة.')) { this.value='{{ $app->status }}'; return false; } this.form.submit();"
+                                    class="form-select form-select-sm fw-bold text-center"
+                                    style="font-size: 0.80rem; min-width: 140px; border-color: {{ $app->status === 'مرفوض' ? '#fecaca' : 'var(--outline-variant)' }}; {{ $app->status === 'مرفوض' ? 'color: #991b1b; background-color: #fef2f2;' : '' }}">
+                                @if($isTransferApp && !in_array($app->status, $rowStatuses, true))
+                                    <option value="" selected disabled>{{ $app->status }}</option>
+                                @endif
+                                @foreach($rowStatuses as $st)
+                                    <option value="{{ $st }}" {{ $app->status == $st ? 'selected' : '' }}>
+                                        @if($st === 'مرفوض')
+                                            عدم موافقة (مرفوض)
+                                        @elseif($st === 'موافقة')
+                                            موافقة على النقل (أرشفة)
+                                        @else
+                                            {{ $st }}
+                                        @endif
+                                    </option>
+                                @endforeach
+                            </select>
+                        </form>
                     </td>
 
                     <!-- 8. Decision Attachment & Decision Generation (PURE ICONS ONLY) -->
                     <td class="text-center align-middle">
+                        @if($isTransferApp)
+                            {{-- معاملة النقل: قرار مباشر بسيط (موافقة فورية وأرشفة / عدم موافقة) دون صفحة إصدار القرارات --}}
+                            <div class="d-flex align-items-center justify-content-center gap-2 mx-auto">
+                                <form action="{{ route('admin.applications.update_status', $app->id) }}" method="POST" class="m-0"
+                                      onsubmit="return confirm('تأكيد الموافقة على نقل المرشح ({{ addslashes($app->candidate->full_name ?? '') }}) إلى ({{ addslashes($app->workUniversity->name ?? '') }}) وأرشفته رسمياً في سجلها؟');">
+                                    @csrf
+                                    @method('PATCH')
+                                    <input type="hidden" name="status" value="موافقة">
+                                    <button type="submit" class="mohe-icon-btn mohe-icon-navy" title="موافقة على النقل وأرشفة المرشح في الجامعة الجديدة" aria-label="موافقة على النقل">
+                                        <i class="fa-solid fa-check"></i>
+                                    </button>
+                                </form>
+                                <form action="{{ route('admin.applications.update_status', $app->id) }}" method="POST" class="m-0"
+                                      onsubmit="return confirm('تأكيد عدم الموافقة على طلب نقل المرشح ({{ addslashes($app->candidate->full_name ?? '') }})؟ سيبقى المرشح في أرشيف جامعته السابقة.');">
+                                    @csrf
+                                    @method('PATCH')
+                                    <input type="hidden" name="status" value="مرفوض">
+                                    <button type="submit" class="mohe-icon-btn mohe-icon-danger" title="عدم موافقة على النقل" aria-label="عدم موافقة على النقل">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        @else
                         @php
-                            $canGenerateDecision = in_array($app->status, ['بانتظار إصدار القرار', 'بانتظار صدور القرار', 'تم الصدور']);
-                            $canGenerateEquivalenceNonSingle = $requiresEligibility && !in_array($app->status, ['مسودة', 'مرفوض', 'بانتظار الوثائق']);
+                            // توليد القرار متاح حصراً للمعاملات التي حالتها (بانتظار إصدار القرار)
+                            $canGenerateDecision = in_array($app->status, ['بانتظار إصدار القرار', 'بانتظار صدور القرار'], true);
+                            $canGenerateEquivalenceNonSingle = $requiresEligibility && $canGenerateDecision;
                             $canGenerateEligibility = $requiresEligibility && $canGenerateDecision;
                             $canAttachDecision = in_array($app->status, ['بانتظار إصدار القرار', 'بانتظار صدور القرار']);
 
@@ -127,7 +184,7 @@
                             if ($isForApplied) {
                                 $targetDecisionUrl = route('admin.foreign_master_applied_decisions.index', ['app_id' => $app->id]);
                             } elseif ($isForTheo) {
-                                $targetDecisionUrl = route('admin.foreign_master_theoretical_decisions.index', ['app_id' => $app->id]);
+                                $targetDecisionUrl = route('admin.theoretical_decisions.index', ['app_id' => $app->id]);
                             } elseif ($isFac) {
                                 $targetDecisionUrl = route('admin.faculty_decisions.index', ['app_id' => $app->id]);
                             } elseif ($isDoc) {
@@ -139,14 +196,7 @@
                             }
                         @endphp
                         <div class="d-flex align-items-center justify-content-center gap-2 mx-auto">
-                            @if($app->status === 'تم الصدور')
-                                <a href="{{ $targetDecisionUrl }}?search={{ urlencode($app->application_no ?? ($app->candidate->full_name ?? '')) }}" 
-                                   class="mohe-icon-btn mohe-icon-gold" 
-                                   title="تم رصد القرار - عرض في سجل القرارات"
-                                   aria-label="عرض في سجل القرارات">
-                                    <i class="fa-solid fa-stamp"></i>
-                                </a>
-                            @elseif($app->status === 'مرفوض')
+                            @if($app->status === 'مرفوض')
                                 <a href="{{ route('admin.rejected_decisions.index', ['app_id' => $app->id]) }}"
                                    class="mohe-icon-btn mohe-icon-navy"
                                    title="إرفاق وإصدار كتاب عدم الموافقة الموقّع"
@@ -195,14 +245,15 @@
                                         <a href="{{ route('admin.reports.generate_decision', ['id' => $app->id, 'type' => 'equivalence']) }}" class="mohe-icon-btn mohe-icon-gold" title="توليد قرار التعادل والأهلية الموحد (ورقة واحدة)" aria-label="توليد القرار الموحد">
                                             <i class="fa-solid fa-file-signature"></i>
                                         </a>
+                                    @else
+                                        <button type="button" class="mohe-icon-btn opacity-50" disabled title="توليد القرار متاح بحالة (بانتظار إصدار القرار)" aria-label="غير متاح">
+                                            <i class="fa-solid fa-file-signature"></i>
+                                        </button>
                                     @endif
-                                @endif
-
-                                @if(!$canAttachDecision && !$isFacultyPermission && !$isApplied && !$canGenerateEquivalenceNonSingle)
-                                    <span class="text-muted fs-8">-</span>
                                 @endif
                             @endif
                         </div>
+                        @endif
                     </td>
 
                     <!-- 9. Actions Column (Combined 3 Official Icons) -->
@@ -224,9 +275,21 @@
                             </a>
 
                             <!-- Select / Mozhakkara -->
-                            <a href="{{ route('admin.reports.show', $app->id) }}" class="mohe-icon-btn mohe-icon-navy" title="عرض مذكرة العرض والوثائق" aria-label="عرض المذكرة">
+                            <a href="{{ route('admin.reports.show', $app->id) }}" target="_blank" class="mohe-icon-btn mohe-icon-navy" title="فتح مذكرة العرض الرسمية (PDF / طباعة)" aria-label="عرض المذكرة">
                                 <i class="fa-solid fa-file-invoice"></i>
                             </a>
+
+                            <!-- Permanent Delete (Admin allowed in ANY status) -->
+                            <form action="{{ route('admin.applications.destroy', $app->id) }}"
+                                  method="POST"
+                                  class="d-inline m-0"
+                                  onsubmit="return confirm('تنبيه: هل أنت متأكد من الحذف النهائي للطلب رقم ({{ $app->application_no ?? '#' . $app->id }}) للمرشح ({{ addslashes(optional($app->candidate)->full_name ?? 'المرشح') }}) من النظام بالكامل؟\nسيُحذف الطلب وكافة مرفقاته وقراراته وسجلاته، وسيتمكن المرشح من التقديم مجدداً كأنه أول مرة ومن أي جامعة.');">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="mohe-icon-btn mohe-icon-danger" title="حذف الطلب نهائياً من النظام (بأي حالة)" aria-label="حذف الطلب نهائياً">
+                                    <i class="fa-regular fa-trash-can"></i>
+                                </button>
+                            </form>
                         </div>
                     </td>
                 </tr>
@@ -249,117 +312,101 @@
 <!-- MODALS CONTAINER (PLACED OUTSIDE TABLE TO PREVENT FLICKERING/BLINKING BUG) -->
 @foreach($applications as $app)
 
-    <!-- Modal 1: Upload Equivalence Decision -->
-    <div class="modal fade" id="decisionModal{{ $app->id }}" tabindex="-1" aria-labelledby="decisionModalLabel{{ $app->id }}" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow-lg" style="border-top: 4px solid var(--heritage-gold) !important; border-radius: 4px;">
-                <form action="{{ route('admin.applications.update_status', $app->id) }}" method="POST" enctype="multipart/form-data">
-                    @csrf
-                    @method('PATCH')
-                    <input type="hidden" name="status" value="تم الصدور">
-                    
-                    <div class="modal-header text-white" style="background-color: var(--imperial-navy);">
-                        <h5 class="modal-title fs-6 fw-bold" id="decisionModalLabel{{ $app->id }}">
-                            <i class="fa-solid fa-stamp me-2" style="color: var(--heritage-gold-light);"></i> إرفاق قرار تعادل صادر للطالب {{ $app->candidate->full_name ?? '' }}
-                        </h5>
-                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="إغلاق"></button>
-                    </div>
-
-                    <div class="modal-body p-4">
-                        <div class="mb-3">
-                            <label class="form-label fw-bold" style="color: var(--imperial-navy);">رقم القرار الوزاري :</label>
-                            <input type="text" name="decision_no" class="form-control" value="قرار-{{ $app->application_no }}/{{ date('Y') }}" required>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label fw-bold" style="color: var(--imperial-navy);">رفع صورة / نسخة قرار التعادل (PDF/صورة) :</label>
-                            <input type="file" name="decision_file" class="form-control" accept=".pdf,image/*" required>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label fw-bold" style="color: var(--imperial-navy);">ملاحظات القرار :</label>
-                            <textarea name="notes" class="form-control" rows="2" placeholder="ملاحظات مجلس التعليم العالي"></textarea>
-                        </div>
-                    </div>
-
-                    <div class="modal-footer bg-light">
-                        <button type="button" class="btn btn-outline-navy" data-bs-dismiss="modal">إلغاء</button>
-                        <button type="submit" class="btn btn-gold-cta px-4 fw-bold"><i class="fa-solid fa-floppy-disk me-1"></i> حفظ وتنزيل القرار للجامعة</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal 2: Messages & Notifications -->
+    <!-- Modal: WhatsApp-Style Official Chat Modal -->
     <div class="modal fade" id="messageModal{{ $app->id }}" tabindex="-1" aria-labelledby="messageModalLabel{{ $app->id }}" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
-            <div class="modal-content border-0 shadow-lg" style="border-top: 4px solid var(--heritage-gold) !important; border-radius: 4px;">
-                <div class="modal-header text-white" style="background: var(--mohe-header-bg);">
-                    <h5 class="modal-title fs-6 fw-bold" id="messageModalLabel{{ $app->id }}">
-                        <i class="fa-solid fa-comments me-2" style="color: var(--heritage-gold-light, #FED488);"></i> الرسائل والإشعارات مع الجامعة - طلب رقم {{ $app->application_no }}
-                    </h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+        <div class="modal-dialog modal-dialog-centered wa-modal-dialog">
+            <div class="modal-content wa-modal-content">
+                <!-- Sleek Top Chat Header -->
+                <div class="wa-modal-header">
+                    <div class="wa-modal-peer">
+                        <div class="wa-modal-avatar">
+                            <i class="fa-solid fa-building-columns"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h6 class="wa-modal-peer-name" id="messageModalLabel{{ $app->id }}">
+                                {{ optional($app->candidate)->full_name ?? 'محادثة الطلب' }}
+                            </h6>
+                            <div class="wa-modal-peer-sub">
+                                <span>{{ optional($app->workUniversity)->name ?? 'الجامعة' }}</span>
+                                <span>•</span>
+                                <span dir="ltr" style="font-family: monospace;">{{ $app->application_no ?? ('#' . $app->id) }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="wa-modal-hdr-actions">
+                        <a href="{{ route('admin.messages.index', ['application_id' => $app->id]) }}"
+                           class="wa-modal-hdr-icon"
+                           title="فتح في مركز المراسلات الكامل"
+                           aria-label="فتح المحادثة الكاملة">
+                            <i class="fa-solid fa-up-right-from-square"></i>
+                        </a>
+                        <button type="button" class="wa-modal-hdr-icon" data-bs-dismiss="modal" title="إغلاق" aria-label="إغلاق">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
                 </div>
 
-                <div class="modal-body p-4">
-                    <!-- Chat History Box -->
-                    <div class="messages-chat-box p-3 rounded border mb-4" style="max-height: 350px; overflow-y: auto; background-color: #f8fafc;">
-                        @forelse($app->messages as $msg)
-                            @php
-                                $isOutgoing = ($msg->sender_id == (Auth::id() ?? 1) 
-                                            || (optional($msg->sender)->user_type ?? '') == 'admin' 
-                                            || (optional($msg->sender)->role ?? '') == 'admin'
-                                            || (optional($msg->sender)->role_id == 1));
-                            @endphp
-                            <div class="mohe-chat-row {{ $isOutgoing ? 'outgoing' : 'incoming' }}" style="margin-bottom: 12px; display: flex; {{ $isOutgoing ? 'justify-content: flex-start;' : 'justify-content: flex-end;' }}">
-                                <div class="mohe-chat-bubble {{ $isOutgoing ? 'outgoing' : 'incoming' }}" 
-                                     style="max-width: 80%; min-width: 180px; padding: 10px 14px; border-radius: 12px; {{ $isOutgoing ? 'background: var(--mohe-header-bg) !important; color: #ffffff !important; border: 1px solid rgba(197, 160, 89, 0.3); border-bottom-left-radius: 2px;' : 'background: #ffffff !important; color: #1e293b !important; border: 1px solid #cbd5e1; border-bottom-right-radius: 2px;' }} box-shadow: 0 2px 6px rgba(0,0,0,0.08);">
-                                    <!-- Sender Badge -->
-                                    <div class="mohe-chat-bubble-sender" style="font-size: 0.78rem; font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 4px; {{ $isOutgoing ? 'color: #FED488 !important;' : 'color: var(--mohe-primary) !important;' }}">
-                                        @if($isOutgoing)
-                                            <i class="fa-solid fa-shield-halved fs-8"></i> مدير التعادل (الوزارة)
-                                        @else
-                                            <i class="fa-solid fa-building-columns fs-8"></i> {{ optional($app->workUniversity)->name ?? ($msg->sender->name ?? 'الجامعة') }}
-                                        @endif
-                                    </div>
+                <!-- WhatsApp-Style Soft Messages Canvas -->
+                <div class="wa-modal-canvas messages-chat-box">
+                    @forelse($app->messages as $msg)
+                        @php
+                            $isOutgoing = ($msg->sender_id == (Auth::id() ?? 1)
+                                        || (optional($msg->sender)->user_type ?? '') == 'admin'
+                                        || (optional($msg->sender)->role ?? '') == 'admin'
+                                        || (optional($msg->sender)->role_id == 1));
+                        @endphp
+                        <div class="wa-msg-row {{ $isOutgoing ? 'outgoing' : 'incoming' }}">
+                            <div class="wa-msg-bubble {{ $isOutgoing ? 'outgoing' : 'incoming' }}">
+                                <div class="wa-msg-sender">
+                                    @if($isOutgoing)
+                                        <i class="fa-solid fa-shield-halved" style="font-size: 0.68rem;"></i>
+                                        <span>مدير التعادل</span>
+                                    @else
+                                        <i class="fa-solid fa-building-columns" style="font-size: 0.68rem;"></i>
+                                        <span>{{ optional($app->workUniversity)->name ?? ($msg->sender->name ?? 'الجامعة') }}</span>
+                                    @endif
+                                </div>
 
-                                    <!-- Message Text -->
-                                    <p class="mohe-chat-bubble-text" style="margin: 0; white-space: pre-line; font-size: 0.90rem; line-height: 1.55; {{ $isOutgoing ? 'color: #ffffff !important;' : 'color: #1e293b !important;' }}">
-                                        {{ $msg->message }}
-                                    </p>
+                                <p class="wa-msg-body">{{ $msg->message }}</p>
 
-                                    <!-- Message Meta: Time -->
-                                    <div class="mohe-chat-bubble-meta" style="display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 5px; font-size: 0.70rem; {{ $isOutgoing ? 'color: rgba(255, 255, 255, 0.8) !important;' : 'color: #64748b !important;' }}">
-                                        <span>{{ $msg->created_at ? $msg->created_at->format('d/m/Y h:i A') : '' }}</span>
-                                        @if($isOutgoing)
-                                            <i class="fa-solid fa-check-double" style="color: #FED488; font-size: 0.75rem;" title="{{ $msg->is_read ? 'تمت القراءة' : 'تم التسليم' }}"></i>
-                                        @endif
-                                    </div>
+                                <div class="wa-msg-meta">
+                                    <span dir="ltr">{{ $msg->created_at ? $msg->created_at->format('d/m H:i') : '' }}</span>
+                                    @if($isOutgoing)
+                                        <i class="fa-solid fa-check-double wa-msg-tick" title="{{ $msg->is_read ? 'تمت القراءة' : 'تم التسليم' }}"></i>
+                                    @endif
                                 </div>
                             </div>
-                        @empty
-                            <p class="text-center text-muted py-4 m-0"><i class="fa-regular fa-comments fs-3 d-block mb-2 opacity-50"></i>لا توجد رسائل سابقة بخصوص هذا الطلب.</p>
-                        @endforelse
-                    </div>
-
-                    <!-- Send Message Form or Read-Only Notice -->
-                    @if($app->isArchived())
-                        <div class="alert alert-light border d-flex align-items-center justify-content-center gap-2 py-3 mb-0 text-muted fw-bold">
-                            <i class="fa-solid fa-lock text-warning"></i>
-                            <span>المعاملة مؤرشفة رسمياً ومغلقة (للاطلاع فقط)</span>
                         </div>
-                    @else
-                        <form action="{{ route('admin.applications.send_message', $app->id) }}" method="POST">
-                            @csrf
-                            <div class="mb-3">
-                                <label class="form-label fw-bold" style="color: var(--mohe-primary);">إرسال رسالة/إشعار موجه للجامعة بخصوص هذا الطلب :</label>
-                                <textarea name="message" class="form-control" rows="3" placeholder="اكتب ملاحظاتك أو طلب الاستكمال هنا..." required></textarea>
-                            </div>
-                            <div class="text-end">
-                                <button type="submit" class="btn btn-gold-cta px-4 py-2"><i class="fa-solid fa-paper-plane me-1"></i> إرسال الرسالة للجامعة</button>
-                            </div>
-                        </form>
-                    @endif
+                    @empty
+                        <div class="wa-modal-empty">
+                            <i class="fa-regular fa-comments fs-3 d-block mb-2 opacity-50"></i>
+                            لا توجد رسائل سابقة لهذا الطلب.
+                        </div>
+                    @endforelse
                 </div>
+
+                <!-- Compact Icon-Driven Composer Dock -->
+                @if($app->isArchived())
+                    <div class="wa-modal-locked">
+                        <i class="fa-solid fa-lock"></i>
+                        <span>المعاملة مؤرشفة (للاطلاع فقط)</span>
+                    </div>
+                @else
+                    <div class="wa-modal-composer">
+                        <form action="{{ route('admin.applications.send_message', $app->id) }}" method="POST" class="wa-modal-form">
+                            @csrf
+                            <textarea name="message"
+                                      class="wa-modal-input"
+                                      rows="1"
+                                      placeholder="اكتب رسالة للجامعة..."
+                                      required></textarea>
+                            <button type="submit" class="wa-modal-send-btn" title="إرسال الرسالة" aria-label="إرسال">
+                                <i class="fa-solid fa-paper-plane"></i>
+                            </button>
+                        </form>
+                    </div>
+                @endif
             </div>
         </div>
     </div>

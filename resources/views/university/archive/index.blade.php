@@ -3,7 +3,7 @@
 @section('title', 'أرشيف القرارات والمعاملات الصادرة - بوابة الجامعات')
 
 @push('styles')
-<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ asset('vendor/fonts/fonts.css') }}">
 <style>
     .archive-page-wrapper {
         --bg-page: #f5f7fa;
@@ -14,56 +14,54 @@
         font-family: 'Tajawal', sans-serif;
     }
 
-    /* شريط الأرشيف الرسمي بتدرج شفاف فاتح */
+    /* 1. شريط الأرشيف الرسمي الهادئ (أبيض نقي بطابع حكومي رسمي) */
     .hero-archive-card {
-        background: var(--mohe-banner-bg);
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
-        border-radius: 14px;
-        padding: 22px 28px;
+        background: #ffffff;
+        border-radius: 10px;
+        padding: 18px 24px;
         color: var(--mohe-primary);
         display: flex;
         align-items: center;
         justify-content: space-between;
         position: relative;
         overflow: hidden;
-        box-shadow: 0 2px 10px rgba(15, 27, 45, 0.04);
-        border: 1px solid var(--mohe-tint-border);
-        border-top: 3px solid var(--heritage-gold);
-        margin-bottom: 22px;
+        border: 1px solid #e2e8f0;
+        border-right: 3px solid var(--mohe-primary);
+        margin-bottom: 18px;
         flex-wrap: wrap;
         gap: 14px;
     }
 
     .hero-archive-text h2 {
-        font-size: 1.4rem;
-        font-weight: 800;
+        font-size: 1.2rem;
+        font-weight: 500;
         display: flex;
         align-items: center;
-        gap: 12px;
-        margin-bottom: 6px;
+        gap: 10px;
+        margin-bottom: 4px;
         color: var(--mohe-primary);
     }
 
     .hero-archive-text p {
-        color: #475569;
-        font-size: 0.9rem;
+        color: #64748b;
+        font-size: 0.86rem;
+        font-weight: 400;
         margin-bottom: 0;
     }
 
     .hero-cta-btn {
         display: inline-flex;
         align-items: center;
-        gap: 10px;
+        gap: 8px;
         background: var(--mohe-primary);
         color: #ffffff !important;
-        font-weight: 700;
-        font-size: 0.9rem;
-        padding: 10px 20px;
-        border-radius: 10px;
+        font-weight: 500;
+        font-size: 0.86rem;
+        padding: 9px 18px;
+        border-radius: 8px;
         border: 1px solid var(--mohe-primary);
         cursor: pointer;
-        transition: all 0.2s ease;
+        transition: all 0.16s ease;
         text-decoration: none !important;
         white-space: nowrap;
     }
@@ -74,70 +72,71 @@
         color: #ffffff !important;
     }
 
-    /* 2. KPI CARDS */
+    /* 2. بطاقات المؤشرات (أحادية اللون وهادئة) */
     .archive-kpi-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-        gap: 14px;
-        margin-bottom: 22px;
+        grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+        gap: 12px;
+        margin-bottom: 18px;
     }
 
     .kpi-tile {
         background: #ffffff;
-        border: 1px solid var(--border-subtle);
-        border-radius: 14px;
-        padding: 16px 18px;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 14px 16px;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        transition: all 0.2s ease;
+        transition: all 0.16s ease;
         text-decoration: none !important;
         color: inherit;
     }
 
     .kpi-tile:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 20px rgba(0,0,0,0.04);
-        border-color: var(--accent-gold);
+        border-color: #cbd5e1;
+        background: #fafbfc;
     }
 
     .kpi-tile.active {
-        border-color: var(--accent-gold);
-        background: #fffdf7;
-        box-shadow: 0 4px 15px rgba(197, 155, 39, 0.12);
+        border-color: var(--mohe-primary);
+        background: #f8fafc;
     }
 
     .kpi-tile-info span {
         display: block;
-        font-size: 0.8rem;
-        color: var(--text-muted);
-        font-weight: 600;
-        margin-bottom: 4px;
+        font-size: 0.79rem;
+        color: #64748b;
+        font-weight: 400;
+        margin-bottom: 3px;
     }
 
     .kpi-tile-info strong {
-        font-size: 1.45rem;
-        font-weight: 800;
-        color: var(--secondary-navy);
+        font-size: 1.32rem;
+        font-weight: 600;
+        color: #0f172a;
         font-family: 'Plus Jakarta Sans', 'Tajawal', sans-serif;
     }
 
     .kpi-tile-icon {
-        width: 44px;
-        height: 44px;
-        border-radius: 10px;
+        width: 38px;
+        height: 38px;
+        border-radius: 8px;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 1.15rem;
+        font-size: 0.98rem;
+        background: #f8fafc;
+        color: #475569;
+        border: 1px solid #e2e8f0;
     }
 
-    .kpi-gold { background: #f7f3ea; color: #6e531b; }
+    .kpi-gold,
     .kpi-emerald,
     .kpi-sky,
-    .kpi-indigo { background: var(--mohe-tint-bg); color: var(--mohe-primary); }
-    .kpi-amber { background: #f1f5f9; color: #475569; }
-    .kpi-rose { background: #fef2f2; color: #991b1b; }
+    .kpi-indigo,
+    .kpi-amber,
+    .kpi-rose { background: #f8fafc; color: #475569; }
 
     /* 3. FILTER SLAB */
     .archive-filter-slab {
@@ -303,182 +302,156 @@
 
     .archive-table th {
         background: #f8fafc;
-        color: var(--text-muted);
-        font-size: 0.82rem;
-        font-weight: 700;
-        padding: 13px 18px;
-        border-bottom: 1.5px solid var(--border-subtle);
+        color: #64748b;
+        font-size: 0.8rem;
+        font-weight: 500;
+        padding: 12px 14px;
+        border-bottom: 1px solid #e2e8f0;
         white-space: nowrap;
     }
 
     .archive-table td {
-        padding: 14px 18px;
+        padding: 12px 14px;
         border-bottom: 1px solid #f1f5f9;
-        font-size: 0.88rem;
+        font-size: 0.86rem;
         vertical-align: middle;
+        color: #334155;
     }
 
     .archive-table tr:hover td {
-        background: var(--mohe-tint-bg);
+        background: #fafbfc;
     }
 
     .app-no-badge {
-        font-family: monospace;
-        font-weight: 800;
-        color: #334155;
-        background: #f1f5f9;
-        padding: 4px 8px;
+        font-family: ui-monospace, 'Cascadia Mono', monospace;
+        font-weight: 500;
+        font-size: 0.82rem;
+        color: #1e293b;
+        background: #f8fafc;
+        padding: 4px 9px;
         border-radius: 6px;
         border: 1px solid #e2e8f0;
         display: inline-block;
+        white-space: nowrap;
+        letter-spacing: 0.2px;
     }
 
     .cand-name {
-        font-weight: 800;
-        color: var(--mohe-primary);
+        font-weight: 500;
+        color: #0f172a;
         display: block;
-        font-size: 0.92rem;
+        font-size: 0.9rem;
+        white-space: nowrap;
     }
 
     .cand-natid {
-        font-family: monospace;
-        font-size: 0.76rem;
+        font-family: ui-monospace, 'Cascadia Mono', monospace;
+        font-size: 0.77rem;
         color: #64748b;
-        display: flex;
+        display: inline-flex;
         align-items: center;
         gap: 4px;
         margin-top: 2px;
+        white-space: nowrap;
     }
 
     .pill-degree {
-        font-size: 0.8rem;
-        font-weight: 700;
-        padding: 4px 10px;
+        font-size: 0.79rem;
+        font-weight: 500;
+        padding: 4px 9px;
         border-radius: 6px;
         display: inline-flex;
         align-items: center;
         gap: 5px;
+        white-space: nowrap;
+        background: #f8fafc;
+        color: #334155;
+        border: 1px solid #e2e8f0;
     }
 
-    .pill-phd { background: var(--mohe-tint-bg-strong); color: var(--mohe-primary); border: 1px solid var(--mohe-tint-border); }
-    .pill-theo { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
-    .pill-app { background: #f8fafc; color: #475569; border: 1px solid #cbd5e1; }
-    .pill-fac { background: #f7f3ea; color: #6e531b; border: 1px solid #dfd1b1; }
+    .pill-phd,
+    .pill-theo,
+    .pill-app,
+    .pill-fac { background: #f8fafc; color: #334155; border: 1px solid #e2e8f0; }
 
-    .status-badge-issued {
-        background: var(--mohe-tint-bg-strong);
-        color: var(--mohe-primary);
-        border: 1px solid var(--mohe-tint-border);
-        padding: 4px 10px;
-        border-radius: 20px;
-        font-weight: 800;
-        font-size: 0.78rem;
+    .status-text-clean {
         display: inline-flex;
         align-items: center;
-        gap: 5px;
+        gap: 6px;
+        font-size: 0.82rem;
+        font-weight: 500;
+        color: #334155;
+        white-space: nowrap;
     }
 
-    .status-badge-rejected {
-        background: #fef2f2;
-        color: #991b1b;
-        border: 1px solid #fecaca;
-        padding: 4px 10px;
-        border-radius: 20px;
-        font-weight: 800;
-        font-size: 0.78rem;
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
+    .status-dot-issued {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--mohe-primary, #094239);
+        flex-shrink: 0;
+    }
+
+    .status-dot-rejected {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #881337;
+        flex-shrink: 0;
     }
 
     .decision-info-box {
         display: flex;
         flex-direction: column;
         gap: 2px;
+        white-space: nowrap;
     }
 
     .decision-no {
-        font-weight: 800;
-        color: var(--mohe-primary);
-        font-size: 0.85rem;
+        font-weight: 500;
+        color: #0f172a;
+        font-size: 0.84rem;
     }
 
     .decision-date {
-        font-size: 0.76rem;
+        font-size: 0.75rem;
         color: #64748b;
     }
 
-    /* ACTION BUTTONS */
+    /* أزرار الإجراءات (أيقونات موحدة وهادئة) */
     .action-btns-cluster {
         display: flex;
         align-items: center;
         justify-content: center;
         gap: 6px;
-    }
-
-    .btn-act-gold {
-        background: var(--heritage-gold);
-        color: #ffffff !important;
-        border: none;
-        padding: 7px 12px;
-        border-radius: 8px;
-        font-size: 0.8rem;
-        font-weight: 700;
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        text-decoration: none !important;
-        box-shadow: 0 2px 8px rgba(184, 150, 76, 0.25);
-        transition: all 0.2s;
         white-space: nowrap;
-    }
-
-    .btn-act-gold:hover {
-        background: var(--heritage-gold-dark);
-        transform: translateY(-1px);
-    }
-
-    .btn-act-bundle {
-        background: var(--mohe-primary);
-        color: #ffffff !important;
-        border: none;
-        padding: 7px 12px;
-        border-radius: 8px;
-        font-size: 0.8rem;
-        font-weight: 700;
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        text-decoration: none !important;
-        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
-        transition: all 0.2s;
-        white-space: nowrap;
-    }
-
-    .btn-act-bundle:hover {
-        background: var(--mohe-primary-dark);
-        transform: translateY(-1px);
     }
 
     .btn-act-icon {
-        width: 32px;
-        height: 32px;
-        border-radius: 8px;
-        border: 1px solid var(--border-subtle);
+        width: 34px;
+        height: 34px;
+        border-radius: 7px;
+        border: 1px solid #d5dde6;
         background: #ffffff;
-        color: #475569;
+        color: #334155;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 0.85rem;
-        transition: all 0.2s;
+        font-size: 0.88rem;
+        transition: all 0.15s ease;
         text-decoration: none !important;
     }
 
     .btn-act-icon:hover {
-        background: var(--mohe-tint-bg);
+        background: var(--mohe-primary);
+        color: #ffffff !important;
+        border-color: var(--mohe-primary);
+    }
+
+    .btn-act-icon-primary {
+        background: #f8fafc;
         color: var(--mohe-primary);
-        border-color: var(--mohe-tint-border);
+        border-color: #cbd5e1;
     }
 </style>
 @endpush
@@ -490,7 +463,7 @@
     <section class="hero-archive-card">
         <div class="hero-archive-text">
             <h2>
-                <i class="fa-solid fa-stamp" style="color: var(--accent-gold);"></i>
+                <i class="fa-solid fa-box-archive" style="color: var(--mohe-primary); opacity: 0.85;"></i>
                 أرشيف القرارات والمعاملات الصادرة
             </h2>
             <p>
@@ -571,10 +544,10 @@
             <div class="filter-controls-row">
                 <div class="archive-search-box">
                     <i class="fa-solid fa-magnifying-glass"></i>
-                    <input type="text" name="search" id="uniArchiveSearchInput" value="{{ $search }}" placeholder="ابحث برقم المعاملة، اسم المرشح، الرقم الوطني، أو رقم القرار...">
+                    <input type="search" name="search" id="uniArchiveSearchInput" autocomplete="off" value="{{ $search }}" placeholder="ابحث برقم المعاملة، اسم المرشح، الرقم الوطني، أو رقم القرار...">
                 </div>
 
-                <select name="university_id" id="uniArchiveUniversitySelect" class="archive-select" onchange="this.form.submit()">
+                <select name="university_id" id="uniArchiveUniversitySelect" class="archive-select">
                     <option value="">جميع الجامعات (الحكومية والخاصة)</option>
                     @foreach($universitiesGrouped as $groupLabel => $groupUnis)
                         @if($groupUnis->isNotEmpty())
@@ -589,7 +562,7 @@
                     @endforeach
                 </select>
 
-                <select name="year" id="uniArchiveYearSelect" class="archive-select" onchange="syncUniExportYearLabel(); this.form.submit()">
+                <select name="year" id="uniArchiveYearSelect" class="archive-select" onchange="syncUniExportYearLabel();">
                     <option value="">جميع السنوات</option>
                     @foreach($years as $y)
                         <option value="{{ $y }}" {{ (string) request('year') === (string) $y ? 'selected' : '' }}>عام {{ $y }}</option>
@@ -613,23 +586,23 @@
             </div>
 
             <!-- Track Tabs -->
-            <div class="archive-track-tabs">
-                <a href="{{ route('university.archive', array_merge(request()->query(), ['track' => 'all'])) }}" class="track-tab-btn {{ (!request('track') || request('track') == 'all') ? 'active' : '' }}">
+            <div class="archive-track-tabs" id="uni-archive-tabs" data-ajax-sync="1">
+                <a href="{{ route('university.archive', array_merge(request()->query(), ['track' => 'all'])) }}" data-ajax-nav="1" class="track-tab-btn {{ (!request('track') || request('track') == 'all') ? 'active' : '' }}">
                     <i class="fa-solid fa-list-check"></i> الكل
                 </a>
-                <a href="{{ route('university.archive', array_merge(request()->query(), ['track' => 'phd'])) }}" class="track-tab-btn {{ request('track') == 'phd' ? 'active' : '' }}">
+                <a href="{{ route('university.archive', array_merge(request()->query(), ['track' => 'phd'])) }}" data-ajax-nav="1" class="track-tab-btn {{ request('track') == 'phd' ? 'active' : '' }}">
                     <i class="fa-solid fa-graduation-cap"></i> الدكتوراه
                 </a>
-                <a href="{{ route('university.archive', array_merge(request()->query(), ['track' => 'master-theo'])) }}" class="track-tab-btn {{ request('track') == 'master-theo' ? 'active' : '' }}">
+                <a href="{{ route('university.archive', array_merge(request()->query(), ['track' => 'master-theo'])) }}" data-ajax-nav="1" class="track-tab-btn {{ request('track') == 'master-theo' ? 'active' : '' }}">
                     <i class="fa-solid fa-book-bookmark"></i> الماجستير النظري
                 </a>
-                <a href="{{ route('university.archive', array_merge(request()->query(), ['track' => 'master-app'])) }}" class="track-tab-btn {{ request('track') == 'master-app' ? 'active' : '' }}">
+                <a href="{{ route('university.archive', array_merge(request()->query(), ['track' => 'master-app'])) }}" data-ajax-nav="1" class="track-tab-btn {{ request('track') == 'master-app' ? 'active' : '' }}">
                     <i class="fa-solid fa-screwdriver-wrench"></i> الماجستير التطبيقي
                 </a>
-                <a href="{{ route('university.archive', array_merge(request()->query(), ['track' => 'faculty'])) }}" class="track-tab-btn {{ request('track') == 'faculty' ? 'active' : '' }}">
+                <a href="{{ route('university.archive', array_merge(request()->query(), ['track' => 'faculty'])) }}" data-ajax-nav="1" class="track-tab-btn {{ request('track') == 'faculty' ? 'active' : '' }}">
                     <i class="fa-solid fa-chalkboard-user"></i> سماح التدريس
                 </a>
-                <a href="{{ route('university.archive', array_merge(request()->query(), ['track' => 'rejected'])) }}" class="track-tab-btn {{ request('track') == 'rejected' ? 'active' : '' }}">
+                <a href="{{ route('university.archive', array_merge(request()->query(), ['track' => 'rejected'])) }}" data-ajax-nav="1" class="track-tab-btn {{ request('track') == 'rejected' ? 'active' : '' }}">
                     <i class="fa-solid fa-triangle-exclamation"></i> عدم الموافقة
                 </a>
             </div>
@@ -637,13 +610,13 @@
     </section>
 
     <!-- 4. DATA TABLE -->
-    <section class="archive-table-card">
+    <section class="archive-table-card" id="uni-archive-results" data-ajax-results="1">
         <div class="archive-table-head">
-            <h3>
-                <i class="fa-solid fa-folder-closed" style="color: var(--accent-gold);"></i>
+            <h3 style="font-weight: 500; font-size: 0.98rem;">
+                <i class="fa-regular fa-folder-closed" style="color: #64748b;"></i>
                 سجل القرارات الأكاديمية المؤرشفة
             </h3>
-            <span class="text-muted fs-8 fw-bold">عرض {{ $archivedApplications->total() }} معاملة</span>
+            <span class="text-muted fs-8" style="font-weight: 500;">عرض {{ $archivedApplications->total() }} معاملة</span>
         </div>
 
         <div class="archive-table-responsive">
@@ -672,47 +645,57 @@
                             $decision = $app->latestDecision ?? $app->decisions->first();
                         @endphp
                         <tr>
-                            <td>
+                            <td style="white-space: nowrap;">
                                 <span class="app-no-badge">{{ $app->application_no ?? ('#' . $app->id) }}</span>
                             </td>
-                            <td>
+                            <td style="white-space: nowrap;">
                                 <span class="cand-name">{{ optional($app->candidate)->full_name ?? 'مرشح غير محدد' }}</span>
                                 <span class="cand-natid">
-                                    <i class="fa-regular fa-id-card text-muted"></i>
+                                    <i class="fa-regular fa-id-card" style="color: #94a3b8;"></i>
                                     {{ optional($app->candidate)->national_id ?? optional($app->candidate)->id_number ?? '—' }}
                                 </span>
                             </td>
-                            <td>
+                            <td style="white-space: nowrap;">
                                 @if($isDoc)
-                                    <span class="pill-degree pill-phd"><i class="fa-solid fa-graduation-cap"></i> {{ $app->request_type }}</span>
+                                    <span class="pill-degree"><i class="fa-solid fa-graduation-cap" style="color: #64748b;"></i> {{ $app->request_type }}</span>
                                 @elseif($isMasterTheo)
-                                    <span class="pill-degree pill-theo"><i class="fa-solid fa-book-open"></i> {{ $app->request_type }}</span>
+                                    <span class="pill-degree"><i class="fa-solid fa-book-open" style="color: #64748b;"></i> {{ $app->request_type }}</span>
                                 @elseif($isMasterApp)
-                                    <span class="pill-degree pill-app"><i class="fa-solid fa-screwdriver-wrench"></i> {{ $app->request_type }}</span>
+                                    <span class="pill-degree"><i class="fa-solid fa-screwdriver-wrench" style="color: #64748b;"></i> {{ $app->request_type }}</span>
                                 @elseif($isFac)
-                                    <span class="pill-degree pill-fac"><i class="fa-solid fa-chalkboard-user"></i> {{ $app->request_type }}</span>
+                                    <span class="pill-degree"><i class="fa-solid fa-chalkboard-user" style="color: #64748b;"></i> {{ $app->request_type }}</span>
                                 @else
-                                    <span class="pill-degree pill-theo"><i class="fa-solid fa-file-lines"></i> {{ $app->request_type ?? 'تعادل' }}</span>
+                                    <span class="pill-degree"><i class="fa-regular fa-file-lines" style="color: #64748b;"></i> {{ $app->request_type ?? 'تعادل' }}</span>
+                                @endif
+                                @if(method_exists($app, 'isTransfer') && $app->isTransfer())
+                                    <div style="font-size: 0.72rem; color: #64748b; margin-top: 4px;">
+                                        <i class="fa-solid fa-right-left me-1" style="font-size: 0.65rem;"></i>
+                                        منقول من: {{ $app->parentApplication?->workUniversity?->name ?? 'جامعة سابقة' }}
+                                    </div>
+                                @elseif(method_exists($app, 'isUpgradeWithTransfer') && $app->isUpgradeWithTransfer())
+                                    <div style="font-size: 0.72rem; color: #64748b; margin-top: 4px;">
+                                        <i class="fa-solid fa-right-left me-1" style="font-size: 0.65rem;"></i>
+                                        ترقية ونقل من: {{ $app->parentApplication?->workUniversity?->name ?? 'جامعة سابقة' }}
+                                    </div>
                                 @endif
                             </td>
                             <td>
-                                <div style="font-weight: 700; color: #1e293b;">{{ $app->work_faculty ?? 'غير محدد' }}</div>
-                                <div style="font-size: 0.78rem; color: #64748b;">{{ $app->work_department ?? '' }}</div>
+                                <div style="font-weight: 500; color: #1e293b;">{{ $app->work_faculty ?? 'غير محدد' }}</div>
+                                <div style="font-size: 0.77rem; color: #64748b;">{{ $app->work_department ?? '' }}</div>
                             </td>
-                            <td>
+                            <td style="white-space: nowrap;">
                                 @if($decision)
                                     <div class="decision-info-box">
                                         <span class="decision-no">
-                                            <i class="fa-solid fa-stamp text-warning me-1"></i>
+                                            <i class="fa-solid fa-stamp me-1" style="color: #64748b; font-size: 0.76rem;"></i>
                                             {{ $decision->decision_no ?? ('قرار #' . $app->application_no) }}
                                         </span>
                                         <span class="decision-date">
                                             {{ $decision->decision_date ? \Carbon\Carbon::parse($decision->decision_date)->format('d/m/Y') : ($app->updated_at ? $app->updated_at->format('d/m/Y') : '—') }}
                                         </span>
                                         @if(($isDoc || $isMasterTheo) && ($decision->eligibility_decision_no || $decision->eligibility_decision_date))
-                                            <span class="decision-date" style="color: var(--mohe-primary); font-weight: 700; margin-top: 2px;">
-                                                <i class="fa-solid fa-certificate me-1"></i>
-                                                أهلية رقم: {{ $decision->eligibility_decision_no ?: '—' }}
+                                            <span class="decision-date" style="color: #475569; margin-top: 2px;">
+                                                أهلية: {{ $decision->eligibility_decision_no ?: '—' }}
                                                 @if($decision->eligibility_decision_date)
                                                     ({{ \Carbon\Carbon::parse($decision->eligibility_decision_date)->format('d/m/Y') }})
                                                 @endif
@@ -723,37 +706,39 @@
                                     <span class="text-muted fs-8">صادر أصولاً</span>
                                 @endif
                             </td>
-                            <td>
+                            <td style="white-space: nowrap;">
                                 @if($isRejected)
-                                    <span class="status-badge-rejected">
-                                        <i class="fa-solid fa-circle-xmark"></i> مرفوض
+                                    <span class="status-text-clean">
+                                        <span class="status-dot-rejected"></span>
+                                        <span>مرفوض</span>
                                     </span>
                                 @else
-                                    <span class="status-badge-issued">
-                                        <i class="fa-solid fa-circle-check"></i> معتمدة (تم الصدور)
+                                    <span class="status-text-clean">
+                                        <span class="status-dot-issued"></span>
+                                        <span>تم الصدور</span>
                                     </span>
                                 @endif
                             </td>
-                            <td style="text-align: center;">
+                            <td style="text-align: center; white-space: nowrap;">
                                 <div class="action-btns-cluster">
-                                    {{-- 1. Download / View Official Decision PDF --}}
-                                    <a href="{{ route('university.applications.view_decision_pdf', $app->id) }}" target="_blank" class="btn-act-gold" title="تحميل واستعراض القرار الرسمي الصادر">
-                                        <i class="fa-solid fa-stamp"></i> القرار الرسمي
+                                    {{-- 1. القرار الرسمي (أيقونة) --}}
+                                    <a href="{{ route('university.applications.view_decision_pdf', $app->id) }}" target="_blank" class="btn-act-icon btn-act-icon-primary" title="{{ $isRejected ? 'استعراض كتاب عدم الموافقة (PDF)' : 'تحميل واستعراض القرار الرسمي الصادر (PDF)' }}" aria-label="القرار الرسمي">
+                                        <i class="fa-solid fa-stamp"></i>
                                     </a>
 
-                                    {{-- 2. Download Full Merged Package (Bundle PDF) --}}
-                                    <a href="{{ route('university.applications.download_consolidated_pdf', $app->id) }}" target="_blank" class="btn-act-bundle" title="تحميل الإضبارة والمرفقات كاملة كملف مدمج (Bundle PDF)">
-                                        <i class="fa-solid fa-file-zipper"></i> الإضبارة المدمجة
+                                    {{-- 2. الإضبارة المدمجة (أيقونة) --}}
+                                    <a href="{{ route('university.applications.download_consolidated_pdf', $app->id) }}" target="_blank" class="btn-act-icon btn-act-icon-primary" title="تحميل الإضبارة والمرفقات كاملة كملف مدمج (Bundle PDF)" aria-label="الإضبارة المدمجة">
+                                        <i class="fa-solid fa-file-pdf"></i>
                                     </a>
 
-                                    {{-- 3. View Mozhakkara --}}
-                                    <a href="{{ route('university.applications.mozhakkara', $app->id) }}" target="_blank" class="btn-act-icon" title="معاينة مذكرة العرض">
-                                        <i class="fa-solid fa-file-lines text-secondary"></i>
+                                    {{-- 3. مذكرة العرض (أيقونة) --}}
+                                    <a href="{{ route('university.applications.mozhakkara', $app->id) }}" target="_blank" class="btn-act-icon" title="معاينة مذكرة العرض" aria-label="مذكرة العرض">
+                                        <i class="fa-regular fa-file-lines"></i>
                                     </a>
 
-                                    {{-- 4. Audit Trail Messages (Read-Only) --}}
-                                    <a href="{{ route('university.messages', ['application_id' => $app->id]) }}" class="btn-act-icon" title="سجل المراسلات التاريخي (للاطلاع فقط)">
-                                        <i class="fa-solid fa-comment-dots text-muted"></i>
+                                    {{-- 4. سجل المراسلات (أيقونة) --}}
+                                    <a href="{{ route('university.messages', ['application_id' => $app->id]) }}" class="btn-act-icon" title="سجل المراسلات التاريخي (للاطلاع فقط)" aria-label="المراسلات">
+                                        <i class="fa-regular fa-comment-dots"></i>
                                     </a>
                                 </div>
                             </td>

@@ -17,10 +17,6 @@
     <meta charset="UTF-8">
     <title>{{ $decisionTitle ?? 'قرار رسمي' }}</title>
     <style>
-        @if(!empty($decisionFont['google_import_url']))
-        @import url('{{ $decisionFont['google_import_url'] }}');
-        @endif
-
         @font-face {
             font-family: 'IBMPlexArabicLocal';
             src: url("file:///{{ $fontPath }}") format('truetype');
@@ -201,13 +197,13 @@
             <div>بناءً على أحكام قانون تنظيم الجامعات رقم /6/ لعام 2006، ولائحته التنفيذية.</div>
             <div>والمرسوم التشريعي رقم /36/ لعام 2001 وتعليماته التنفيذية وتعديلاتهما.</div>
             <div>وقرارات مجلس التعليم العالي ولجنة التأهيل ومعادلة الدرجات العلمية ولاسيما القرار رقم /175/ تاريخ 2022/2/16.</div>
-            <div>وقرار لجنة التأهيل ومعادلة الدرجات العلمية رقم /<span style="color: #0d6efd; font-weight: bold;">@if($decisionNo && $decisionNo !== '---'){{ $decisionNo }}@else678@endif</span>/ تاريخ {{ $decisionDate }}.</div>
+            <div>وقرار لجنة التأهيل ومعادلة الدرجات العلمية رقم /<span style="color: #0d6efd; font-weight: bold;">{{ ($decisionNo && $decisionNo !== '---') ? $decisionNo : '678' }}</span>/ تاريخ {{ $decisionDate }}.</div>
             <div>وما قررته لجنة الأهلية المنعقدة بتاريخ {{ $eligibilityDate }}</div>
         @else
             <div>بناءً على أحكام قانون تنظيم الجامعات رقم /6/ لعام 2006 وتعديلاته.</div>
             <div>وبالمرسوم التشريعي رقم /36/ لعام 2001 وتعديلاته ومستلزماته.</div>
             <div>وبقرار مجلس التعليم العالي لجنة التأهيل ومعادلة الدرجات العلمية بالإجماع القرار رقم /170/ تاريخ 2022/6/16.</div>
-            <div>وبقرار لجنة التأهيل ومعادلة الدرجات العلمية رقم /<span style="color: #0d6efd; font-weight: bold;">@if($decisionNo && $decisionNo !== '---'){{ $decisionNo }}@else89@endif</span>/ تاريخ {{ $decisionDate }}.</div>
+            <div>وبقرار لجنة التأهيل ومعادلة الدرجات العلمية رقم /<span style="color: #0d6efd; font-weight: bold;">{{ ($decisionNo && $decisionNo !== '---') ? $decisionNo : '89' }}</span>/ تاريخ {{ $decisionDate }}.</div>
             <div>وبناءً على ثبوت الأهلية العلمية بتاريخ {{ $eligibilityDate }}</div>
         @endif
     </div>

@@ -3,552 +3,475 @@
 @section('title', 'إدارة المسودات والمعاملات المحفوظة - بوابة الجامعات')
 
 @push('styles')
-<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-    .drafts-page-wrapper {
-        --bg-page: #f5f7fa;
-        --surface-card: #ffffff;
-        --border-subtle: #e2e8f0;
-        --text-main: #0f172a;
-        --text-muted: #64748b;
-        font-family: 'Tajawal', sans-serif;
+    .drafts-official-wrap {
+        color: #1e293b;
     }
 
-    /* شريط المسودات الرسمي بتدرج شفاف فاتح */
-    .hero-bento-card {
-        background: var(--mohe-banner-bg);
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
-        border-radius: 14px;
-        padding: 22px 28px;
-        color: var(--mohe-primary);
+    /* رأس الصفحة الرسمي */
+    .drafts-header-bar {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 18px 22px;
+        margin-bottom: 18px;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        position: relative;
-        overflow: hidden;
-        box-shadow: 0 2px 10px rgba(15, 27, 45, 0.04);
-        border: 1px solid var(--mohe-tint-border);
-        border-top: 3px solid var(--heritage-gold);
-        margin-bottom: 22px;
         flex-wrap: wrap;
         gap: 14px;
     }
 
-    .hero-welcome-text h2 {
-        font-size: 1.4rem;
-        font-weight: 800;
+    .drafts-header-title {
         display: flex;
         align-items: center;
         gap: 12px;
-        margin-bottom: 6px;
+    }
+
+    .drafts-header-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 8px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
         color: var(--mohe-primary);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.98rem;
+        flex-shrink: 0;
     }
 
-    .hero-welcome-text p {
-        color: #475569;
-        font-size: 0.9rem;
-        margin-bottom: 0;
+    .drafts-header-title h1 {
+        font-size: 1.08rem;
+        font-weight: 600;
+        color: #0f172a;
+        margin: 0 0 2px;
     }
 
-    .hero-cta-btn {
+    .drafts-header-title p {
+        font-size: 0.8rem;
+        font-weight: 400;
+        color: #64748b;
+        margin: 0;
+    }
+
+    .drafts-new-btn {
         display: inline-flex;
         align-items: center;
-        gap: 10px;
+        gap: 7px;
         background: var(--mohe-primary);
         color: #ffffff !important;
-        font-weight: 700;
-        font-size: 0.9rem;
-        padding: 10px 20px;
-        border-radius: 10px;
         border: 1px solid var(--mohe-primary);
-        cursor: pointer;
-        transition: all 0.2s ease;
+        border-radius: 8px;
+        padding: 8px 16px;
+        font-size: 0.84rem;
+        font-weight: 500;
         text-decoration: none !important;
+        transition: background-color 0.16s ease, border-color 0.16s ease;
         white-space: nowrap;
     }
 
-    .hero-cta-btn:hover {
+    .drafts-new-btn:hover {
         background: var(--mohe-primary-dark);
         border-color: var(--mohe-primary-dark);
         color: #ffffff !important;
     }
 
-    /* 2. STATS & PILL SEARCH BAR */
-    .drafts-filter-slab {
+    /* شريط البحث والتصفية */
+    .drafts-toolbar {
         background: #ffffff;
-        border: 1px solid var(--border-subtle);
-        border-radius: 16px;
-        padding: 16px 20px;
-        margin-bottom: 24px;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.02);
+        border: 1px solid #e2e8f0;
+        border-bottom: 0;
+        border-radius: 10px 10px 0 0;
+        padding: 13px 18px;
         display: flex;
         align-items: center;
         justify-content: space-between;
         flex-wrap: wrap;
-        gap: 16px;
+        gap: 12px;
     }
 
-    .drafts-stats-badge-box {
-        display: flex;
+    .drafts-count-chip {
+        display: inline-flex;
         align-items: center;
-        gap: 14px;
+        gap: 8px;
+        font-size: 0.84rem;
+        color: #475569;
+        font-weight: 500;
     }
 
-    .stats-icon-tile {
-        width: 42px;
-        height: 42px;
-        border-radius: 10px;
-        background: var(--mohe-tint-bg);
-        color: var(--mohe-primary);
-        border: 1px solid var(--mohe-tint-border);
-        display: flex;
+    .drafts-count-chip strong {
+        display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 1.15rem;
-    }
-
-    .stats-label-group .stats-title {
-        font-size: 0.8rem;
-        color: var(--text-muted);
-        display: block;
+        min-width: 26px;
+        height: 24px;
+        padding: 0 8px;
+        border-radius: 6px;
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        color: #0f172a;
+        font-size: 0.82rem;
         font-weight: 600;
     }
 
-    .stats-label-group .stats-value {
-        font-size: 1.35rem;
-        font-weight: 800;
-        color: var(--secondary-navy);
-        font-family: 'Plus Jakarta Sans', 'Tajawal', sans-serif;
-    }
-
-    .pill-search-container {
+    .drafts-search-box {
         position: relative;
-        width: 380px;
+        width: 340px;
         max-width: 100%;
     }
 
-    .pill-search-container input {
+    .drafts-search-box input {
         width: 100%;
-        padding: 10px 44px 10px 38px;
-        border: 1.5px solid var(--border-subtle);
-        border-radius: 30px;
-        font-size: 0.88rem;
-        outline: none;
+        height: 36px;
+        padding: 0 36px 0 32px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        font-size: 0.83rem;
+        font-weight: 400;
+        color: #0f172a;
         background: #f8fafc;
-        transition: all 0.2s;
+        outline: none;
+        transition: border-color 0.16s ease, background-color 0.16s ease;
     }
 
-    .pill-search-container input:focus {
+    .drafts-search-box input:focus {
         background: #ffffff;
-        border-color: var(--secondary-navy);
-        box-shadow: 0 0 0 3px rgba(14, 30, 56, 0.08);
+        border-color: var(--mohe-primary);
+        box-shadow: 0 0 0 3px rgba(15, 42, 36, 0.08);
     }
 
-    .pill-search-container .search-icon {
+    .drafts-search-box .search-icon {
         position: absolute;
-        right: 16px;
+        right: 12px;
         top: 50%;
         transform: translateY(-50%);
         color: #94a3b8;
+        font-size: 0.8rem;
+        pointer-events: none;
     }
 
-    .pill-search-container .clear-icon {
+    .drafts-search-box .clear-icon {
         position: absolute;
-        left: 14px;
+        left: 10px;
         top: 50%;
         transform: translateY(-50%);
         color: #94a3b8;
-        cursor: pointer;
         background: none;
         border: none;
         padding: 0;
+        cursor: pointer;
+        font-size: 0.82rem;
         display: none;
     }
 
-    .pill-search-container .clear-icon:hover {
-        color: #dc2626;
-    }
-
-    /* 3. BENTO CARDS GRID */
-    .drafts-bento-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
-        gap: 20px;
-        margin-bottom: 30px;
-    }
-
-    .bento-draft-card {
-        background: #ffffff;
-        border: 1.5px solid var(--border-subtle);
-        border-radius: 16px;
-        padding: 20px;
-        box-shadow: 0 2px 10px rgba(14, 30, 56, 0.03);
-        transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        position: relative;
-    }
-
-    .bento-draft-card:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 10px 30px rgba(14, 30, 56, 0.08);
-        border-color: #cbd5e1;
-    }
-
-    /* Card Top Bar */
-    .draft-card-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 14px;
-        padding-bottom: 10px;
-        border-bottom: 1px solid #f1f5f9;
-    }
-
-    .draft-code-badge {
-        font-family: monospace;
-        font-weight: 800;
-        font-size: 0.8rem;
-        background: #f1f5f9;
+    .drafts-search-box .clear-icon:hover {
         color: #475569;
-        padding: 3px 8px;
-        border-radius: 6px;
+    }
+
+    /* جدول المسودات الرسمي */
+    .drafts-table-card {
+        background: #ffffff;
         border: 1px solid #e2e8f0;
-    }
-
-    .draft-app-no-badge {
-        font-family: monospace;
-        font-weight: 700;
-        font-size: 0.75rem;
-        background: rgba(197, 155, 39, 0.1);
-        color: #9a7617;
-        padding: 3px 8px;
-        border-radius: 6px;
-        border: 1px solid rgba(197, 155, 39, 0.25);
-    }
-
-    .draft-time-pill {
-        font-size: 0.74rem;
-        color: var(--text-muted);
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-    }
-
-    /* Candidate Info Cluster */
-    .draft-candidate-cluster {
-        display: flex;
-        align-items: center;
-        gap: 14px;
-        margin-bottom: 16px;
-    }
-
-    .candidate-squircle-avatar {
-        width: 48px;
-        height: 48px;
-        border-radius: 14px;
-        background: var(--mohe-header-bg);
-        color: #f5d77f;
-        font-size: 1.25rem;
-        font-weight: 800;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        box-shadow: 0 4px 12px rgba(14, 30, 56, 0.2);
-        flex-shrink: 0;
-        border: 1.5px solid rgba(197, 155, 39, 0.4);
-    }
-
-    .candidate-details {
+        border-radius: 0 0 10px 10px;
         overflow: hidden;
     }
 
-    .candidate-name {
-        font-size: 1rem;
-        font-weight: 800;
-        color: var(--secondary-navy);
-        margin: 0 0 3px;
+    .drafts-official-table {
+        width: 100%;
+        margin: 0;
+        border-collapse: collapse;
+    }
+
+    .drafts-official-table thead th {
+        background: #f8fafc;
+        color: #475569;
+        font-size: 0.78rem;
+        font-weight: 600;
+        padding: 11px 14px;
+        border-bottom: 1px solid #e2e8f0;
+        white-space: nowrap;
+        text-align: right;
+    }
+
+    .drafts-official-table tbody td {
+        padding: 12px 14px;
+        border-bottom: 1px solid #f1f5f9;
+        vertical-align: middle;
+        font-size: 0.84rem;
+        color: #1e293b;
+    }
+
+    .drafts-official-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .drafts-official-table tbody tr:hover {
+        background-color: #fafbfc;
+    }
+
+    .draft-ref-cell {
+        white-space: nowrap;
+    }
+
+    .draft-ref-no {
+        font-family: 'IBM Plex Sans Arabic', monospace;
+        font-size: 0.8rem;
+        font-weight: 500;
+        color: #0f172a;
+        letter-spacing: 0.01em;
+    }
+
+    .draft-ref-id {
+        font-size: 0.74rem;
+        color: #94a3b8;
+        margin-right: 5px;
+    }
+
+    .draft-candidate-name {
+        font-weight: 500;
+        color: #0f172a;
+        font-size: 0.86rem;
+        white-space: nowrap;
+    }
+
+    .draft-candidate-nid {
+        font-size: 0.76rem;
+        color: #64748b;
+        font-family: monospace;
+        margin-top: 2px;
+    }
+
+    .draft-track-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 10px;
+        border-radius: 6px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        color: #334155;
+        font-size: 0.77rem;
+        font-weight: 500;
+        white-space: nowrap;
+    }
+
+    .draft-track-tag i {
+        color: #64748b;
+        font-size: 0.72rem;
+    }
+
+    .draft-faculty-text {
+        font-size: 0.81rem;
+        color: #475569;
+        max-width: 240px;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
     }
 
-    .candidate-nid {
-        font-size: 0.78rem;
-        color: var(--text-muted);
+    .draft-progress-cell {
         display: inline-flex;
-        align-items: center;
-        gap: 5px;
-    }
-
-    /* Academic Meta */
-    .draft-academic-meta {
-        background: #f8fafc;
-        border: 1px solid #eef2f6;
-        border-radius: 12px;
-        padding: 10px 12px;
-        margin-bottom: 14px;
-    }
-
-    .meta-faculty-box {
-        display: flex;
         align-items: center;
         gap: 8px;
-        font-size: 0.82rem;
-        color: #334155;
-        font-weight: 600;
-    }
-
-    .meta-faculty-box i {
-        color: #94a3b8;
-    }
-
-    /* Badges */
-    .pill-degree {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        background: #f5f3ff;
-        color: #7c3aed;
-        border: 1px solid #ddd6fe;
-        padding: 3px 10px;
-        border-radius: 6px;
-        font-size: 0.78rem;
-        font-weight: 700;
         white-space: nowrap;
     }
 
-    .pill-degree.pill-sky,
-    .pill-degree.pill-emerald {
-        background: var(--mohe-tint-bg);
-        color: var(--mohe-primary);
-        border-color: var(--mohe-tint-border);
-    }
-
-    .pill-degree.pill-amber {
-        background: #f7f3ea;
-        color: #6e531b;
-        border-color: #dfd1b1;
-    }
-
-    /* Progress Slab */
-    .draft-progress-slab {
-        margin-bottom: 16px;
-    }
-
-    .progress-title {
-        font-size: 0.76rem;
-        color: var(--text-muted);
-        font-weight: 600;
-    }
-
-    .progress-percent-badge {
-        font-size: 0.76rem;
-        font-weight: 800;
-        color: #b45309;
-        background: #fef3c7;
-        padding: 1px 7px;
-        border-radius: 8px;
-        font-family: 'Plus Jakarta Sans', sans-serif;
-    }
-
-    .progress-track {
-        height: 7px;
-        border-radius: 10px;
+    .draft-progress-bar {
+        width: 58px;
+        height: 5px;
+        border-radius: 99px;
         background: #e2e8f0;
         overflow: hidden;
     }
 
-    .progress-bar-glow {
+    .draft-progress-fill {
         height: 100%;
-        background: linear-gradient(90deg, #c59b27, #f59e0b);
-        border-radius: 10px;
-        transition: width 0.4s ease;
-    }
-
-    /* Bottom Actions */
-    .draft-card-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin-top: 4px;
-    }
-
-    .btn-resume-draft {
-        flex: 1;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
         background: var(--mohe-primary);
+        border-radius: 99px;
+        opacity: 0.85;
+    }
+
+    .draft-progress-pct {
+        font-size: 0.76rem;
+        font-weight: 500;
+        color: #475569;
+        min-width: 30px;
+    }
+
+    .draft-date-cell {
+        font-size: 0.78rem;
+        color: #64748b;
+        white-space: nowrap;
+        direction: ltr;
+        text-align: right;
+    }
+
+    .draft-actions-group {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+        white-space: nowrap;
+    }
+
+    .btn-draft-resume {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 32px;
+        padding: 0 12px;
+        border-radius: 7px;
+        background: var(--mohe-primary);
+        border: 1px solid var(--mohe-primary);
         color: #ffffff !important;
-        font-weight: 700;
-        font-size: 0.88rem;
-        padding: 10px 16px;
-        border-radius: 10px;
+        font-size: 0.79rem;
+        font-weight: 500;
         text-decoration: none !important;
-        transition: all 0.22s ease;
-        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+        transition: background-color 0.15s ease;
     }
 
-    .btn-resume-draft:hover {
+    .btn-draft-resume:hover {
         background: var(--mohe-primary-dark);
-        color: var(--heritage-gold-light) !important;
-        transform: translateY(-2px);
-        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22);
+        border-color: var(--mohe-primary-dark);
+        color: #ffffff !important;
     }
 
-    .btn-delete-draft {
-        width: 42px;
-        height: 42px;
-        border-radius: 10px;
+    .btn-draft-trash {
+        width: 32px;
+        height: 32px;
+        border-radius: 7px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        color: #64748b;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.8rem;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .btn-draft-trash:hover {
         background: #fef2f2;
-        border: 1px solid #fee2e2;
-        color: #ef4444;
+        border-color: #fecaca;
+        color: #991b1b;
+    }
+
+    /* الحالة الفارغة */
+    .drafts-empty-state {
+        padding: 48px 24px;
+        text-align: center;
+        background: #ffffff;
+    }
+
+    .drafts-empty-icon {
+        width: 54px;
+        height: 54px;
+        border-radius: 12px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        color: #64748b;
+        font-size: 1.35rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 14px;
+    }
+
+    .drafts-empty-title {
+        font-size: 0.98rem;
+        font-weight: 600;
+        color: #0f172a;
+        margin-bottom: 6px;
+    }
+
+    .drafts-empty-desc {
+        font-size: 0.82rem;
+        color: #64748b;
+        max-width: 440px;
+        margin: 0 auto 16px;
+        line-height: 1.65;
+    }
+
+    .drafts-lock-alert {
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        border-right: 3px solid #991b1b;
+        color: #7f1d1d;
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin-bottom: 16px;
         display: flex;
         align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        transition: all 0.2s ease;
-        font-size: 0.95rem;
-    }
-
-    .btn-delete-draft:hover {
-        background: #dc2626;
-        color: #ffffff;
-        border-color: #dc2626;
-        transform: scale(1.06);
-    }
-
-    /* 4. EMPTY STATE */
-    .empty-drafts-slab {
-        background: #ffffff;
-        border: 1.5px solid var(--border-subtle);
-        border-radius: 20px;
-        padding: 50px 24px;
-        text-align: center;
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.02);
-    }
-
-    .empty-drafts-halo-icon {
-        width: 76px;
-        height: 76px;
-        border-radius: 22px;
-        background: linear-gradient(135deg, rgba(197, 155, 39, 0.12) 0%, rgba(197, 155, 39, 0.25) 100%);
-        border: 2px solid rgba(197, 155, 39, 0.4);
-        box-shadow: 0 0 20px rgba(197, 155, 39, 0.2);
-        color: var(--accent-gold);
-        font-size: 2rem;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        margin-bottom: 18px;
-    }
-
-    .empty-title {
-        font-size: 1.2rem;
-        font-weight: 800;
-        color: var(--secondary-navy);
-        margin-bottom: 8px;
-    }
-
-    .empty-subtitle {
-        font-size: 0.88rem;
-        color: var(--text-muted);
-        max-width: 480px;
-        margin: 0 auto 20px;
-        line-height: 1.7;
-    }
-
-    .btn-action-outline {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 9px 20px;
-        border-radius: 10px;
-        border: 1.5px solid var(--secondary-navy);
-        color: var(--secondary-navy) !important;
-        font-weight: 700;
-        font-size: 0.88rem;
-        text-decoration: none !important;
-        transition: all 0.2s;
-    }
-
-    .btn-action-outline:hover {
-        background: var(--secondary-navy);
-        color: #ffffff !important;
+        gap: 12px;
+        font-size: 0.84rem;
     }
 </style>
 @endpush
 
 @section('content')
-<div class="drafts-page-wrapper">
+<div class="drafts-official-wrap">
 
-    <!-- 1. HERO BENTO BANNER -->
-    <section class="hero-bento-card">
-        <div class="hero-welcome-text">
-            <h2>
-                <i class="fa-solid fa-box-archive" style="color: var(--accent-gold-light);"></i>
-                إدارة المسودات والمعاملات المحفوظة
-            </h2>
-            <p>هنا تجد كافة المعاملات التي قيد الإدخال أو المحفوظة كمسودة، يمكنك العودة لاستكمال بياناتها ومرفقاتها وإرسالها أصولاً لمجلس التعليم العالي.</p>
+    {{-- شريط العنوان الرسمي --}}
+    <div class="drafts-header-bar">
+        <div class="drafts-header-title">
+            <div class="drafts-header-icon">
+                <i class="fa-regular fa-folder-open"></i>
+            </div>
+            <div>
+                <h1>المسودات والمعاملات المحفوظة</h1>
+                <p>المعاملات قيد الإعداد والمحفوظة مؤقتاً لاستكمال بياناتها ومرفقاتها قبل إرسالها لمجلس التعليم العالي.</p>
+            </div>
         </div>
         <div>
             @if(!empty($siteLocked) && $siteLocked)
-                <button class="hero-cta-btn opacity-50" style="cursor: not-allowed;" title="تقديم الطلبات الجديدة مغلق حالياً لجميع الجامعات بقرار الإدارة" disabled>
+                <button type="button" class="drafts-new-btn opacity-50" style="cursor: not-allowed;" title="تقديم الطلبات الجديدة مغلق حالياً بقرار الإدارة" disabled>
                     <i class="fa-solid fa-lock"></i> التقديم مغلق حالياً
                 </button>
             @else
-                <a href="{{ route('university.apply.options') }}" class="hero-cta-btn">
-                    <i class="fa-solid fa-plus-circle"></i> تقديم طلب تعادل جديد
+                <a href="{{ route('university.apply.options') }}" class="drafts-new-btn">
+                    <i class="fa-solid fa-plus"></i> تقديم طلب جديد
                 </a>
             @endif
         </div>
-    </section>
+    </div>
 
-    <!-- Site Closed Alert Notice -->
+    {{-- تنبيه إغلاق التقديم --}}
     @if(!empty($siteLocked) && $siteLocked)
-    <div class="alert border-0 shadow-sm d-flex align-items-center mb-4 p-3.5" role="alert" style="background-color: #FEE2E2; color: #991B1B; border-right: 4px solid #DC2626 !important; border-radius: 12px;">
-        <i class="fa-solid fa-lock fs-3 me-3 text-danger"></i>
+    <div class="drafts-lock-alert" role="alert">
+        <i class="fa-solid fa-lock"></i>
         <div>
-            <h6 class="alert-heading fw-bold mb-1 text-danger"><i class="fa-solid fa-ban me-1"></i> تقديم الطلبات الجديدة مغلق حالياً لجميع الجامعات بقرار الإدارة</h6>
-            <p class="mb-0 small" style="color: #7F1D1D;">{{ $siteNotice ?: 'الموقع مغلق حالياً من قبل الإدارة لتلقي طلبات جديدة. يمكنك تصفح واستكمال مسوداتك السابقة بشكل طبيعي.' }}</p>
+            <strong class="d-block mb-1">تقديم الطلبات الجديدة مغلق حالياً بقرار الإدارة</strong>
+            <span>{{ $siteNotice ?: 'يمكنك تصفح واستكمال المسودات السابقة بشكل طبيعي.' }}</span>
         </div>
     </div>
     @endif
 
-    <!-- 2. STATS & PILL SEARCH BAR -->
-    <div class="drafts-filter-slab">
-        <!-- Stats Badge -->
-        <div class="drafts-stats-badge-box">
-            <div class="stats-icon-tile">
-                <i class="fa-solid fa-folder-open"></i>
-            </div>
-            <div class="stats-label-group">
-                <span class="stats-title">إجمالي المسودات قيد الإنجاز</span>
-                <span class="stats-value">{{ number_format($draftsCount) }} <small class="text-muted fs-8 fw-normal">مسودة</small></span>
-            </div>
+    {{-- شريط الإجمالي والبحث اللحظي --}}
+    <div class="drafts-toolbar">
+        <div class="drafts-count-chip">
+            <span>إجمالي المسودات</span>
+            <strong id="drafts-total-count">{{ number_format($draftsCount) }}</strong>
         </div>
 
-        <!-- Pill Search Bar -->
-        <div class="pill-search-container">
+        <div class="drafts-search-box">
             <i class="fa-solid fa-magnifying-glass search-icon" id="drafts-spinner"></i>
-            <input type="text" 
-                   id="drafts-search-input" 
-                   value="{{ $search ?? '' }}" 
-                   placeholder="ابحث باسم المرشح، الرقم الوطني، الكلية..." 
+            <input type="text"
+                   id="drafts-search-input"
+                   value="{{ $search ?? '' }}"
+                   placeholder="بحث بالاسم، الرقم الوطني، رقم المعاملة، الكلية..."
                    autocomplete="off"
-                   onkeyup="filterDraftsCards()">
+                   onkeyup="filterDraftsRows()">
             <button type="button" id="drafts-clear-btn" class="clear-icon" title="مسح البحث">
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
     </div>
 
-    <!-- 3. DRAFTS DATA CARDS WRAPPER -->
-    <div id="drafts-table-wrapper">
+    {{-- جدول المسودات --}}
+    <div class="drafts-table-card" id="drafts-table-wrapper">
         @include('university.drafts.partials._table')
     </div>
 
@@ -557,48 +480,43 @@
 
 @push('scripts')
 <script>
-    // Instant Client-Side Filter on Cards
-    function filterDraftsCards() {
+    function filterDraftsRows() {
         const input = document.getElementById('drafts-search-input');
         const query = (input?.value || '').toLowerCase().trim();
         const clearBtn = document.getElementById('drafts-clear-btn');
-        const cards = document.querySelectorAll('.bento-draft-card');
+        const rows = document.querySelectorAll('.draft-table-row');
 
         if (clearBtn) {
             clearBtn.style.display = query ? 'inline-block' : 'none';
         }
 
         let visibleCount = 0;
-        cards.forEach(card => {
-            const text = (card.getAttribute('data-search-text') || card.innerText).toLowerCase();
+        rows.forEach(row => {
+            const text = (row.getAttribute('data-search-text') || row.innerText).toLowerCase();
             const matches = text.includes(query);
-            card.style.display = matches ? 'flex' : 'none';
+            row.style.display = matches ? '' : 'none';
             if (matches) visibleCount++;
         });
 
-        // Handle empty indicator if client filter yields 0 matches
-        let clientEmptyMsg = document.getElementById('client-empty-filter-msg');
-        const container = document.getElementById('drafts-cards-container');
-        if (visibleCount === 0 && query && container) {
-            if (!clientEmptyMsg) {
-                clientEmptyMsg = document.createElement('div');
-                clientEmptyMsg.id = 'client-empty-filter-msg';
-                clientEmptyMsg.className = 'empty-drafts-slab col-12 w-100 my-3 text-center';
-                clientEmptyMsg.innerHTML = `
-                    <div class="empty-drafts-halo-icon mb-2" style="width: 56px; height: 56px; font-size: 1.4rem;">
-                        <i class="fa-solid fa-magnifying-glass"></i>
-                    </div>
-                    <h5 class="fw-bold mb-1" style="color: var(--secondary-navy);">لم يتم العثور على أي نتائج مطابقة</h5>
-                    <p class="text-muted small mb-0">لا توجد مسودات مطابقة لعبارة البحث: "<strong>${query}</strong>".</p>
+        let clientEmptyRow = document.getElementById('client-empty-filter-row');
+        const tbody = document.getElementById('drafts-table-body');
+        if (visibleCount === 0 && query && tbody) {
+            if (!clientEmptyRow) {
+                clientEmptyRow = document.createElement('tr');
+                clientEmptyRow.id = 'client-empty-filter-row';
+                clientEmptyRow.innerHTML = `
+                    <td colspan="7" class="text-center py-4 text-muted" style="font-size: 0.84rem;">
+                        <i class="fa-solid fa-magnifying-glass me-1"></i>
+                        لا توجد مسودات مطابقة لعبارة البحث: "<strong>${query.replace(/</g, '&lt;')}</strong>"
+                    </td>
                 `;
-                container.parentNode.insertBefore(clientEmptyMsg, container.nextSibling);
+                tbody.appendChild(clientEmptyRow);
             }
-        } else if (clientEmptyMsg) {
-            clientEmptyMsg.remove();
+        } else if (clientEmptyRow) {
+            clientEmptyRow.remove();
         }
     }
 
-    // Debounced AJAX search for cross-page results
     document.addEventListener('DOMContentLoaded', function() {
         const searchInput = document.getElementById('drafts-search-input');
         const clearBtn = document.getElementById('drafts-clear-btn');
@@ -616,7 +534,7 @@
 
             if (spinnerIcon) {
                 spinnerIcon.className = 'fa-solid fa-circle-notch fa-spin search-icon';
-                spinnerIcon.style.color = '#c59b27';
+                spinnerIcon.style.color = 'var(--mohe-primary)';
             }
 
             const fetchUrl = new URL("{{ route('university.drafts.index') }}", window.location.origin);
@@ -638,9 +556,8 @@
             })
             .then(html => {
                 tableWrapper.innerHTML = html;
-                filterDraftsCards();
+                filterDraftsRows();
 
-                // Sync URL query without reloading
                 const newUrl = new URL(window.location.href);
                 if (term) {
                     newUrl.searchParams.set('search', term);
@@ -661,22 +578,24 @@
         }
 
         if (searchInput) {
-            searchInput.addEventListener('input', function() {
-                filterDraftsCards();
+            const handleDraftSearch = function() {
+                filterDraftsRows();
 
                 clearTimeout(debounceTimer);
-                const term = this.value.trim();
+                const term = searchInput.value.trim();
                 debounceTimer = setTimeout(() => {
                     executeServerSearch(term);
-                }, 400);
-            });
+                }, term === '' ? 0 : 220);
+            };
+            searchInput.addEventListener('input', handleDraftSearch);
+            searchInput.addEventListener('search', handleDraftSearch);
         }
 
         if (clearBtn && searchInput) {
             clearBtn.addEventListener('click', function() {
                 searchInput.value = '';
                 clearBtn.style.display = 'none';
-                filterDraftsCards();
+                filterDraftsRows();
                 executeServerSearch('');
                 searchInput.focus();
             });

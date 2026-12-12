@@ -36,8 +36,11 @@
             <a href="{{ route('admin.settings', ['tab' => 'officials']) }}" class="legacy-tab-btn {{ $activeTab == 'officials' ? 'active' : '' }}">
                 <i class="fa-solid fa-stamp me-1"></i> المسؤولون والخطوط والقرارات
             </a>
+            <a href="{{ route('admin.settings', ['tab' => 'transactions']) }}" class="legacy-tab-btn {{ $activeTab == 'transactions' ? 'active' : '' }}">
+                <i class="fa-solid fa-list-check me-1"></i> إعدادات المعاملات
+            </a>
             <a href="{{ route('admin.settings', ['tab' => 'add_admin']) }}" class="legacy-tab-btn {{ $activeTab == 'add_admin' ? 'active' : '' }}">
-                <i class="fa-solid fa-user-plus me-1"></i> إضافة مدير
+                <i class="fa-solid fa-user-shield me-1"></i> موظفو المجلس والصلاحيات
             </a>
             <a href="{{ route('admin.settings', ['tab' => 'add_university']) }}" class="legacy-tab-btn {{ $activeTab == 'add_university' ? 'active' : '' }}">
                 <i class="fa-solid fa-building-columns me-1"></i> إضافة جامعة
@@ -50,6 +53,9 @@
             </a>
             <a href="{{ route('admin.settings', ['tab' => 'add_level']) }}" class="legacy-tab-btn {{ $activeTab == 'add_level' ? 'active' : '' }}">
                 <i class="fa-solid fa-award me-1"></i> إضافة مرتبة علمية
+            </a>
+            <a href="{{ route('admin.settings', ['tab' => 'ai_settings']) }}" class="legacy-tab-btn {{ $activeTab == 'ai_settings' ? 'active' : '' }}">
+                <i class="fa-solid fa-wand-magic-sparkles me-1"></i> الذكاء الاصطناعي (API Key)
             </a>
             <a href="{{ route('admin.settings', ['tab' => 'site_lock']) }}" class="legacy-tab-btn {{ $activeTab == 'site_lock' ? 'active' : '' }}">
                 <i class="fa-solid fa-power-off me-1"></i> إغلاق الموقع
@@ -273,53 +279,67 @@
             });
         </script>
 
-        <!-- TAB CONTENT 1: ADD ADMIN -->
+        <!-- TAB CONTENT 1: ADD COUNCIL STAFF (ADMIN & SCIENTIFIC PRODUCTION OFFICER) -->
         @elseif($activeTab == 'add_admin')
         <div class="row justify-content-center">
-            <div class="col-md-9">
+            <div class="col-md-10">
                 <div class="card shadow-sm mb-4" style="border-top: 3px solid var(--heritage-gold) !important;">
-                    <div class="card-header text-white font-bold" style="background-color: var(--imperial-navy) !important;">
-                        <i class="fa-solid fa-user-shield me-2" style="color: var(--heritage-gold-light);"></i> إضافة مدير نظام جديد (Admin)
+                    <div class="card-header text-white font-bold d-flex justify-content-between align-items-center" style="background-color: var(--imperial-navy) !important;">
+                        <span><i class="fa-solid fa-user-shield me-2" style="color: var(--heritage-gold-light);"></i> إضافة حساب موظف مجلس (مدير نظام / موظف إنتاج علمي)</span>
+                        <a href="{{ route('admin.audit_logs.index') }}" class="btn btn-sm btn-outline-light py-1 px-2" style="font-size: 0.76rem;">
+                            <i class="fa-solid fa-clock-rotate-left me-1"></i> سجل العمليات والرقابة
+                        </a>
                     </div>
                     <div class="card-body p-4">
                         <form action="{{ route('admin.settings.store_admin') }}" method="POST">
                             @csrf
                             <div class="mb-3 row align-items-center">
-                                <label class="col-sm-3 col-form-label text-end fw-bold" style="color: var(--imperial-navy);">اسم المدير :</label>
+                                <label class="col-sm-3 col-form-label text-end fw-bold" style="color: var(--imperial-navy);">اسم الموظف / المدير :</label>
                                 <div class="col-sm-9">
-                                    <input type="text" name="name" class="form-control" placeholder="اسم المدير الكامل" required>
+                                    <input type="text" name="name" class="form-control" placeholder="الاسم الكامل للموظف (يظهر في سجل العمليات)" required>
                                 </div>
                             </div>
                             <div class="mb-3 row align-items-center">
                                 <label class="col-sm-3 col-form-label text-end fw-bold" style="color: var(--imperial-navy);">اسم المستخدم / البريد :</label>
                                 <div class="col-sm-9">
-                                    <input type="text" name="email" class="form-control" placeholder="اسم المستخدم أو الإيميل" required>
+                                    <input type="text" name="email" class="form-control" placeholder="مثال: sp_officer@mohe.gov.sy أو اسم مستخدم" required>
+                                </div>
+                            </div>
+                            <div class="mb-3 row align-items-center">
+                                <label class="col-sm-3 col-form-label text-end fw-bold" style="color: var(--imperial-navy);">الصلاحية والدور :</label>
+                                <div class="col-sm-9">
+                                    <select name="role_name" class="form-select" required>
+                                        <option value="admin">مدير النظام (Admin) — أعلى صلاحيات (كافة أقسام المنصة + سجل العمليات + الإعدادات)</option>
+                                        <option value="scientific_production">موظف قسم الإنتاج العلمي — صلاحيات مقتصرة على قسم الإنتاج العلمي واللجان والمكافآت فقط</option>
+                                    </select>
                                 </div>
                             </div>
                             <div class="mb-4 row align-items-center">
                                 <label class="col-sm-3 col-form-label text-end fw-bold" style="color: var(--imperial-navy);">كلمة المرور :</label>
                                 <div class="col-sm-9">
-                                    <input type="password" name="password" class="form-control" placeholder="كلمة المرور" required>
+                                    <input type="password" name="password" class="form-control" placeholder="كلمة المرور (6 خانات على الأقل)" minlength="6" required>
                                 </div>
                             </div>
                             <div class="text-center">
-                                <button type="submit" class="btn btn-solid-navy px-4 py-2"><i class="fa-solid fa-plus me-1"></i> حفظ وإضافة</button>
+                                <button type="submit" class="btn btn-solid-navy px-4 py-2"><i class="fa-solid fa-plus me-1"></i> حفظ وإضافة الحساب</button>
                             </div>
                         </form>
                     </div>
                 </div>
 
-                <!-- Admin Users Table -->
-                <h6 class="fw-bold mb-3" style="color: var(--imperial-navy);"><i class="fa-solid fa-table-list me-2" style="color: var(--heritage-gold);"></i> قائمة مدراء النظام المسجلين</h6>
+                <!-- Council Staff Accounts Table -->
+                <h6 class="fw-bold mb-3" style="color: var(--imperial-navy);"><i class="fa-solid fa-table-list me-2" style="color: var(--heritage-gold);"></i> قائمة حسابات الإدارة وموظفي المجلس</h6>
                 <div class="card shadow-sm border-0 overflow-hidden">
                     <table class="table mohe-table align-middle mb-0">
                         <thead>
                             <tr>
-                                <th style="width: 70px;">ID</th>
-                                <th>اسم المدير</th>
+                                <th style="width: 60px;">ID</th>
+                                <th>الاسم</th>
                                 <th>اسم المستخدم / البريد</th>
+                                <th>الصلاحية</th>
+                                <th class="text-center">الحالة</th>
                                 <th>تاريخ الإضافة</th>
-                                <th style="width: 120px;" class="text-center">الإجراءات</th>
+                                <th style="width: 150px;" class="text-center">الإجراءات</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -327,14 +347,45 @@
                             <tr>
                                 <td class="fw-bold text-secondary">{{ $adm->id }}</td>
                                 <td class="fw-bold text-dark">{{ $adm->name }}</td>
-                                <td style="color: var(--imperial-navy); font-weight: 600;">{{ $adm->email }}</td>
-                                <td class="fs-7 text-muted">{{ $adm->created_at ? $adm->created_at->format('d/m/Y') : 'قديم' }}</td>
+                                <td style="color: var(--imperial-navy); font-weight: 500;">{{ $adm->email }}</td>
+                                <td>
+                                    @if($adm->isScientificProductionOfficer())
+                                        <span class="badge bg-light text-dark border px-2 py-1" style="font-weight: 500;">
+                                            <i class="fa-solid fa-flask me-1 text-muted"></i> موظف الإنتاج العلمي
+                                        </span>
+                                    @else
+                                        <span class="badge px-2 py-1" style="background: var(--mohe-tint-bg); color: var(--mohe-primary); border: 1px solid var(--mohe-tint-border); font-weight: 500;">
+                                            <i class="fa-solid fa-user-shield me-1"></i> مدير النظام (كامل)
+                                        </span>
+                                    @endif
+                                </td>
                                 <td class="text-center">
-                                    <form action="{{ route('admin.settings.delete_user', $adm->id) }}" method="POST" onsubmit="return confirm('هل أنت تأكد من حذف حساب المدير هذا؟');" class="d-inline">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="mohe-icon-btn mohe-icon-danger" title="حذف" aria-label="حذف"><i class="fa-solid fa-trash"></i></button>
-                                    </form>
+                                    <span class="badge bg-light text-dark border px-2 py-1" style="font-weight: 500;">
+                                        {{ $adm->is_active ? 'فعّال' : 'موقوف' }}
+                                    </span>
+                                </td>
+                                <td class="fs-7 text-muted">{{ $adm->created_at ? $adm->created_at->format('d/m/Y') : 'قديم' }}</td>
+                                <td class="text-center text-nowrap">
+                                    <a href="{{ route('admin.audit_logs.index', ['user_id' => $adm->id]) }}"
+                                       class="mohe-icon-btn"
+                                       title="عرض سجل عمليات هذا الموظف"
+                                       aria-label="سجل العمليات">
+                                        <i class="fa-solid fa-clock-rotate-left"></i>
+                                    </a>
+                                    @if((int) $adm->id !== (int) auth()->id())
+                                        <form action="{{ route('admin.settings.toggle_staff_active', $adm->id) }}" method="POST" class="d-inline">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button type="submit" class="mohe-icon-btn" title="{{ $adm->is_active ? 'إيقاف الحساب' : 'تفعيل الحساب' }}" aria-label="تبديل حالة الحساب">
+                                                <i class="fa-solid {{ $adm->is_active ? 'fa-user-slash' : 'fa-user-check' }}"></i>
+                                            </button>
+                                        </form>
+                                        <form action="{{ route('admin.settings.delete_user', $adm->id) }}" method="POST" onsubmit="return confirm('هل أنت متأكد من حذف هذا الحساب؟ (سيبقى سجل عملياته السابقة محفوظاً في سجل العمليات)');" class="d-inline">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="mohe-icon-btn mohe-icon-danger" title="حذف" aria-label="حذف"><i class="fa-solid fa-trash"></i></button>
+                                        </form>
+                                    @endif
                                 </td>
                             </tr>
                             @endforeach
@@ -356,20 +407,24 @@
                         <form action="{{ route('admin.settings.store_university') }}" method="POST">
                             @csrf
                             <div class="mb-3 row align-items-center">
-                                <label class="col-sm-3 col-form-label text-end fw-bold" style="color: var(--imperial-navy);">اسم الجامعة :</label>
+                                <label class="col-sm-3 col-form-label text-end fw-bold" style="color: var(--imperial-navy);">اسم الجامعة السورية :</label>
                                 <div class="col-sm-9">
                                     <input type="text" name="name" class="form-control" placeholder="اسم الجامعة الكامل" required>
                                 </div>
                             </div>
-                            <div class="mb-4 row align-items-center">
-                                <label class="col-sm-3 col-form-label text-end fw-bold" style="color: var(--imperial-navy);">الدولة :</label>
+                            <div class="mb-3 row align-items-center">
+                                <label class="col-sm-3 col-form-label text-end fw-bold" style="color: var(--imperial-navy);">نوع الجامعة :</label>
                                 <div class="col-sm-9">
-                                    <select name="country_id" class="form-select">
-                                        <option value="">-- اختر الدولة --</option>
-                                        @foreach($countries as $cnt)
-                                            <option value="{{ $cnt->id }}">{{ $cnt->name }}</option>
-                                        @endforeach
+                                    <select name="type" class="form-select" required>
+                                        <option value="خاصة">خاصة</option>
+                                        <option value="حكومية">حكومية</option>
                                     </select>
+                                </div>
+                            </div>
+                            <div class="mb-4 row align-items-center">
+                                <label class="col-sm-3 col-form-label text-end fw-bold" style="color: var(--imperial-navy);">المحافظة (اختياري) :</label>
+                                <div class="col-sm-9">
+                                    <input type="text" name="governorate" class="form-control" placeholder="مثال: دمشق، حلب، ريف دمشق...">
                                 </div>
                             </div>
                             <div class="text-center">
@@ -379,14 +434,15 @@
                     </div>
                 </div>
 
-                <h6 class="fw-bold mb-3" style="color: var(--imperial-navy);"><i class="fa-solid fa-list me-2" style="color: var(--heritage-gold);"></i> دليل الجامعات المضافة</h6>
+                <h6 class="fw-bold mb-3" style="color: var(--imperial-navy);"><i class="fa-solid fa-list me-2" style="color: var(--heritage-gold);"></i> دليل الجامعات السورية المعتمدة ({{ $universities->count() }} جامعة)</h6>
                 <div class="card shadow-sm border-0 overflow-hidden">
                     <table class="table mohe-table align-middle mb-0">
                         <thead>
                             <tr>
                                 <th style="width: 70px;">ID</th>
                                 <th>اسم الجامعة</th>
-                                <th>الدولة</th>
+                                <th style="width: 110px;" class="text-center">النوع</th>
+                                <th>المحافظة</th>
                                 <th style="width: 120px;" class="text-center">الإجراءات</th>
                             </tr>
                         </thead>
@@ -395,114 +451,16 @@
                             <tr>
                                 <td class="fw-bold text-secondary">{{ $uni->id }}</td>
                                 <td class="fw-bold text-dark">{{ $uni->name }}</td>
-                                <td>{{ $uni->country->name ?? 'سوريا' }}</td>
                                 <td class="text-center">
-                                    <form action="{{ route('admin.settings.delete_university', $uni->id) }}" method="POST" onsubmit="return confirm('هل أنت تأكد من الحذف؟');" class="d-inline">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="mohe-icon-btn mohe-icon-danger" title="حذف" aria-label="حذف"><i class="fa-solid fa-trash"></i></button>
-                                    </form>
-                                </td>
-                            </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-
-        <!-- TAB CONTENT 3: UNIVERSITY ACCOUNTS (Add, Freeze, Yellow Card) -->
-        @elseif($activeTab == 'uni_accounts')
-        <div class="row justify-content-center">
-            <div class="col-md-10">
-                <div class="card shadow-sm mb-4" style="border-top: 3px solid var(--heritage-gold) !important;">
-                    <div class="card-header text-white font-bold" style="background-color: var(--imperial-navy) !important;">
-                        <i class="fa-solid fa-users-gear me-2" style="color: var(--heritage-gold-light);"></i> إنشاء حساب جديد لجامعة سورية وتسليم بيانات الدخول
-                    </div>
-                    <div class="card-body p-4">
-                        <form action="{{ route('admin.settings.store_uni_account') }}" method="POST">
-                            @csrf
-                            <div class="mb-3 row align-items-center">
-                                <label class="col-sm-3 col-form-label text-end fw-bold" style="color: var(--imperial-navy);">اسم الجامعة :</label>
-                                <div class="col-sm-9">
-                                    <select name="university_id" class="form-select" required>
-                                        <option value="">-- اختر الجامعة --</option>
-                                        @foreach($universities as $u)
-                                            <option value="{{ $u->id }}">{{ $u->name }}</option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                            </div>
-                            <div class="mb-3 row align-items-center">
-                                <label class="col-sm-3 col-form-label text-end fw-bold" style="color: var(--imperial-navy);">اسم المستخدم :</label>
-                                <div class="col-sm-9">
-                                    <input type="text" name="name" class="form-control" placeholder="مثل: uni_damascus" required>
-                                </div>
-                            </div>
-                            <div class="mb-3 row align-items-center">
-                                <label class="col-sm-3 col-form-label text-end fw-bold" style="color: var(--imperial-navy);">البريد الإلكتروني :</label>
-                                <div class="col-sm-9">
-                                    <input type="email" name="email" class="form-control" placeholder="إيميل دخول الجامعة الرسمي" required>
-                                </div>
-                            </div>
-                            <div class="mb-4 row align-items-center">
-                                <label class="col-sm-3 col-form-label text-end fw-bold" style="color: var(--imperial-navy);">كلمة المرور :</label>
-                                <div class="col-sm-9">
-                                    <input type="password" name="password" class="form-control" placeholder="كلمة المرور" required>
-                                </div>
-                            </div>
-                            <div class="text-center">
-                                <button type="submit" class="btn btn-solid-navy px-4 py-2"><i class="fa-solid fa-plus me-1"></i> حفظ وإضافة</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-
-                <h6 class="fw-bold mb-3" style="color: var(--imperial-navy);"><i class="fa-solid fa-shield-halved me-2" style="color: var(--heritage-gold);"></i> إدارة حسابات الجامعات (تفعيل - تجميد - بطاقة صفراء)</h6>
-                <div class="card shadow-sm border-0 overflow-hidden">
-                    <table class="table mohe-table align-middle mb-0">
-                        <thead>
-                            <tr>
-                                <th style="width: 60px;">ID</th>
-                                <th>اسم الجامعة</th>
-                                <th>اسم المستخدم</th>
-                                <th>الحالة والبطاقات</th>
-                                <th style="width: 240px;" class="text-center">التحكم بالحساب (تفعيل/تجميد/صفراء)</th>
-                                <th style="width: 90px;" class="text-center">حذف</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($universityAccounts as $uAcc)
-                            <tr>
-                                <td class="fw-bold text-secondary">{{ $uAcc->id }}</td>
-                                <td class="fw-bold text-dark">{{ $uAcc->university->name ?? $uAcc->name }}</td>
-                                <td style="color: var(--imperial-navy); font-weight: 600;">{{ $uAcc->email }}</td>
-                                <td>
-                                    @if($uAcc->card_status == 'frozen')
-                                        <span class="badge-status badge-rejected"><i class="fa-solid fa-snowflake me-1"></i> حساب مجمّد</span>
-                                    @elseif($uAcc->card_status == 'yellow_card')
-                                        <span class="badge-status badge-paper"><i class="fa-solid fa-triangle-exclamation me-1"></i> بطاقة صفراء</span>
+                                    @if($uni->type === 'حكومية')
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">حكومية</span>
                                     @else
-                                        <span class="badge-status badge-approved"><i class="fa-solid fa-circle-check me-1"></i> نشط مفعل</span>
+                                        <span class="badge bg-warning-subtle text-dark border border-warning-subtle px-2 py-1">خاصة</span>
                                     @endif
                                 </td>
-                                <td>
-                                    <form action="{{ route('admin.settings.update_uni_status', $uAcc->id) }}" method="POST" class="d-flex gap-1 justify-content-center">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button type="submit" name="status" value="normal" class="btn btn-sm btn-outline-navy {{ $uAcc->card_status == 'normal' ? 'active' : '' }}" title="تفعيل نشط">
-                                            تفعيل
-                                        </button>
-                                        <button type="submit" name="status" value="yellow_card" class="btn btn-sm btn-outline-gold {{ $uAcc->card_status == 'yellow_card' ? 'active' : '' }}" title="بطاقة صفراء">
-                                            صفراء
-                                        </button>
-                                        <button type="submit" name="status" value="frozen" class="btn btn-sm btn-outline-danger {{ $uAcc->card_status == 'frozen' ? 'active' : '' }}" title="تجميد الحساب">
-                                            تجميد
-                                        </button>
-                                    </form>
-                                </td>
+                                <td>{{ $uni->governorate ?: '—' }}</td>
                                 <td class="text-center">
-                                    <form action="{{ route('admin.settings.delete_user', $uAcc->id) }}" method="POST" onsubmit="return confirm('حذف حساب هذه الجامعة؟');">
+                                    <form action="{{ route('admin.settings.delete_university', $uni->id) }}" method="POST" onsubmit="return confirm('هل أنت متأكد من الحذف؟');" class="d-inline">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="mohe-icon-btn mohe-icon-danger" title="حذف" aria-label="حذف"><i class="fa-solid fa-trash"></i></button>
@@ -515,6 +473,14 @@
                 </div>
             </div>
         </div>
+
+        <!-- TAB CONTENT 3: UNIVERSITY ACCOUNTS & DELEGATES -->
+        @elseif($activeTab == 'uni_accounts')
+            @include('admin.settings.partials._uni_accounts_tab')
+
+        <!-- TAB CONTENT: DYNAMIC TRANSACTION SETTINGS -->
+        @elseif($activeTab == 'transactions')
+            @include('admin.settings.partials._transactions_config_tab')
 
         <!-- TAB CONTENT 4: ADD COUNTRY -->
         @elseif($activeTab == 'add_country')
@@ -624,49 +590,587 @@
             </div>
         </div>
 
-        <!-- TAB CONTENT 6: SITE LOCK / MAINTENANCE -->
-        @elseif($activeTab == 'site_lock')
+        <!-- TAB CONTENT: AI / GEMINI API KEY -->
+        @elseif($activeTab == 'ai_settings')
         <div class="row justify-content-center">
             <div class="col-md-9">
                 <div class="card shadow-sm mb-4" style="border-top: 3px solid var(--heritage-gold) !important;">
-                    <div class="card-header text-white font-bold" style="background-color: var(--imperial-navy) !important;">
-                        <i class="fa-solid fa-power-off me-2" style="color: var(--heritage-gold-light);"></i> التحكم بحالة تقديم الطلبات لجميع الجامعات (مغلق لجميع الجامعات)
+                    <div class="card-header text-white fw-bold d-flex align-items-center justify-content-between" style="background-color: var(--imperial-navy) !important;">
+                        <span><i class="fa-solid fa-wand-magic-sparkles me-2" style="color: var(--heritage-gold-light);"></i> إدارة مفتاح Gemini API لترشيح المقيمين</span>
+                        <span class="badge bg-white text-dark fw-semibold" style="font-size: 0.76rem;">
+                            @if($geminiKeySource === 'settings')
+                                مفعّل: مفتاح مخصص من إعدادات الموقع
+                            @elseif($geminiKeySource === 'env')
+                                مفعّل: المفتاح الافتراضي (.env)
+                            @else
+                                غير مضبوط
+                            @endif
+                        </span>
                     </div>
                     <div class="card-body p-4">
-                        <form action="{{ route('admin.settings.toggle_site_lock') }}" method="POST">
+                        <div class="p-3 rounded border mb-4" style="background: #f8fafc; border-color: #e2e8f0 !important;">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                <div>
+                                    <div class="small text-muted mb-1">المفتاح النشط حالياً في النظام:</div>
+                                    @if($geminiKeyMasked !== '')
+                                        <code class="fs-6 text-dark" dir="ltr">{{ $geminiKeyMasked }}</code>
+                                    @else
+                                        <span class="text-danger small fw-semibold">لا يوجد مفتاح Gemini API مضبوط حالياً</span>
+                                    @endif
+                                </div>
+                                @if($geminiKeySource === 'settings')
+                                    <form action="{{ route('admin.settings.update_gemini_key') }}" method="POST" class="m-0" onsubmit="return confirm('هل تريد حذف المفتاح المخصص والعودة إلى المفتاح الافتراضي في .env؟');">
+                                        @csrf
+                                        <input type="hidden" name="clear_custom_key" value="1">
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                            <i class="fa-solid fa-rotate-left me-1"></i> العودة لمفتاح .env الافتراضي
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
+
+                        <form action="{{ route('admin.settings.update_gemini_key') }}" method="POST">
                             @csrf
-                            <div class="form-check form-switch mb-4 p-3.5 rounded border" style="background-color: #f8fafc; border-color: #e2e8f0 !important; border-right: 4px solid #991b1b !important;">
-                                <input class="form-check-input ms-0 me-3" type="checkbox" name="site_locked" id="siteLockedCheck" value="1" {{ $siteLocked ? 'checked' : '' }} style="width: 3.2em; height: 1.6em; cursor: pointer;">
-                                <label class="form-check-label fw-bold fs-6 mb-0" for="siteLockedCheck" style="cursor: pointer; color: #991b1b;">
-                                    <i class="fa-solid fa-lock me-1"></i> إغلاق تقديم الطلبات الجديدة أمام جميع الجامعات
+                            <div class="mb-3">
+                                <label for="geminiApiKeyInput" class="form-label fw-bold" style="color: var(--imperial-navy);">
+                                    تعيين / تبديل مفتاح Gemini API الجديد :
                                 </label>
-                                <div class="mt-2 text-muted fs-7">
-                                    عند تفعيل هذا الخيار: تستطيع الجامعات تسجيل الدخول بحرية وتصفح بيانات ومطبوعات مرشحيها وإرسال المراسلات، ولكن يمنع تقديم أي معاملة تعادل جديدة كلياً.
+                                <div class="input-group">
+                                    <input type="password"
+                                           name="gemini_api_key"
+                                           id="geminiApiKeyInput"
+                                           class="form-control font-monospace"
+                                           dir="ltr"
+                                           value="{{ old('gemini_api_key', $dbGeminiKey) }}"
+                                           placeholder="AIzaSy..."
+                                           autocomplete="off"
+                                           required>
+                                    <button type="button"
+                                            class="btn btn-outline-secondary"
+                                            onclick="const inp = document.getElementById('geminiApiKeyInput'); const ic = this.querySelector('i'); if (inp.type === 'password') { inp.type = 'text'; ic.className = 'fa-regular fa-eye-slash'; } else { inp.type = 'password'; ic.className = 'fa-regular fa-eye'; }"
+                                            title="إظهار / إخفاء المفتاح">
+                                        <i class="fa-regular fa-eye"></i>
+                                    </button>
+                                </div>
+                                <div class="form-text text-muted mt-1">
+                                    يمكنك تبديل المفتاح في أي وقت لاستخدام أي حساب Gemini مدفوع أو بديل مباشرةً دون تعديل ملفات السيرفر أو إعادة تشغيله.
                                 </div>
                             </div>
 
-                            <div class="mb-4">
-                                <label class="form-label fw-bold" style="color: var(--imperial-navy);">التنبيه والرسالة التي تظهر للجامعات أثناء فترة الإغلاق :</label>
-                                <textarea name="site_notice" class="form-control" rows="3" placeholder="أدخل سبب إغلاق التقديم أو التعليمات الموجهة للجامعات...">{{ $siteNotice }}</textarea>
-                            </div>
-
-                            <div class="text-center">
-                                <button type="submit" class="btn btn-solid-navy px-5 py-2 fw-bold"><i class="fa-solid fa-floppy-disk me-1"></i> حفظ إعدادات إغلاق التقديم</button>
+                            <div class="text-center pt-2">
+                                <button type="submit" class="btn btn-solid-navy px-5 py-2 fw-bold">
+                                    <i class="fa-solid fa-floppy-disk me-1"></i> حفظ وتفعيل مفتاح Gemini API
+                                </button>
                             </div>
                         </form>
                     </div>
                 </div>
+            </div>
+        </div>
 
-                <div class="card p-3.5 shadow-sm border-0 bg-light mb-4">
-                    <h6 class="fw-bold mb-2" style="color: var(--mohe-primary);"><i class="fa-solid fa-circle-info me-1" style="color: #b8964c;"></i> توضيح الفروق بين حالات التحكم بالجامعات والموقع:</h6>
-                    <ul class="mb-0 fs-7 text-dark ps-3">
-                        <li class="mb-1.5"><strong><i class="fa-solid fa-snowflake me-1" style="color: #991b1b;"></i> تجميد حساب جامعة (من تبويب حسابات الجامعات):</strong> يمنع هذه الجامعة من تسجيل الدخول إلى النظام نهائياً (لا يستطيع تسجيل الدخول بنوب).</li>
-                        <li class="mb-1.5"><strong><i class="fa-solid fa-triangle-exclamation me-1" style="color: #6e531b;"></i> بطاقة صفراء (من تبويب حسابات الجامعات):</strong> إنذار وتنبيه تحذيري يظهر داخل لوحة تحكم الجامعة مع إتاحة الدخول والعمل.</li>
-                        <li class="mb-1.5"><strong><i class="fa-solid fa-lock me-1" style="color: var(--mohe-primary);"></i> مغلق لجميع الجامعات (من هذا التبويب):</strong> يتيح لجميع الجامعات تسجيل الدخول وتصفح المعلومات والمطبوعات والمراسلة، لكن يمنع تقديم أي طلب تعادل جديد كلياً.</li>
-                    </ul>
+        <!-- TAB CONTENT 6: SITE LOCK / MAINTENANCE -->
+        @elseif($activeTab == 'site_lock')
+        @php
+            $trimmedSiteNotice = trim((string) $siteNotice);
+        @endphp
+        <style>
+            .sl-wrap {
+                color: #1e293b;
+            }
+            .sl-status-bar {
+                background: #ffffff;
+                border: 1px solid #e2e8f0;
+                border-right: 3px solid {{ $siteLocked ? '#991b1b' : 'var(--mohe-primary)' }};
+                border-radius: 10px;
+                padding: 15px 20px;
+                margin-bottom: 18px;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 12px;
+                transition: border-color 0.2s ease;
+            }
+            .sl-status-main {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+            }
+            .sl-status-icon {
+                width: 38px;
+                height: 38px;
+                border-radius: 9px;
+                background: #f8fafc;
+                border: 1px solid #e2e8f0;
+                color: {{ $siteLocked ? '#991b1b' : 'var(--mohe-primary)' }};
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 0.95rem;
+                flex-shrink: 0;
+            }
+            .sl-status-title {
+                font-size: 0.96rem;
+                font-weight: 600;
+                color: #0f172a;
+                margin: 0 0 2px;
+            }
+            .sl-status-sub {
+                font-size: 0.78rem;
+                font-weight: 400;
+                color: #64748b;
+                margin: 0;
+            }
+            .sl-state-badge {
+                display: inline-flex;
+                align-items: center;
+                gap: 7px;
+                padding: 5px 12px;
+                border-radius: 999px;
+                font-size: 0.76rem;
+                font-weight: 500;
+                border: 1px solid #e2e8f0;
+                background: #f8fafc;
+                color: #334155;
+            }
+            .sl-state-dot {
+                width: 7px;
+                height: 7px;
+                border-radius: 50%;
+                background: var(--mohe-primary);
+            }
+            .sl-state-badge.is-locked {
+                background: #fef2f2;
+                border-color: #fecaca;
+                color: #991b1b;
+            }
+            .sl-state-badge.is-locked .sl-state-dot {
+                background: #991b1b;
+            }
+            .sl-card {
+                background: #ffffff;
+                border: 1px solid #e2e8f0;
+                border-radius: 10px;
+                overflow: hidden;
+            }
+            .sl-card-head {
+                background: #f8fafc;
+                border-bottom: 1px solid #e2e8f0;
+                padding: 13px 20px;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+            }
+            .sl-card-head h6 {
+                margin: 0;
+                font-size: 0.88rem;
+                font-weight: 600;
+                color: #0f172a;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+            .sl-card-body {
+                padding: 20px;
+            }
+            .sl-toggle-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                padding: 15px 18px;
+                border-radius: 9px;
+                border: 1px solid #e2e8f0;
+                background: #f8fafc;
+                transition: border-color 0.2s ease, background-color 0.2s ease;
+                margin-bottom: 20px;
+            }
+            .sl-toggle-row.is-locked {
+                background: #fffafa;
+                border-color: #f3d0d0;
+            }
+            .sl-toggle-label {
+                font-size: 0.88rem;
+                font-weight: 600;
+                color: #0f172a;
+                margin: 0 0 3px;
+                cursor: pointer;
+                display: block;
+            }
+            .sl-toggle-desc {
+                font-size: 0.78rem;
+                color: #64748b;
+                line-height: 1.6;
+                margin: 0;
+            }
+            .sl-switch-wrap .form-check-input {
+                width: 2.9rem;
+                height: 1.5rem;
+                margin: 0;
+                cursor: pointer;
+                border-color: #cbd5e1;
+            }
+            .sl-switch-wrap .form-check-input:checked {
+                background-color: #991b1b;
+                border-color: #991b1b;
+            }
+            .sl-field-label {
+                font-size: 0.83rem;
+                font-weight: 600;
+                color: #1e293b;
+                margin-bottom: 6px;
+                display: block;
+            }
+            .sl-presets {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 6px;
+                margin-bottom: 10px;
+            }
+            .sl-preset-btn {
+                background: #f8fafc;
+                border: 1px solid #e2e8f0;
+                color: #475569;
+                border-radius: 6px;
+                padding: 4px 10px;
+                font-size: 0.74rem;
+                font-weight: 500;
+                cursor: pointer;
+                transition: all 0.15s ease;
+            }
+            .sl-preset-btn:hover {
+                background: #ffffff;
+                border-color: var(--mohe-primary);
+                color: var(--mohe-primary);
+            }
+            .sl-textarea {
+                border: 1px solid #cbd5e1;
+                border-radius: 8px;
+                font-size: 0.85rem;
+                line-height: 1.7;
+                color: #0f172a;
+                padding: 11px 14px;
+                resize: vertical;
+                text-align: right;
+            }
+            .sl-textarea:focus {
+                border-color: var(--mohe-primary);
+                box-shadow: 0 0 0 3px rgba(15, 42, 36, 0.08);
+            }
+            .sl-preview-box {
+                margin-top: 14px;
+                padding: 11px 14px;
+                border-radius: 8px;
+                background: #f8fafc;
+                border: 1px dashed #cbd5e1;
+                font-size: 0.79rem;
+                color: #475569;
+            }
+            .sl-preview-title {
+                font-size: 0.72rem;
+                font-weight: 600;
+                color: #64748b;
+                margin-bottom: 4px;
+                display: flex;
+                align-items: center;
+                gap: 5px;
+            }
+            .sl-card-foot {
+                background: #fafbfc;
+                border-top: 1px solid #e2e8f0;
+                padding: 13px 20px;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+            .sl-save-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                height: 38px;
+                padding: 0 20px;
+                border-radius: 8px;
+                background: var(--mohe-primary);
+                border: 1px solid var(--mohe-primary);
+                color: #ffffff;
+                font-size: 0.84rem;
+                font-weight: 500;
+                cursor: pointer;
+                transition: background-color 0.15s ease;
+            }
+            .sl-save-btn:hover {
+                background: var(--mohe-primary-dark);
+                border-color: var(--mohe-primary-dark);
+                color: #ffffff;
+            }
+            .sl-guide-item {
+                display: flex;
+                align-items: flex-start;
+                gap: 11px;
+                padding: 12px 0;
+                border-bottom: 1px solid #f1f5f9;
+            }
+            .sl-guide-item:first-child {
+                padding-top: 0;
+            }
+            .sl-guide-item:last-child {
+                padding-bottom: 0;
+                border-bottom: 0;
+            }
+            .sl-guide-icon {
+                width: 32px;
+                height: 32px;
+                border-radius: 7px;
+                background: #f8fafc;
+                border: 1px solid #e2e8f0;
+                color: #475569;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 0.8rem;
+                flex-shrink: 0;
+                margin-top: 2px;
+            }
+            .sl-guide-title {
+                font-size: 0.82rem;
+                font-weight: 600;
+                color: #0f172a;
+                margin: 0 0 3px;
+            }
+            .sl-guide-text {
+                font-size: 0.77rem;
+                color: #64748b;
+                line-height: 1.6;
+                margin: 0;
+            }
+            .sl-impact-list {
+                list-style: none;
+                padding: 0;
+                margin: 14px 0 0;
+                border-top: 1px solid #f1f5f9;
+                padding-top: 12px;
+                display: flex;
+                flex-direction: column;
+                gap: 7px;
+            }
+            .sl-impact-list li {
+                font-size: 0.77rem;
+                color: #475569;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+        </style>
+
+        <div class="sl-wrap">
+            {{-- شريط الحالة المباشرة للنظام --}}
+            <div class="sl-status-bar" id="slStatusBar">
+                <div class="sl-status-main">
+                    <div class="sl-status-icon" id="slStatusIcon">
+                        <i class="fa-solid {{ $siteLocked ? 'fa-lock' : 'fa-lock-open' }}"></i>
+                    </div>
+                    <div>
+                        <h6 class="sl-status-title" id="slStatusTitle">
+                            {{ $siteLocked ? 'تقديم الطلبات الجديدة مغلق حالياً لجميع الجامعات' : 'بوابة تقديم الطلبات مفتوحة ومتاحة لجميع الجامعات' }}
+                        </h6>
+                        <p class="sl-status-sub" id="slStatusSub">
+                            {{ $siteLocked ? 'لا يمكن للجامعات إرسال معاملات تعادل جديدة حالياً، مع بقاء التصفح والأرشيف والمراسلة متاحة.' : 'تستطيع كافة الجامعات المفعّلة رفع معاملات تعادل جديدة ومتابعة طلباتها بشكل اعتيادي.' }}
+                        </p>
+                    </div>
+                </div>
+                <span class="sl-state-badge {{ $siteLocked ? 'is-locked' : '' }}" id="slStateBadge">
+                    <span class="sl-state-dot"></span>
+                    <span id="slStateBadgeText">{{ $siteLocked ? 'الحالة: مغلق للتقديم' : 'الحالة: متاح للتقديم' }}</span>
+                </span>
+            </div>
+
+            <div class="row g-3 align-items-start">
+                {{-- اللوحة الرئيسية للتحكم والرسالة --}}
+                <div class="col-lg-8">
+                    <form action="{{ route('admin.settings.toggle_site_lock') }}" method="POST" class="sl-card">
+                        @csrf
+                        <div class="sl-card-head">
+                            <h6>
+                                <i class="fa-solid fa-power-off" style="color: var(--mohe-primary); font-size: 0.85rem;"></i>
+                                <span>إعدادات إتاحة التقديم على مستوى البوابة</span>
+                            </h6>
+                            <span class="text-muted" style="font-size: 0.74rem;">يسري التعديل فوراً بعد الحفظ</span>
+                        </div>
+
+                        <div class="sl-card-body">
+                            {{-- مفتاح تفعيل / إيقاف الإغلاق --}}
+                            <div class="sl-toggle-row {{ $siteLocked ? 'is-locked' : '' }}" id="slToggleRow">
+                                <div>
+                                    <label class="sl-toggle-label" for="siteLockedCheck">
+                                        إغلاق تقديم الطلبات الجديدة أمام جميع الجامعات
+                                    </label>
+                                    <p class="sl-toggle-desc">
+                                        عند التفعيل، يتم إيقاف رفع أي معاملة تعادل جديدة مؤقتاً، مع استمرار إمكانية تسجيل الدخول وتصفح الأرشيف والمطبوعات والمراسلات.
+                                    </p>
+                                </div>
+                                <div class="form-check form-switch sl-switch-wrap flex-shrink-0">
+                                    <input class="form-check-input"
+                                           type="checkbox"
+                                           name="site_locked"
+                                           id="siteLockedCheck"
+                                           value="1"
+                                           {{ $siteLocked ? 'checked' : '' }}
+                                           onchange="syncSiteLockUi()">
+                                </div>
+                            </div>
+
+                            {{-- نص التنبيه الرسمي --}}
+                            <div>
+                                <label class="sl-field-label" for="siteNoticeTextarea">رسالة التنبيه الرسمية التي تظهر للجامعات أثناء فترة الإغلاق</label>
+
+                                <div class="sl-presets">
+                                    <span style="font-size: 0.73rem; color: #64748b;">صيغ جاهزة:</span>
+                                    <button type="button" class="sl-preset-btn" onclick="applySiteNoticePreset('تقديم طلبات التعادل الجديدة مغلق مؤقتاً لإجراء أعمال الصيانة والتحديث الإداري، وسيتم إعادة الإتاحة فور الانتهاء.')">
+                                        صيانة وتحديث
+                                    </button>
+                                    <button type="button" class="sl-preset-btn" onclick="applySiteNoticePreset('تقديم الطلبات الجديدة مغلق حالياً لحين صدور تعميم مجلس التعليم العالي بموعد الدورة القادمة. يمكنكم تصفح معاملاتكم السابقة والمراسلة كالمعتاد.')">
+                                        إغلاق بين الدورات
+                                    </button>
+                                    <button type="button" class="sl-preset-btn" onclick="applySiteNoticePreset('تقديم طلبات التعادل مغلق مؤقتاً لأعمال الجرد والتدقيق المركزي في أمانة سر مجلس التعليم العالي.')">
+                                        جرد وتدقيق مركزي
+                                    </button>
+                                </div>
+
+                                <textarea name="site_notice"
+                                          id="siteNoticeTextarea"
+                                          class="form-control sl-textarea"
+                                          rows="3"
+                                          oninput="syncSiteNoticePreview()"
+                                          placeholder="أدخل نص التنبيه الرسمي الموجه للجامعات الخاصة أثناء فترة إغلاق التقديم...">{{ $trimmedSiteNotice }}</textarea>
+
+                                <div class="sl-preview-box">
+                                    <div class="sl-preview-title">
+                                        <i class="fa-regular fa-eye"></i>
+                                        <span>معاينة النص الظاهر للجامعات:</span>
+                                    </div>
+                                    <div id="slNoticePreviewText">{{ $trimmedSiteNotice ?: 'لا يوجد نص تنبيه مخصص حالياً.' }}</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="sl-card-foot">
+                            <span style="font-size: 0.76rem; color: #64748b;">
+                                <i class="fa-regular fa-circle-check me-1"></i>
+                                لا يؤثر هذا الإعداد على صلاحيات لوحة الإدارة أو موظفي المجلس.
+                            </span>
+                            <button type="submit" class="sl-save-btn">
+                                <i class="fa-regular fa-floppy-disk"></i>
+                                <span>حفظ الإعدادات</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                {{-- اللوحة الجانبية: دليل صلاحيات التحكم --}}
+                <div class="col-lg-4">
+                    <div class="sl-card">
+                        <div class="sl-card-head">
+                            <h6>
+                                <i class="fa-regular fa-compass" style="color: #64748b; font-size: 0.85rem;"></i>
+                                <span>آلية التحكم بصلاحيات الجامعات</span>
+                            </h6>
+                        </div>
+                        <div class="sl-card-body">
+                            <div class="sl-guide-item">
+                                <div class="sl-guide-icon">
+                                    <i class="fa-solid fa-lock"></i>
+                                </div>
+                                <div>
+                                    <div class="sl-guide-title">إغلاق التقديم العام (هذه الشاشة)</div>
+                                    <p class="sl-guide-text">
+                                        يطبّق على جميع الجامعات دفعة واحدة؛ يوقف رفع الطلبات الجديدة مؤقتاً دون منع الدخول أو المتابعة.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="sl-guide-item">
+                                <div class="sl-guide-icon">
+                                    <i class="fa-solid fa-user-slash"></i>
+                                </div>
+                                <div>
+                                    <div class="sl-guide-title">إيقاف حساب جامعة محددة</div>
+                                    <p class="sl-guide-text">
+                                        يُنفَّذ من تبويب
+                                        <a href="{{ route('admin.settings', ['tab' => 'uni_accounts']) }}" class="text-decoration-none fw-medium" style="color: var(--mohe-primary);">حساب الجامعات</a>
+                                        لمنع دخول جامعة بعينها نهائياً مع إظهار رسالة مراجعة المجلس.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <ul class="sl-impact-list">
+                                <li>
+                                    <i class="fa-solid fa-check" style="color: var(--mohe-primary); font-size: 0.75rem;"></i>
+                                    <span>الدخول وتصفح الأرشيف والمطبوعات: <strong>متاح</strong></span>
+                                </li>
+                                <li>
+                                    <i class="fa-solid fa-check" style="color: var(--mohe-primary); font-size: 0.75rem;"></i>
+                                    <span>المراسلة واستكمال المسودات السابقة: <strong>متاح</strong></span>
+                                </li>
+                                <li>
+                                    <i class="fa-solid fa-xmark" style="color: #991b1b; font-size: 0.78rem;"></i>
+                                    <span>تقديم طلبات تعادل جديدة عند الإغلاق: <strong>متوقف</strong></span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
+
+        <script>
+            function syncSiteLockUi() {
+                const chk = document.getElementById('siteLockedCheck');
+                const locked = Boolean(chk && chk.checked);
+                const row = document.getElementById('slToggleRow');
+                const bar = document.getElementById('slStatusBar');
+                const badge = document.getElementById('slStateBadge');
+                const badgeText = document.getElementById('slStateBadgeText');
+                const title = document.getElementById('slStatusTitle');
+                const sub = document.getElementById('slStatusSub');
+                const icon = document.getElementById('slStatusIcon');
+
+                if (row) row.classList.toggle('is-locked', locked);
+                if (badge) badge.classList.toggle('is-locked', locked);
+                if (bar) bar.style.borderRightColor = locked ? '#991b1b' : 'var(--mohe-primary)';
+                if (icon) {
+                    icon.style.color = locked ? '#991b1b' : 'var(--mohe-primary)';
+                    icon.innerHTML = `<i class="fa-solid ${locked ? 'fa-lock' : 'fa-lock-open'}"></i>`;
+                }
+                if (badgeText) badgeText.textContent = locked ? 'الحالة: مغلق للتقديم (غير محفوظ بعد)' : 'الحالة: متاح للتقديم (غير محفوظ بعد)';
+                if (title) title.textContent = locked ? 'سيتم إغلاق تقديم الطلبات الجديدة لجميع الجامعات' : 'سيتم إتاحة تقديم الطلبات الجديدة لجميع الجامعات';
+                if (sub) sub.textContent = locked
+                    ? 'لن تتمكن الجامعات من رفع معاملات تعادل جديدة، بينما يبقى التصفح والمراسلة والأرشيف متاحاً.'
+                    : 'ستتمكن كافة الجامعات المفعّلة من تقديم معاملات تعادل جديدة بشكل اعتيادي.';
+            }
+
+            function applySiteNoticePreset(text) {
+                const ta = document.getElementById('siteNoticeTextarea');
+                if (ta) {
+                    ta.value = text;
+                    syncSiteNoticePreview();
+                    ta.focus();
+                }
+            }
+
+            function syncSiteNoticePreview() {
+                const ta = document.getElementById('siteNoticeTextarea');
+                const preview = document.getElementById('slNoticePreviewText');
+                if (ta && preview) {
+                    const val = ta.value.trim();
+                    preview.textContent = val !== '' ? val : 'لا يوجد نص تنبيه مخصص حالياً.';
+                }
+            }
+        </script>
         @endif
 
     </div>

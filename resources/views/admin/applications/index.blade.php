@@ -55,6 +55,87 @@
         </div>
     </div>
 
+    <!-- QUICK PURPOSE FILTER BAR (طلبات جديدة | معاملات ترقية | معاملات نقل) -->
+    @php
+        $activePurpose = $purposeFilter ?? '';
+        $pCounts = $purposeCounts ?? ['all' => 0, 'new' => 0, 'upgrade' => 0, 'transfer' => 0];
+    @endphp
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 border-bottom" style="background: #fcfdfe;">
+        <div class="d-flex flex-wrap align-items-center gap-2" id="admin-purpose-pills">
+            <input type="hidden" id="filter-purpose" name="purpose" value="{{ $activePurpose }}">
+            <button type="button"
+                    class="btn btn-sm purpose-pill-btn {{ $activePurpose === '' ? 'active' : '' }}"
+                    data-purpose="">
+                <span>الكل</span>
+                <span class="purpose-pill-count">{{ $pCounts['all'] }}</span>
+            </button>
+            <button type="button"
+                    class="btn btn-sm purpose-pill-btn {{ $activePurpose === 'new' ? 'active' : '' }}"
+                    data-purpose="new">
+                <i class="fa-regular fa-file-lines me-1"></i>
+                <span>طلبات جديدة</span>
+                <span class="purpose-pill-count">{{ $pCounts['new'] }}</span>
+            </button>
+            <button type="button"
+                    class="btn btn-sm purpose-pill-btn {{ $activePurpose === 'upgrade' ? 'active' : '' }}"
+                    data-purpose="upgrade">
+                <i class="fa-solid fa-arrow-up me-1"></i>
+                <span>معاملات ترقية</span>
+                <span class="purpose-pill-count">{{ $pCounts['upgrade'] }}</span>
+            </button>
+            <button type="button"
+                    class="btn btn-sm purpose-pill-btn {{ $activePurpose === 'transfer' ? 'active' : '' }}"
+                    data-purpose="transfer">
+                <i class="fa-solid fa-right-left me-1"></i>
+                <span>معاملات نقل</span>
+                <span class="purpose-pill-count">{{ $pCounts['transfer'] }}</span>
+            </button>
+        </div>
+    </div>
+
+    <style>
+        .purpose-pill-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            border: 1px solid #d8e0e8;
+            background: #ffffff;
+            color: #475569;
+            font-size: 0.84rem;
+            font-weight: 500;
+            padding: 5px 12px;
+            border-radius: 7px;
+            transition: all 0.15s ease;
+        }
+        .purpose-pill-btn:hover {
+            background: #f1f5f9;
+            color: var(--imperial-navy, #0f1b2d);
+            border-color: #cbd5e1;
+        }
+        .purpose-pill-btn.active {
+            background: var(--mohe-primary, #0f1b2d);
+            color: #ffffff;
+            border-color: var(--mohe-primary, #0f1b2d);
+        }
+        .purpose-pill-count {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 20px;
+            height: 19px;
+            padding: 0 5px;
+            border-radius: 5px;
+            font-size: 0.74rem;
+            font-weight: 600;
+            background: rgba(15, 23, 42, 0.06);
+            color: inherit;
+        }
+        .purpose-pill-btn.active .purpose-pill-count {
+            background: rgba(255, 255, 255, 0.18);
+            color: #ffffff;
+        }
+    </style>
+
     <!-- FILTER COLLAPSIBLE PANEL -->
     <div x-show="showFilter" 
          x-transition:enter="transition ease-out duration-200"
@@ -115,6 +196,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const filterReqType = document.getElementById('filter-request-type');
     const filterStatus = document.getElementById('filter-status');
     const filterUni = document.getElementById('filter-university-id');
+    const filterPurpose = document.getElementById('filter-purpose');
+    const purposePillButtons = document.querySelectorAll('.purpose-pill-btn');
 
     let debounceTimer = null;
     let abortController = null;
@@ -126,6 +209,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const reqType = filterReqType ? filterReqType.value : '';
         const status = filterStatus ? filterStatus.value : '';
         const uniId = filterUni ? filterUni.value : '';
+        const purpose = filterPurpose ? filterPurpose.value : '';
 
         if (clearBtn) {
             clearBtn.style.display = query ? 'inline-flex' : 'none';
@@ -146,6 +230,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (reqType) fetchUrl.searchParams.set('request_type', reqType);
         if (status) fetchUrl.searchParams.set('status', status);
         if (uniId) fetchUrl.searchParams.set('university_id', uniId);
+        if (purpose) fetchUrl.searchParams.set('purpose', purpose);
 
         // Merge any extra params (such as page)
         for (const [key, value] of Object.entries(extraParams)) {
@@ -190,14 +275,17 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // 1. Live Instant Search as you type (350ms debounce)
+    // 1. Live Instant Search as you type (220ms debounce, 0ms instant when cleared)
     if (searchInput) {
-        searchInput.addEventListener('input', function() {
+        const triggerLiveAppsSearch = function() {
             if (debounceTimer) clearTimeout(debounceTimer);
+            const isCleared = searchInput.value.trim() === '';
             debounceTimer = setTimeout(() => {
                 fetchAdminApplications({ page: 1 });
-            }, 350);
-        });
+            }, isCleared ? 0 : 220);
+        };
+        searchInput.addEventListener('input', triggerLiveAppsSearch);
+        searchInput.addEventListener('search', triggerLiveAppsSearch);
     }
 
     // 2. Submit search form on Enter or Search Button
@@ -231,6 +319,17 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
+    // 4b. Quick Purpose Pill Filters
+    purposePillButtons.forEach(btn => {
+        btn.addEventListener('click', function() {
+            const val = this.getAttribute('data-purpose') || '';
+            if (filterPurpose) filterPurpose.value = val;
+            purposePillButtons.forEach(b => b.classList.toggle('active', b === this));
+            if (debounceTimer) clearTimeout(debounceTimer);
+            fetchAdminApplications({ page: 1 });
+        });
+    });
+
     // 5. Filter Form Submit
     if (filterForm) {
         filterForm.addEventListener('submit', function(e) {
@@ -249,6 +348,8 @@ document.addEventListener('DOMContentLoaded', function() {
             if (filterReqType) filterReqType.value = '';
             if (filterStatus) filterStatus.value = '';
             if (filterUni) filterUni.value = '';
+            if (filterPurpose) filterPurpose.value = '';
+            purposePillButtons.forEach(b => b.classList.toggle('active', (b.getAttribute('data-purpose') || '') === ''));
             if (debounceTimer) clearTimeout(debounceTimer);
             fetchAdminApplications({ page: 1 });
         });
@@ -263,6 +364,35 @@ document.addEventListener('DOMContentLoaded', function() {
             const pageNum = pageUrl.searchParams.get('page');
             fetchAdminApplications({ page: pageNum });
         }
+    });
+
+    // 8. WhatsApp-style modal UX: auto-scroll to latest message, Enter to send, auto-grow input
+    document.addEventListener('shown.bs.modal', function(e) {
+        const modal = e.target;
+        if (!modal || !modal.id || !modal.id.startsWith('messageModal')) return;
+        const chatBox = modal.querySelector('.messages-chat-box');
+        if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
+        const input = modal.querySelector('.wa-modal-input');
+        if (input) input.focus();
+    });
+
+    document.addEventListener('keydown', function(e) {
+        const input = e.target.closest('.wa-modal-input');
+        if (!input) return;
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            if (input.value.trim() !== '') {
+                const form = input.closest('form');
+                if (form) form.submit();
+            }
+        }
+    });
+
+    document.addEventListener('input', function(e) {
+        const input = e.target.closest('.wa-modal-input');
+        if (!input) return;
+        input.style.height = 'auto';
+        input.style.height = Math.min(input.scrollHeight, 96) + 'px';
     });
 });
 </script>

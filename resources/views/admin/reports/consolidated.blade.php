@@ -2,6 +2,10 @@
 
 @section('title', 'عرض المرفقات المدمجة - ' . ($application->candidate->full_name ?? ''))
 
+@push('styles')
+    @include('admin.reports.partials._mozhakkara_styles')
+@endpush
+
 @section('content')
 <div class="d-flex justify-content-between align-items-center mb-3 no-print">
     <a href="{{ route('admin.reports.show', $application->id) }}" class="btn btn-secondary fw-bold">
@@ -88,7 +92,7 @@
     
     // 1. Current Application Attachments
     foreach($application->educations as $ed) {
-        foreach($ed->attachments->sortBy('id') as $att) {
+        foreach($ed->attachments as $att) {
             if (!$attachments->contains('id', $att->id)) {
                 $attachments->push($att);
             }
@@ -98,25 +102,33 @@
     // 2. Parent Application Attachments (if transfer application)
     if ($application->parentApplication) {
         foreach($application->parentApplication->educations as $pEd) {
-            foreach($pEd->attachments->sortBy('id') as $att) {
+            foreach($pEd->attachments as $att) {
                 if (!$attachments->contains('id', $att->id)) {
                     $attachments->push($att);
                 }
             }
         }
     }
+
+    // الترتيب الموحد للمرفقات وفق جدول lookup_attachment_types الموحّد
+    $attachments = $attachments
+        ->sortBy(fn($att) => sprintf('%04d-%010d', (int) ($att->attachment_type_id ?? 999), (int) $att->id))
+        ->values();
 @endphp
 
 <h5 class="fw-bold text-dark my-4"><i class="fa-solid fa-paperclip me-2 text-danger"></i> وثائق ومرفقات الطالب المدمجة (الصفحات التالية) :</h5>
 
 @forelse($attachments as $index => $attachment)
+@php
+    $canonicalTitle = $attachment->attachmentType->name ?? ($attachment->notes ?: 'وثيقة رسمية');
+@endphp
 <div class="card mb-4 border shadow-sm">
     <div class="card-header bg-light d-flex justify-content-between align-items-center">
         <span class="fw-bold text-dark">
             <i class="fa-solid fa-file-pdf me-2 text-danger"></i> 
-            المرفق رقم {{ $index + 2 }} : {{ $attachment->notes ?: ($attachment->attachmentType->name ?? 'وثيقة رسمية') }}
-            @if($attachment->notes && $attachment->attachmentType)
-                <small class="text-muted ms-2">({{ $attachment->attachmentType->name }})</small>
+            المرفق رقم {{ $index + 2 }} : {{ $canonicalTitle }}
+            @if($attachment->notes && $attachment->attachmentType && trim($attachment->notes) !== trim($attachment->attachmentType->name))
+                <small class="text-muted ms-2">({{ $attachment->notes }})</small>
             @endif
         </span>
         <a href="{{ asset('storage/' . $attachment->file_path) }}" target="_blank" class="btn btn-sm btn-outline-primary">

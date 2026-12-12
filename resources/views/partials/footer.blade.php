@@ -19,14 +19,14 @@
                 </div>
                 <div class="d-flex align-items-center gap-2 font-monospace" dir="ltr">
                     <i class="fa-solid fa-phone" style="color: var(--heritage-gold-light);"></i>
-                    <span>+963 11 211 4500 / +963 11 211 4501</span>
+                    <span>+963991168727</span>
                 </div>
                 <div class="d-flex align-items-center gap-2 font-monospace" dir="ltr">
                     <i class="fa-solid fa-envelope" style="color: var(--heritage-gold-light);"></i>
-                    <a href="mailto:equivalence@mohe.gov.sy" class="text-decoration-none" style="color: rgba(255, 255, 255, 0.85);">equivalence@mohe.gov.sy</a>
+                    <a href="mailto:equivalence@mohe.gov.sy" class="text-decoration-none" style="color: rgba(255, 255, 255, 0.85);">Council_edu@mohe.gov.sy</a>
                 </div>
                 <div class="d-flex align-items-center gap-2 fs-9" style="color: rgba(255, 255, 255, 0.72);">
-                    <span>أوقات الدوام الرسمي: الأحد - الخميس (08:00 ص - 03:00 م)</span>
+                    <span>أوقات الدوام الرسمي: الأحد - الخميس (08:00 ص - 04:00 م)</span>
                     <i class="fa-regular fa-clock" style="color: var(--heritage-gold-light);"></i>
                 </div>
             </div>

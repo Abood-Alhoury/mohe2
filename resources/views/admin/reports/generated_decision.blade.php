@@ -9,7 +9,33 @@
     $decFontCss = $decisionFont['css_stack'] ?? "'Noto Naskh Arabic', 'Amiri', 'Traditional Arabic', 'Simplified Arabic', serif";
     $decGoogleFontUrl = !empty($decisionFont['google_import_url'])
         ? $decisionFont['google_import_url']
-        : 'https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap';
+        : asset('vendor/fonts/fonts.css');
+    $isCompactArabicPrintFont = in_array($decisionFont['key'] ?? 'traditional_arabic', ['traditional_arabic', 'sakkal_majalla'], true);
+    $printSizes = $isCompactArabicPrintFont
+        ? [
+            'header_ar'   => '15.5pt',
+            'header_en'   => '12pt',
+            'title'       => '19pt',
+            'chair'       => '17pt',
+            'preamble'    => '16pt',
+            'decree'      => '18.5pt',
+            'article'     => '18pt',
+            'article_lh'  => '1.58',
+            'signatures'  => '15.5pt',
+            'copies'      => '13pt',
+        ]
+        : [
+            'header_ar'   => '13.5pt',
+            'header_en'   => '11.5pt',
+            'title'       => '16.5pt',
+            'chair'       => '15pt',
+            'preamble'    => '14pt',
+            'decree'      => '16pt',
+            'article'     => '15.5pt',
+            'article_lh'  => '1.68',
+            'signatures'  => '13.5pt',
+            'copies'      => '11.5pt',
+        ];
 @endphp
 @extends('layouts.admin')
 @section('title', 'توليد قرار التعادل الرسمي الموحد - ' . ($candidateName ?? ''))
@@ -325,16 +351,17 @@ function printOrSavePdf() {
     const docPrefix = @json((!empty($isRejected) || ($docType ?? '') === 'rejection') ? 'كتاب_عدم_موافقة_' : 'قرار_معادلة_');
     const targetTitle = docPrefix + rawName + '_طلب_' + appNo;
 
-    // 4. إنشاء إطار طباعة معزول (Iframe) لمنع أي تداخل مع باقي عناصر الصفحة
+    // 4. إنشاء إطار طباعة معزول (Iframe) بأبعاد A4 فعلية لمنع أي تصغير تلقائي أو تداخل
     let printFrame = document.getElementById('secure-print-frame');
     if (!printFrame) {
         printFrame = document.createElement('iframe');
         printFrame.id = 'secure-print-frame';
         printFrame.style.position = 'fixed';
-        printFrame.style.right = '0';
-        printFrame.style.bottom = '0';
-        printFrame.style.width = '0';
-        printFrame.style.height = '0';
+        printFrame.style.left = '-9999px';
+        printFrame.style.top = '0';
+        printFrame.style.width = '210mm';
+        printFrame.style.height = '297mm';
+        printFrame.style.visibility = 'hidden';
         printFrame.style.border = '0';
         document.body.appendChild(printFrame);
     }
@@ -352,7 +379,7 @@ function printOrSavePdf() {
                 
                 @page {
                     size: A4 portrait;
-                    margin: 10mm 14mm;
+                    margin: 8mm 13mm;
                 }
                 
                 html, body {
@@ -364,7 +391,6 @@ function printOrSavePdf() {
                     margin: 0;
                     padding: 0;
                     width: 100%;
-                    height: 100%;
                     -webkit-print-color-adjust: exact !important;
                     print-color-adjust: exact !important;
                 }
@@ -385,8 +411,8 @@ function printOrSavePdf() {
 
                 .decision-paper-wrapper {
                     width: 100% !important;
-                    min-height: 274mm !important;
-                    height: 274mm !important;
+                    min-height: 277mm !important;
+                    height: auto !important;
                     padding: 0 !important;
                     margin: 0 !important;
                     border: none !important;
@@ -396,6 +422,79 @@ function printOrSavePdf() {
                     justify-content: space-between !important;
                     page-break-inside: avoid !important;
                     page-break-after: avoid !important;
+                }
+
+                /* تكبير وتوضيح الخطوط خصيصاً للطباعة على ورقة A4 مع الحفاظ على صفحة واحدة */
+                .header-table {
+                    margin-bottom: 6pt !important;
+                }
+                .header-table td:not([dir="ltr"]) {
+                    font-size: {{ $printSizes['header_ar'] }} !important;
+                    line-height: 1.32 !important;
+                }
+                .header-table td[dir="ltr"] {
+                    font-size: {{ $printSizes['header_en'] }} !important;
+                    line-height: 1.35 !important;
+                }
+                .header-table img {
+                    width: 112px !important;
+                    max-height: 70px !important;
+                }
+                .decision-title-div,
+                .addressee-div {
+                    font-size: {{ $printSizes['title'] }} !important;
+                    line-height: 1.3 !important;
+                    margin: 6pt 0 9pt !important;
+                }
+                .preamble-div {
+                    font-size: {{ $printSizes['preamble'] }} !important;
+                    line-height: 1.38 !important;
+                    margin-bottom: 7pt !important;
+                }
+                .preamble-div > div {
+                    font-size: {{ $printSizes['preamble'] }} !important;
+                    margin-bottom: 1.5pt !important;
+                }
+                .preamble-div > div:first-child[style*="font-weight: 700"],
+                .preamble-div > div:first-child[style*="font-weight:700"] {
+                    font-size: {{ $printSizes['chair'] }} !important;
+                }
+                .decree-header-div {
+                    font-size: {{ $printSizes['decree'] }} !important;
+                    line-height: 1.3 !important;
+                    margin: 7pt 0 7pt !important;
+                }
+                .article-div {
+                    font-size: {{ $printSizes['article'] }} !important;
+                    line-height: {{ $printSizes['article_lh'] }} !important;
+                    margin-bottom: 8pt !important;
+                }
+                .article-div > div {
+                    font-size: {{ $printSizes['article'] }} !important;
+                    line-height: 1.4 !important;
+                }
+                .rejection-please-note {
+                    font-size: {{ $printSizes['decree'] }} !important;
+                    margin: 8pt 0 12pt !important;
+                }
+                .signatures-div {
+                    margin-top: 12pt !important;
+                    margin-bottom: 4pt !important;
+                }
+                .signatures-div td {
+                    font-size: {{ $printSizes['signatures'] }} !important;
+                    line-height: 1.34 !important;
+                }
+                #sig-col-minister {
+                    padding-top: 12pt !important;
+                }
+                #sig-col-higher-minister {
+                    padding-top: 10pt !important;
+                }
+                .copies-div {
+                    font-size: {{ $printSizes['copies'] }} !important;
+                    line-height: 1.34 !important;
+                    padding-top: 6pt !important;
                 }
                 
                 table {
@@ -425,11 +524,19 @@ function printOrSavePdf() {
     `);
     frameDoc.close();
 
-    // 5. تشغيل نافذة الطباعة بعد تحميل الخطوط والصور داخل الإطار
-    setTimeout(() => {
+    // 5. تشغيل نافذة الطباعة بعد جاهزية الخطوط والصور داخل الإطار
+    const triggerPrint = () => {
         printFrame.contentWindow.focus();
         printFrame.contentWindow.print();
-    }, 450);
+    };
+    const fontsReady = printFrame.contentWindow.document.fonts && printFrame.contentWindow.document.fonts.ready;
+    if (fontsReady) {
+        Promise.race([fontsReady, new Promise(res => setTimeout(res, 600))]).then(() => {
+            setTimeout(triggerPrint, 120);
+        });
+    } else {
+        setTimeout(triggerPrint, 450);
+    }
 }
 
 function downloadAsWord() {

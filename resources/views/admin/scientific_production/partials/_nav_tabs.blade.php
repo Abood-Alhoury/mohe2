@@ -1,5 +1,5 @@
 @php
-    $navPendingCount = $pendingCount ?? \App\Models\Application::where('status', 'بانتظار لجنة إنتاج علمي')->count();
+    $navPendingCount = $pendingCount ?? \App\Models\Application::doctorateScientificProduction()->where('status', 'بانتظار لجنة إنتاج علمي')->count();
     $navFacultyCount = $facultyCount ?? \App\Models\FacultyMember::count();
 
     $isIndexPending = request()->routeIs('admin.scientific_production.index') && (($tab ?? 'pending') === 'pending');

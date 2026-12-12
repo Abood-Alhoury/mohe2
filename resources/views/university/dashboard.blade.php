@@ -3,7 +3,7 @@
 @section('title', 'الرئيسية - بوابة الجامعات للتعادل الأكاديمي')
 
 @push('styles')
-<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ asset('vendor/fonts/fonts.css') }}">
 <style>
     .dashboard-bento-wrapper {
         --emerald-accent: var(--mohe-primary);
@@ -432,17 +432,6 @@
     </div>
     @endif
 
-    <!-- Yellow Card Alert Notice -->
-    @if(isset($user) && $user->card_status === 'yellow_card')
-    <div class="alert border-0 shadow-sm d-flex align-items-center mb-4 p-3" role="alert" style="background-color: #f7f3ea; color: #6e531b; border-right: 4px solid var(--heritage-gold) !important; border-radius: 10px;">
-        <i class="fa-solid fa-circle-exclamation fs-4 me-3" style="color: var(--heritage-gold-dark);"></i>
-        <div>
-            <h6 class="alert-heading fw-bold mb-1" style="color: #6e531b;">تنبيه رسمي: حساب الجامعة لديه بطاقة صفراء مؤقتة</h6>
-            <p class="mb-0 small">يمكنك مواصلة تقديم ومتابعة الطلبات، ولكن يرجى استكمال النواقص المطلوبة والتواصل مع إدارة التعادل لرفع التجميد الجزئي.</p>
-        </div>
-    </div>
-    @endif
-
     <!-- شريط الترحيب الرسمي -->
     <section class="hero-bento-card">
         <div class="hero-welcome-text">
@@ -564,7 +553,7 @@
             </div>
         </a>
 
-        <a href="{{ route('university.required_documents') }}" class="action-card" data-bs-toggle="modal" data-bs-target="#requiredPapersModal">
+        <a href="{{ route('university.required_documents') }}" class="action-card">
             <div class="action-icon-circle">
                 <i class="fa-solid fa-shield-halved"></i>
             </div>
@@ -643,184 +632,6 @@
     </div>
 </div>
 
-<!-- Required Papers Modal (Unified 5 Categories) -->
-<div class="modal fade" id="requiredPapersModal" tabindex="-1" aria-labelledby="requiredPapersModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-xl">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header text-white" style="background: var(--mohe-header-bg); border-bottom: 3px solid var(--accent-gold);">
-                <div class="d-flex align-items-center gap-2">
-                    <div class="d-inline-flex align-items-center justify-content-center p-1.5 rounded-circle bg-white shadow-sm" style="border: 2px solid var(--accent-gold); width: 44px; height: 44px;">
-                        <i class="fa-solid fa-folder-open fs-5" style="color: var(--mohe-primary);"></i>
-                    </div>
-                    <div>
-                        <h6 class="modal-title fw-bold text-white mb-0" id="requiredPapersModalLabel">
-                            دليل الثبوتيات والمستندات المطلوبة للتعادل (القرار رقم 150/ص)
-                        </h6>
-                        <small class="text-white-50 fs-8">وزارة التعليم العالي والبحث العلمي - مجلس التعليم العالي | الجمهورية العربية السورية</small>
-                    </div>
-                </div>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            
-            <div class="modal-body p-4 bg-light" style="max-height: 76vh; overflow-y: auto;">
-                
-                <!-- Category Tabs Navigation -->
-                <ul class="nav nav-pills nav-fill gap-1 bg-white p-2 rounded shadow-sm border mb-4" id="modalDocTabs" role="tablist">
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link active fw-bold py-2 fs-8" id="modal-sy-master-tab" data-bs-toggle="tab" data-bs-target="#modal-sy-master" type="button" role="tab">
-                            <i class="fa-solid fa-graduation-cap me-1"></i> ماجستير سوري
-                        </button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link fw-bold py-2 fs-8" id="modal-foreign-master-tab" data-bs-toggle="tab" data-bs-target="#modal-foreign-master" type="button" role="tab">
-                            <i class="fa-solid fa-globe me-1"></i> ماجستير خارجي
-                        </button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link fw-bold py-2 fs-8" id="modal-sy-phd-tab" data-bs-toggle="tab" data-bs-target="#modal-sy-phd" type="button" role="tab">
-                            <i class="fa-solid fa-building-columns me-1"></i> دكتوراه سورية
-                        </button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link fw-bold py-2 fs-8" id="modal-foreign-phd-tab" data-bs-toggle="tab" data-bs-target="#modal-foreign-phd" type="button" role="tab">
-                            <i class="fa-solid fa-flask me-1"></i> دكتوراه خارجية وإنتاج
-                        </button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link fw-bold py-2 fs-8" id="modal-gov-faculty-tab" data-bs-toggle="tab" data-bs-target="#modal-gov-faculty" type="button" role="tab">
-                            <i class="fa-solid fa-chalkboard-user me-1"></i> أعضاء الهيئة التدريسية
-                        </button>
-                    </li>
-                </ul>
-
-                <!-- Tab Contents -->
-                <div class="tab-content text-start" id="modalDocTabsContent">
-                    
-                    <!-- 1. M.Sc Syrian -->
-                    <div class="tab-pane fade show active" id="modal-sy-master" role="tabpanel">
-                        <div class="bg-white p-3.5 rounded border shadow-sm" style="border-top: 4px solid var(--mohe-primary) !important;">
-                            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
-                                <h6 class="fw-bold mb-0 text-dark">الوثائق المطلوبة لتعادل درجة الماجستير (جامعة سورية):</h6>
-                                <span class="badge bg-primary-subtle fs-8">الرسم: 100,000 ل.س</span>
-                            </div>
-                            <ol class="fs-7 text-dark mb-0 ps-3">
-                                <li class="mb-2">كتاب صادر عن الجامعة يتضمن طلب تقويم درجاته العلمية.</li>
-                                <li class="mb-2">نسخة مصدقة أصولاً عن شهادة الدراسة الثانوية السورية.</li>
-                                <li class="mb-2">نسخة مصدقة أصولاً عن الإجازة الجامعية الأولى.</li>
-                                <li class="mb-2">نسخة مصدقة أصولاً عن شهادة الماجستير.</li>
-                                <li class="mb-2">وثيقة مصدقة أصولاً متضمنة تاريخ التسجيل بالدرجة وتاريخ المناقشة وتاريخ الحصول على الشهادة.</li>
-                                <li class="mb-2">ملخص باللغة العربية عن رسالة الماجستير إلكترونياً (PDF).</li>
-                                <li class="mb-2">شهادة خبرة تدريسية لا تقل عن سنتين ما بعد الحصول على الدرجة العلمية.</li>
-                                <li class="mb-2">العقود وإيصالات الرواتب مصدقة أصولاً تثبت ممارسة الخبرة.</li>
-                                <li class="mb-2">شهادة اللغة الإنكليزية من المعهد العالي للغات + شهادة ICDL معتمدة من الجمعية المعلوماتية.</li>
-                                <li class="mb-2">السيرة الذاتية للمرشح متضمنة عنوان إقامته وعنوانه ورقم هاتفه.</li>
-                                <li class="mb-0">إيصال تسديد رسم تعادل 100,000 ل.س من حملة الماجستير.</li>
-                            </ol>
-                        </div>
-                    </div>
-
-                    <!-- 2. M.Sc Foreign -->
-                    <div class="tab-pane fade" id="modal-foreign-master" role="tabpanel">
-                        <div class="bg-white p-3.5 rounded border shadow-sm" style="border-top: 4px solid var(--mohe-primary) !important;">
-                            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
-                                <h6 class="fw-bold mb-0 text-dark">الوثائق المطلوبة لتعادل درجة الماجستير (غير سورية - خارجي):</h6>
-                                <span class="badge bg-primary-subtle fs-8">الرسم: 100,000 ل.س</span>
-                            </div>
-                            <ol class="fs-7 text-dark mb-0 ps-3">
-                                <li class="mb-2">كتاب صادر عن الجامعة يتضمن طلب تقويم درجاته العلمية.</li>
-                                <li class="mb-2">نسخة مصدقة أصولاً عن شهادة الدراسة الثانوية السورية.</li>
-                                <li class="mb-2">نسخة مصدقة أصولاً عن الإجازة الجامعية الأولى.</li>
-                                <li class="mb-2">نسخة مصدقة أصولاً عن شهادة الماجستير الخارجية.</li>
-                                <li class="mb-2">وثيقة مصدقة أصولاً متضمنة تاريخ التسجيل بالدرجة وتاريخ المناقشة وتاريخ الحصول على الشهادة لكل درجتي الماجستير والبكالوريوس.</li>
-                                <li class="mb-2">ملخص باللغة العربية عن رسالة الماجستير إلكترونياً.</li>
-                                <li class="mb-2">شهادة اللغة الإنكليزية من المعهد العالي للغات + شهادة ICDL معتمدة.</li>
-                                <li class="mb-2">صور عن جوازات السفر بالإضافة لإبراز جوازات السفر الأصلية.</li>
-                                <li class="mb-2">نموذج إثبات إقامة (تعطى من مكتب التعادل) أو وثيقة حركة الهجرة والجوازات.</li>
-                                <li class="mb-2">السيرة الذاتية للمرشح متضمنة عنوان إقامته ورقم هاتفه.</li>
-                                <li class="mb-2">إيصال تسديد رسم تعادل 100,000 ل.س.</li>
-                                <li class="mb-0">الشهادات الأصلية للشهادات كافة للمطابقة.</li>
-                            </ol>
-                        </div>
-                    </div>
-
-                    <!-- 3. Ph.D Syrian -->
-                    <div class="tab-pane fade" id="modal-sy-phd" role="tabpanel">
-                        <div class="bg-white p-3.5 rounded border shadow-sm" style="border-top: 4px solid var(--accent-gold) !important;">
-                            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
-                                <h6 class="fw-bold mb-0 text-dark">الوثائق المطلوبة لتعادل درجة الدكتوراه (جامعة سورية):</h6>
-                                <span class="badge bg-primary-subtle fs-8">الرسم: 125,000 ل.س</span>
-                            </div>
-                            <ol class="fs-7 text-dark mb-0 ps-3">
-                                <li class="mb-2">كتاب صادر عن الجامعة يتضمن طلب تقويم درجاته العلمية.</li>
-                                <li class="mb-2">نسخة مصدقة أصولاً عن شهادة الدراسة الثانوية السورية.</li>
-                                <li class="mb-2">نسخة مصدقة أصولاً عن الإجازة الجامعية الأولى.</li>
-                                <li class="mb-2">نسخة مصدقة أصولاً عن شهادة الماجستير.</li>
-                                <li class="mb-2">نسخة مصدقة أصولاً عن شهادة الدكتوراه السورية.</li>
-                                <li class="mb-2">وثيقة مصدقة أصولاً متضمنة تاريخ التسجيل بالدرجة وتاريخ المناقشة وتاريخ الحصول على الشهادة لكل درجتي (الماجستير، الدكتوراه).</li>
-                                <li class="mb-2">ملخص باللغة العربية عن رسالة الدكتوراه إلكترونياً.</li>
-                                <li class="mb-2">شهادة اللغة الإنكليزية من المعهد العالي للغات + شهادة ICDL معتمدة من الجمعية المعلوماتية.</li>
-                                <li class="mb-2">السيرة الذاتية للمرشح متضمنة عنوان إقامته ورقم هاتفه.</li>
-                                <li class="mb-0">إيصال تسديد رسم تعادل 125,000 ل.س من حملة درجة الدكتوراه.</li>
-                            </ol>
-                        </div>
-                    </div>
-
-                    <!-- 4. Ph.D Foreign & Scientific Production -->
-                    <div class="tab-pane fade" id="modal-foreign-phd" role="tabpanel">
-                        <div class="bg-white p-3.5 rounded border shadow-sm" style="border-top: 4px solid var(--mohe-primary) !important;">
-                            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
-                                <h6 class="fw-bold mb-0 text-dark">الوثائق المطلوبة (للتعادل وفحص الإنتاج العلمي) للدكتوراه غير السورية:</h6>
-                                <span class="badge bg-primary-subtle fs-8">الرسم: 125,000 ل.س</span>
-                            </div>
-                            <div class="fs-7 text-dark">
-                                <strong class="d-block mb-2 text-primary">الوثائق الأكاديمية والشخصية (13 بند):</strong>
-                                <ol class="ps-3 mb-0">
-                                    <li class="mb-1">كتاب الجامعة لطلب تقويم الدرجة.</li>
-                                    <li class="mb-1">الثانوية السورية مصدقة أصولاً.</li>
-                                    <li class="mb-1">الإجازة الجامعية الأولى مصدقة.</li>
-                                    <li class="mb-1">شهادة الماجستير مصدقة.</li>
-                                    <li class="mb-1">شهادة الدكتوراه مصدقة.</li>
-                                    <li class="mb-1">وثيقة تواريخ التسجيل والمناقشة للدرجتين.</li>
-                                    <li class="mb-1">ملخص باللغة العربية عن الرسالة إلكترونياً.</li>
-                                    <li class="mb-1">شهادة اللغة الإنكليزية + ICDL.</li>
-                                    <li class="mb-1">صور جوازات السفر + الأصل.</li>
-                                    <li class="mb-1">نموذج إثبات الإقامة / حركة الهجرة والجوازات.</li>
-                                    <li class="mb-1">السيرة الذاتية وعنوان الإقامة.</li>
-                                    <li class="mb-1">إيصال رسم التعادل 125,000 ل.س.</li>
-                                    <li class="mb-0">الشهادات الأصلية كافة.</li>
-                                </ol>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- 5. Government Faculty -->
-                    <div class="tab-pane fade" id="modal-gov-faculty" role="tabpanel">
-                        <div class="bg-white p-3.5 rounded border shadow-sm" style="border-top: 4px solid var(--accent-gold) !important;">
-                            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
-                                <h6 class="fw-bold mb-0 text-dark">الوثائق المطلوبة لأعضاء الهيئة التدريسية بالجامعات الحكومية:</h6>
-                                <span class="badge bg-primary-subtle fs-8">الرسم: 125,000 ل.س</span>
-                            </div>
-                            <ol class="fs-7 text-dark mb-0 ps-3">
-                                <li class="mb-2">كتاب صادر عن الجامعة يتضمن طلب تقويم درجاته العلمية.</li>
-                                <li class="mb-2">نسخة مصدقة أصولاً عن شهادة الدكتوراه.</li>
-                                <li class="mb-2">بيان وضع أو بطاقة ذاتية رسمية من الجامعة الحكومية.</li>
-                                <li class="mb-0">إيصال تسديد رسم تعادل 125,000 ل.س من حملة درجة الدكتوراه.</li>
-                            </ol>
-                        </div>
-                    </div>
-
-                </div>
-
-            </div>
-            <div class="modal-footer bg-white d-flex justify-content-between align-items-center">
-                <a href="{{ route('university.required_documents') }}" class="btn btn-mohe-primary btn-sm fw-bold">
-                    <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> فتح الصفحة الكاملة للثبوتيات
-                </a>
-                <button type="button" class="btn btn-secondary btn-sm px-4" data-bs-dismiss="modal">إغلاق النافذة</button>
-            </div>
-        </div>
-    </div>
-</div>
 @endsection
 
 @push('scripts')
